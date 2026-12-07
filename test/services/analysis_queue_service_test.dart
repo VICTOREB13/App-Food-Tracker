@@ -127,7 +127,7 @@ class _FakeVisionService extends Fake implements GeminiVisionService {
     lastThinking = thinkingLevel;
     lastMaxTokens = maxOutputTokens;
     lastLanguage = language;
-    return const MealAnalysisResult(
+    return MealAnalysisResult(
       dishName: 'Pollo con arroz',
       items: [FoodItem(name: 'Pollo', estimatedGrams: 150, calories: 240, protein: 45, carbs: 0, fat: 5)],
       totalCalories: 240,
@@ -162,7 +162,7 @@ class _FakeVisionService extends Fake implements GeminiVisionService {
     lastThinking = thinkingLevel;
     lastMaxTokens = maxOutputTokens;
     lastLanguage = language;
-    return const MealAnalysisResult(
+    return MealAnalysisResult(
       dishName: 'Bowl 3D',
       items: [FoodItem(name: 'Salmón', estimatedGrams: 140, calories: 280, protein: 30, carbs: 0, fat: 18)],
       totalCalories: 280,

@@ -17,7 +17,7 @@ class MealDecomposer {
       'fresco', 'fresca', 'rallado', 'rallada', 'picado', 'picada', 'en rodajas', 'en trozos',
       'light', 'extra virgen', 'en agua', 'en aceite', 'sin cáscara', 'sin cascara',
       'skinless', 'boneless', 'cooked', 'boiled', 'grilled', 'baked', 'steamed', 'fried',
-      'raw', 'fresh', 'natural', 'low fat', 'unsalted', 'sugar free', 'sliced', 'diced', 'chopped',
+      'raw', 'fresh', 'low fat', 'unsalted', 'sugar free', 'sliced', 'diced', 'chopped',
     };
     return qualifiers.contains(s);
   }

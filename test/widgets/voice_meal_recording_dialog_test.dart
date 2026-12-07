@@ -63,7 +63,7 @@ class _FakeVision extends Fake implements GeminiVisionService {
     capturedThinking = thinkingLevel;
     capturedMaxTokens = maxOutputTokens;
     capturedLanguage = language;
-    return const MealAnalysisResult(
+    return MealAnalysisResult(
       dishName: 'Omelette',
       items: [FoodItem(name: 'Huevo', estimatedGrams: 120, calories: 180, protein: 14, carbs: 1, fat: 13)],
       totalCalories: 180,

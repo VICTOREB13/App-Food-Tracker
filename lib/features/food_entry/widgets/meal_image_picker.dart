@@ -73,6 +73,8 @@ Future<List<Uint8List>?> pickMultiAngleMealImages({
   ImagePicker? picker,
   int maxAngles = 3,
 }) async {
+  final l10n = AppLocalizations.of(context);
+  final isEn = l10n.localeName.startsWith('en');
   final effectivePicker = picker ?? ImagePicker();
   final source = await _showImageSourceSheet(context, isMultiAngle: true);
   if (source == null || !context.mounted) return null;
@@ -94,9 +96,8 @@ Future<List<Uint8List>?> pickMultiAngleMealImages({
   if (firstBytes.isEmpty) return null;
   final photos = <Uint8List>[firstBytes];
 
-  while (photos.length < maxAngles && context.mounted) {
-    final l10n = AppLocalizations.of(context);
-    final isEn = l10n.localeName.startsWith('en');
+  while (photos.length < maxAngles) {
+    if (!context.mounted) break;
     final addMore = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(

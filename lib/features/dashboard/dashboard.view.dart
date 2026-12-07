@@ -144,7 +144,7 @@ class _DashboardViewState extends State<DashboardView> {
   }
 
   Future<void> _handleMultiAngleScan() async {
-    if (!await _ensureApiKeyOrPrompt()) return;
+    if (!await _ensureApiKeyOrPrompt() || !mounted) return;
     final frames = await pickMultiAngleMealImages(context: context);
     if (frames == null || frames.isEmpty || !mounted) return;
     await AnalysisQueueService.instance.enqueueMultiAngleMealAnalysis(
