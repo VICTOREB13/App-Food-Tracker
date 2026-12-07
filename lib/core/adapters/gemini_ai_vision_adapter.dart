@@ -62,7 +62,13 @@ class GeminiAiVisionAdapter implements IAiVisionPort {
     String? overrideModel,
     String? overrideMasterPrompt,
     double? dishwareDiameterCm,
+    double? dishDepthCm,
+    String? dishShape,
     String? pantryContext,
+    DecisionGateResult? precomputedDecision,
+    String? thinkingLevel,
+    int? maxOutputTokens,
+    String language = 'es',
   }) async {
     final provider = await _resolveProvider(
       overrideModel: overrideModel,
@@ -74,7 +80,13 @@ class GeminiAiVisionAdapter implements IAiVisionPort {
       overrideModel: overrideModel,
       overrideMasterPrompt: overrideMasterPrompt,
       dishwareDiameterCm: dishwareDiameterCm,
+      dishDepthCm: dishDepthCm,
+      dishShape: dishShape,
       pantryContext: pantryContext,
+      precomputedDecision: precomputedDecision,
+      thinkingLevel: thinkingLevel,
+      maxOutputTokens: maxOutputTokens,
+      language: language,
     );
   }
 
@@ -86,8 +98,13 @@ class GeminiAiVisionAdapter implements IAiVisionPort {
     required String newIngredient,
     String? userNotes,
     double? dishwareDiameterCm,
+    double? dishDepthCm,
+    String? dishShape,
     String? pantryContext,
     String? overrideModel,
+    String? thinkingLevel,
+    int? maxOutputTokens,
+    String language = 'es',
   }) async {
     final provider = await _resolveProvider(overrideModel: overrideModel);
     return await provider.reanalyzeWithIngredientSubstitution(
@@ -97,8 +114,13 @@ class GeminiAiVisionAdapter implements IAiVisionPort {
       newIngredient: newIngredient,
       userNotes: userNotes,
       dishwareDiameterCm: dishwareDiameterCm,
+      dishDepthCm: dishDepthCm,
+      dishShape: dishShape,
       pantryContext: pantryContext,
       overrideModel: overrideModel,
+      thinkingLevel: thinkingLevel,
+      maxOutputTokens: maxOutputTokens,
+      language: language,
     );
   }
 
@@ -108,6 +130,10 @@ class GeminiAiVisionAdapter implements IAiVisionPort {
     String mimeType = 'audio/m4a',
     String? userNotes,
     String? overrideModel,
+    String? pantryContext,
+    String? thinkingLevel,
+    int? maxOutputTokens,
+    String language = 'es',
   }) async {
     final provider = await _resolveProvider(overrideModel: overrideModel);
     return await provider.analyzeSpeechMeal(
@@ -115,6 +141,10 @@ class GeminiAiVisionAdapter implements IAiVisionPort {
       mimeType: mimeType,
       userNotes: userNotes,
       overrideModel: overrideModel,
+      pantryContext: pantryContext,
+      thinkingLevel: thinkingLevel,
+      maxOutputTokens: maxOutputTokens,
+      language: language,
     );
   }
 
@@ -123,16 +153,28 @@ class GeminiAiVisionAdapter implements IAiVisionPort {
     required List<Uint8List> frameBytesList,
     String? userNotes,
     double? dishwareDiameterCm,
+    double? dishDepthCm,
+    String? dishShape,
     String? pantryContext,
     String? overrideModel,
+    DecisionGateResult? precomputedDecision,
+    String? thinkingLevel,
+    int? maxOutputTokens,
+    String language = 'es',
   }) async {
     final provider = await _resolveProvider(overrideModel: overrideModel);
     return await provider.analyzeVideoFramesMeal(
       frameBytesList: frameBytesList,
       userNotes: userNotes,
       dishwareDiameterCm: dishwareDiameterCm,
+      dishDepthCm: dishDepthCm,
+      dishShape: dishShape,
       pantryContext: pantryContext,
       overrideModel: overrideModel,
+      precomputedDecision: precomputedDecision,
+      thinkingLevel: thinkingLevel,
+      maxOutputTokens: maxOutputTokens,
+      language: language,
     );
   }
 

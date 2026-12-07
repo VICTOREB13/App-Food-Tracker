@@ -1,15 +1,47 @@
 ---
 tipo: task_list
 proyecto: App_Food_Tracker
-iteracion: v1.5.3
+iteracion: v1.5.4
 estado: activo
-fecha: 2026-11-17
-tags: [proyecto, tasks, checklist, v1-5-3, ai-resilience, thinking-auto, master-prompt-bilingual, diet-pattern-engine, what-should-i-eat]
+fecha: 2026-12-07
+tags: [proyecto, tasks, checklist, v1-5-4, inference-patch, gemini-decisions, auto-thinking, multi-photo, usda, exif]
 ---
 
-# 📋 Checklist Maestro de Tareas de Agentes (v1.5.3)
+# 📋 Checklist Maestro de Tareas de Agentes (v1.5.4)
 
-> **Mesa de Control (Project-Planner):** Este checklist asigna y verifica los entregables atómicos de la iteración v1.5.3. Cada tarea completada se marca con `[x]`.
+> **Mesa de Control (Project-Planner):** Este checklist asigna y verifica los entregables atómicos del parche enfocado `v1.5.4` (Inferencia, Gemini Decisions / `AUTO`, Multi-Foto 2–3 ángulos y saneamiento de planes). Cada tarea completada se marca con `[x]`.
+
+## 🌟 Iteración v1.5.4: Parche Enfocado de Inferencia, Gemini Decisions (AUTO) y Multi-Foto
+
+### 🗂️ 1. Saneamiento de Planes y Artefactos (Swarm: `plans-auditor`)
+- [x] (plans-auditor) [planning] Eliminar planes obsoletos `artifacts/planning/implementation_plan_v1_4_6.md` y `prj_app_food_tracker_especificacion_mejoras_motor_inferencia.md` :: Verify: `bun run test:artifacts`
+- [x] (plans-auditor) [planning] Sobrescribir `artifacts/planning/implementation_plan.md` y actualizar `artifacts/planning/task.md` para el parche enfocado `v1.5.4` :: Verify: `bun run test:artifacts`
+- [x] (plans-auditor) [planning] Podar `artifacts/planning/implementation_plan_v1_6_0.md` dejando solo Fases 1, 3 y 4 con rutas VSA reales y mover Fases 2, 5 y 6 al backlog `v1.7.0` :: Verify: `bun run test:artifacts`
+
+### 🧠 2. Gemini Decisions & Modo `AUTO` (Swarm: `decisions-auditor`)
+- [x] (decisions-auditor) [ai] Actualizar `GeminiRestClient.postDecision` hacia `POST /v1beta/decisions` con payload `gemini-decision-1` y parseo de `answers` :: Verify: `flutter test test/services/gemini_rest_client_test.dart`
+- [x] (decisions-auditor) [ai] Actualizar `DecisionGateService` (timeout 5s, parseo de `answers`, skip de recompresión redundante) y `IDecisionGateService` :: Verify: `flutter test test/services/decision_gate_service_test.dart`
+- [x] (decisions-auditor) [ai] Normalizar `gemini-3.1-pro-preview` y limitar `XHIGH` -> `HIGH` en modelos Gemini 3.x en `GeminiRestClient` y `GeminiModelService` :: Verify: `flutter test test/services/gemini_model_service_test.dart`
+- [x] (decisions-auditor) [food_entry] Preservar `thinkingLevel` en `MealAiValidationChips._formatTelemetry` cuando `isFallback == true` :: Verify: `flutter analyze`
+
+### 🔬 3. Precisión de Inferencia, Puertos y USDA (Swarm: `inference-auditor`)
+- [x] (inference-auditor) [ai] Actualizar `GeminiVisionService`, interfaces y adaptador (`gemini-3.1-pro-preview`, `fallbackModel: gemini-3.6-flash`, `precomputedDecision`, `dishDepthCm`/`dishShape`, `maxOutputTokens`, `language`, `thinkingLevel`, `isPartial`, tope 3 frames en `analyzeVideoFramesMeal`) :: Verify: `flutter test test/services/gemini_vision_service_test.dart`
+- [x] (inference-auditor) [ai] Actualizar `GeminiResilienceHelper` (`dishDepthCm`/`dishShape`, `buildVideoFramesUserPrompt` EN/ES, `justificacion_visual` en esquema) manteniendo `< 300 LoC` :: Verify: `flutter test test/services/gemini_vision_service_test.dart`
+- [x] (inference-auditor) [food_entry] Añadir `img.bakeOrientation` y short-circuit anti-recompresión en `ImageProcessingService.compressAndResize` :: Verify: `flutter test`
+- [x] (inference-auditor) [food_entry] Evitar división falsa por comas en `MealDecomposer`, corregir normalización 100g en `UsdaFoodItem.toFoodItem()` + `FoodSearchCoordinator`, y limitar `PantryDao.getPantryPromptContext()` (`LIMIT 40`) :: Verify: `flutter test test/services/usda_food_data_service_test.dart`
+
+### 📸 4. Multi-Foto (2–3 Ángulos) & Wiring de Cola/UI (Swarm: `multiphoto-ui`)
+- [x] (multiphoto-ui) [food_entry] Migrar `meal_image_picker.dart` a `compressAndResizeAsync` y añadir selector multi-foto (2–3 ángulos) sin migrar esquema SQLite :: Verify: `flutter test`
+- [x] (multiphoto-ui) [dashboard] Activar `DashboardFabMenu.onVideoScan` en `DashboardView` hacia `AnalysisQueueService` -> `analyzeVideoFramesMeal` :: Verify: `flutter test`
+- [x] (multiphoto-ui) [food_entry] Reutilizar `precomputedDecision` y propagar `dishDepthCm`, `dishShape`, `language`, `maxOutputTokens` en `AnalysisQueueService` y `reanalyzeMealWithAi` :: Verify: `flutter test test/services/analysis_queue_service_test.dart`
+- [x] (multiphoto-ui) [dashboard] Cablear `selectedModel`, `masterPrompt`, `pantryContext`, `thinkingLevel` y `language` guardados en `VoiceMealRecordingDialog` :: Verify: `flutter test`
+
+### 🛡️ 5. Quality Gate & Release Pipeline `v1.5.4` (Swarm: `verifier-2` & Orquestador)
+- [x] (verifier-2) [quality] Auditar `< 300 LoC` (258/258 archivos en `lib/`), `0` directivas `// ignore`, `bun test` y `bun run validate` :: Verify: `bun run validate`
+- [ ] (verifier-2) [quality] Verificar `flutter analyze` (0 issues) y suite completa `flutter test` en CI / host con Flutter SDK :: Verify: `flutter test`
+- [ ] (release-pipeline) [release] Commit `chore(release): v1.5.4`, tag `v1.5.4`, push y monitoreo de GitHub Actions CI :: Verify: `bun run check:all`
+
+---
 
 ## 🌟 Iteración v1.5.3: Resiliencia de Inferencia AI, Modo AUTO de Razonamiento, Master Prompt Bilingüe Ultra-Denso y Motor de Recomendación Longitudinal ("What Should I Eat Today?")
 

@@ -61,11 +61,13 @@ class FoodSearchCoordinator {
       for (final u in usdaMatches) {
         results.add(FoodSearchSuggestion(
           name: u.description,
-          brand: u.brandName,
+          brand: u.brandName ?? u.brandOwner,
           caloriesPer100g: u.calories,
           proteinPer100g: u.protein,
           carbsPer100g: u.carbs,
           fatPer100g: u.fat,
+          fiberPer100g: u.fiber,
+          sodiumPer100g: u.sodium,
           source: FoodSourceBadge.usda,
         ));
       }

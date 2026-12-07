@@ -179,17 +179,28 @@ class UsdaFoodItem {
       protein: protein,
       carbs: carbs,
       fat: fat,
+      fiber: fiber,
+      sodium: sodium,
+      barcode: gtinUpc,
       isFavorite: isFavorite,
     );
   }
 
-  /// Converts USDA food item to FoodItem (for plate/meal logging)
-  FoodItem toFoodItem({double? estimatedGrams, String? visualJustification}) {
-    final baseGrams = (servingSize != null && (servingSizeUnit?.toLowerCase() == 'g' || servingSizeUnit?.toLowerCase() == 'gr'))
-        ? servingSize!
-        : 100.0;
-    final grams = estimatedGrams ?? baseGrams;
-    final double ratio = (estimatedGrams != null && baseGrams > 0) ? (estimatedGrams / baseGrams) : 1.0;
+  /// Converts USDA food item to FoodItem (for plate/meal logging).
+  /// Set [nutrientsPer100g] to true for FDC `/foods/search` payloads whose `foodNutrients` are normalized per 100g.
+  FoodItem toFoodItem({
+    double? estimatedGrams,
+    String? visualJustification,
+    bool nutrientsPer100g = false,
+  }) {
+    final bool hasGramServing = servingSize != null &&
+        servingSize! > 0 &&
+        (servingSizeUnit?.toLowerCase() == 'g' || servingSizeUnit?.toLowerCase() == 'gr');
+    final double baseGrams = nutrientsPer100g ? 100.0 : (hasGramServing ? servingSize! : 100.0);
+    final double grams = estimatedGrams ?? (hasGramServing ? servingSize! : 100.0);
+    final double ratio = nutrientsPer100g
+        ? (grams / 100.0)
+        : ((estimatedGrams != null && baseGrams > 0) ? (estimatedGrams / baseGrams) : 1.0);
 
     return FoodItem(
       name: ModelSanitizer.truncate(description, ModelSanitizer.maxNameLength, fallback: 'Alimento USDA'),
@@ -198,6 +209,8 @@ class UsdaFoodItem {
       protein: ModelSanitizer.clampDouble(protein * ratio),
       carbs: ModelSanitizer.clampDouble(carbs * ratio),
       fat: ModelSanitizer.clampDouble(fat * ratio),
+      fiber: ModelSanitizer.clampDouble(fiber * ratio),
+      sodium: ModelSanitizer.clampDouble(sodium * ratio, max: 50000.0),
       visualJustification: ModelSanitizer.truncateNullable(
         visualJustification ??
             (householdServingFullText != null

@@ -20,13 +20,51 @@ class GeminiRestClient {
 
   /// Supported canonical thinking levels for Gemini reasoning models.
   static const Set<String> validThinkingLevels = {
-    'AUTO',
-    'OFF',
-    'LOW',
-    'MEDIUM',
-    'HIGH',
-    'XHIGH',
+    'AUTO', 'OFF', 'MINIMAL', 'LOW', 'MEDIUM', 'HIGH', 'XHIGH',
   };
+
+  /// Strips 'models/' prefix and normalizes known preview model aliases.
+  static String normalizeModelId(String model) {
+    final clean = model.replaceFirst(RegExp(r'^models/'), '').trim();
+    if (clean.toLowerCase() == 'gemini-3.1-pro') {
+      return 'gemini-3.1-pro-preview';
+    }
+    return clean;
+  }
+
+  /// Resolves a model-compatible thinkingLevel for REST generationConfig.
+  /// Returns null when thinkingConfig should be omitted (e.g. OFF or unsupported).
+  static String? resolveEffectiveThinkingLevel(String model, String? thinkingLevel) {
+    final normalized = thinkingLevel?.toUpperCase().trim();
+    if (normalized == 'OFF') return null;
+
+    final lower = normalizeModelId(model).toLowerCase();
+    if (lower.contains('lite')) {
+      if (normalized == null || normalized == 'AUTO' || !validThinkingLevels.contains(normalized)) {
+        return null;
+      }
+      return normalized == 'XHIGH' ? 'HIGH' : normalized;
+    }
+
+    final isReasoning = lower.startsWith('gemini-3') ||
+        lower.startsWith('gemini-4') ||
+        lower.contains('pro') ||
+        lower.contains('thinking');
+    if (!isReasoning) return null;
+
+    var level = (normalized != null && validThinkingLevels.contains(normalized) && normalized != 'AUTO')
+        ? normalized
+        : 'MEDIUM';
+    // Only Gemini 4 frontier models accept XHIGH; clamp to HIGH on Gemini 3.x/other models.
+    if (level == 'XHIGH' && !lower.startsWith('gemini-4')) {
+      level = 'HIGH';
+    }
+    // gemini-3.8-flash and Pro variants reject MINIMAL; clamp to LOW.
+    if (level == 'MINIMAL' && (lower.contains('3.8') || lower.contains('pro'))) {
+      level = 'LOW';
+    }
+    return level;
+  }
 
   /// Builds standard generation config with Gemini 3.x/4.x thinking config support.
   /// If [thinkingLevel] is 'OFF', thinkingConfig is strictly omitted.
@@ -45,23 +83,41 @@ class GeminiRestClient {
     };
     if (responseSchema != null) config['responseSchema'] = responseSchema;
 
-    final normalized = thinkingLevel?.toUpperCase().trim();
-    if (normalized == 'OFF') return config;
-
-    final cleanModel = model.replaceFirst(RegExp(r'^models/'), '').trim();
-    final lower = cleanModel.toLowerCase();
-    final isReasoning = !lower.contains('lite') &&
-        (lower.startsWith('gemini-3') ||
-            lower.startsWith('gemini-4') ||
-            lower.contains('pro') ||
-            lower.contains('thinking'));
-    if (isReasoning) {
-      final level = (normalized != null && validThinkingLevels.contains(normalized) && normalized != 'AUTO')
-          ? normalized
-          : 'MEDIUM';
-      config['thinkingConfig'] = {'thinkingLevel': level};
+    final effectiveLevel = resolveEffectiveThinkingLevel(model, thinkingLevel);
+    if (effectiveLevel != null) {
+      config['thinkingConfig'] = {'thinkingLevel': effectiveLevel};
     }
     return config;
+  }
+
+  Map<String, dynamic> _buildGeneratePayload({
+    required String cleanModel,
+    required List<Map<String, dynamic>> contents,
+    Map<String, dynamic>? systemInstruction,
+    Map<String, dynamic>? generationConfig,
+    String? cachedContent,
+    String? thinkingLevel,
+    int maxOutputTokens = 16384,
+  }) => {
+        'contents': contents,
+        'generationConfig': generationConfig ??
+            buildGenerationConfig(model: cleanModel, thinkingLevel: thinkingLevel, maxOutputTokens: maxOutputTokens),
+        if (systemInstruction != null) 'systemInstruction': systemInstruction,
+        if (cachedContent != null && cachedContent.isNotEmpty) 'cachedContent': cachedContent,
+      };
+
+  Map<String, dynamic> _decodeJsonOrThrow(http.Response response) {
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      final decoded = jsonDecode(response.body);
+      if (decoded is Map<String, dynamic>) {
+        if (decoded.containsKey('error')) {
+          throw GeminiApiException(statusCode: response.statusCode, message: decoded['error'].toString());
+        }
+        return decoded;
+      }
+      throw const GeminiApiException(statusCode: 500, message: 'Invalid JSON map response payload.');
+    }
+    throw GeminiApiException(statusCode: response.statusCode, message: response.body);
   }
 
   /// Sends a unary generateContent request to v1beta.
@@ -76,31 +132,20 @@ class GeminiRestClient {
     int maxOutputTokens = 16384,
     Duration timeout = const Duration(seconds: 90),
   }) async {
-    final cleanModel = model.replaceFirst(RegExp(r'^models/'), '').trim();
+    final cleanModel = normalizeModelId(model);
     final uri = Uri.parse('$baseUrl/models/$cleanModel:generateContent');
-    final payload = <String, dynamic>{
-      'contents': contents,
-      'generationConfig': generationConfig ??
-          buildGenerationConfig(
-            model: cleanModel,
-            thinkingLevel: thinkingLevel,
-            maxOutputTokens: maxOutputTokens,
-          ),
-      if (systemInstruction != null) 'systemInstruction': systemInstruction,
-      if (cachedContent != null && cachedContent.isNotEmpty) 'cachedContent': cachedContent,
-    };
+    final payload = _buildGeneratePayload(
+      cleanModel: cleanModel, contents: contents, systemInstruction: systemInstruction,
+      generationConfig: generationConfig, cachedContent: cachedContent,
+      thinkingLevel: thinkingLevel, maxOutputTokens: maxOutputTokens,
+    );
 
     try {
-      final response = await _client
-          .post(uri, headers: _headers(apiKey), body: jsonEncode(payload))
-          .timeout(timeout);
+      final response = await _client.post(uri, headers: _headers(apiKey), body: jsonEncode(payload)).timeout(timeout);
       if (response.statusCode >= 200 && response.statusCode < 300) {
         return _extractText(jsonDecode(response.body) as Map<String, dynamic>);
       }
-      throw GeminiApiException(
-        statusCode: response.statusCode,
-        message: 'Unary request failed (${response.statusCode}): ${response.body}',
-      );
+      throw GeminiApiException(statusCode: response.statusCode, message: 'Unary request failed (${response.statusCode}): ${response.body}');
     } on TimeoutException {
       throw const GeminiApiException(statusCode: 408, message: 'Request timed out.');
     } catch (e) {
@@ -121,19 +166,13 @@ class GeminiRestClient {
     int maxOutputTokens = 16384,
     Duration timeout = const Duration(seconds: 90),
   }) async* {
-    final cleanModel = model.replaceFirst(RegExp(r'^models/'), '').trim();
+    final cleanModel = normalizeModelId(model);
     final uri = Uri.parse('$baseUrl/models/$cleanModel:streamGenerateContent?alt=sse');
-    final payload = <String, dynamic>{
-      'contents': contents,
-      'generationConfig': generationConfig ??
-          buildGenerationConfig(
-            model: cleanModel,
-            thinkingLevel: thinkingLevel,
-            maxOutputTokens: maxOutputTokens,
-          ),
-      if (systemInstruction != null) 'systemInstruction': systemInstruction,
-      if (cachedContent != null && cachedContent.isNotEmpty) 'cachedContent': cachedContent,
-    };
+    final payload = _buildGeneratePayload(
+      cleanModel: cleanModel, contents: contents, systemInstruction: systemInstruction,
+      generationConfig: generationConfig, cachedContent: cachedContent,
+      thinkingLevel: thinkingLevel, maxOutputTokens: maxOutputTokens,
+    );
 
     bool streamSucceeded = false;
     final emittedChunks = <String>[];
@@ -188,22 +227,18 @@ class GeminiRestClient {
     }
   }
 
-  /// Evaluates decision using a standard generateContent call on Gemini Decisions 1 model.
+  /// Evaluates decision using the dedicated Gemini Decisions API (`POST /v1beta/decisions`).
   Future<Map<String, dynamic>> postDecision({
     required String apiKey,
     required Map<String, dynamic> body,
     String model = 'gemini-decision-1',
-    Duration timeout = const Duration(milliseconds: 2500),
+    Duration timeout = const Duration(milliseconds: 5000),
   }) async {
-    final cleanModel = model.replaceFirst(RegExp(r'^models/'), '').trim();
-    final uri = Uri.parse('$baseUrl/models/$cleanModel:generateContent');
-    final response = await _client
-        .post(uri, headers: _headers(apiKey), body: jsonEncode(body))
-        .timeout(timeout);
-    if (response.statusCode >= 200 && response.statusCode < 300) {
-      return jsonDecode(response.body) as Map<String, dynamic>;
-    }
-    throw GeminiApiException(statusCode: response.statusCode, message: response.body);
+    final cleanModel = normalizeModelId(model);
+    final uri = Uri.parse('$baseUrl/decisions');
+    final payload = body.containsKey('model') ? body : <String, dynamic>{'model': cleanModel, ...body};
+    final response = await _client.post(uri, headers: _headers(apiKey), body: jsonEncode(payload)).timeout(timeout);
+    return _decodeJsonOrThrow(response);
   }
 
   /// Creates a cached content resource under `/v1beta/cachedContents`.
@@ -212,14 +247,8 @@ class GeminiRestClient {
     required Map<String, dynamic> body,
     Duration timeout = const Duration(seconds: 15),
   }) async {
-    final uri = Uri.parse('$baseUrl/cachedContents');
-    final response = await _client
-        .post(uri, headers: _headers(apiKey), body: jsonEncode(body))
-        .timeout(timeout);
-    if (response.statusCode >= 200 && response.statusCode < 300) {
-      return jsonDecode(response.body) as Map<String, dynamic>;
-    }
-    throw GeminiApiException(statusCode: response.statusCode, message: response.body);
+    final response = await _client.post(Uri.parse('$baseUrl/cachedContents'), headers: _headers(apiKey), body: jsonEncode(body)).timeout(timeout);
+    return _decodeJsonOrThrow(response);
   }
 
   /// Retrieves a cached content resource by name.
@@ -228,12 +257,8 @@ class GeminiRestClient {
     required String name,
     Duration timeout = const Duration(seconds: 10),
   }) async {
-    final uri = Uri.parse('$baseUrl/$name');
-    final response = await _client.get(uri, headers: _headers(apiKey)).timeout(timeout);
-    if (response.statusCode >= 200 && response.statusCode < 300) {
-      return jsonDecode(response.body) as Map<String, dynamic>;
-    }
-    throw GeminiApiException(statusCode: response.statusCode, message: response.body);
+    final response = await _client.get(Uri.parse('$baseUrl/$name'), headers: _headers(apiKey)).timeout(timeout);
+    return _decodeJsonOrThrow(response);
   }
 
   /// Deletes a cached content resource by name.

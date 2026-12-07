@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'package:food_tracker/core/interfaces/decision_gate_service_interface.dart';
 import 'package:food_tracker/features/food_entry/models/food_item.dart';
 import 'package:food_tracker/features/food_entry/models/meal_analysis_result.dart';
 
@@ -11,7 +12,13 @@ abstract interface class IAiVisionPort {
     String? overrideModel,
     String? overrideMasterPrompt,
     double? dishwareDiameterCm,
+    double? dishDepthCm,
+    String? dishShape,
     String? pantryContext,
+    DecisionGateResult? precomputedDecision,
+    String? thinkingLevel,
+    int? maxOutputTokens,
+    String language = 'es',
   });
 
   /// Reanalyzes a meal photo with an ingredient substitution request.
@@ -22,8 +29,13 @@ abstract interface class IAiVisionPort {
     required String newIngredient,
     String? userNotes,
     double? dishwareDiameterCm,
+    double? dishDepthCm,
+    String? dishShape,
     String? pantryContext,
     String? overrideModel,
+    String? thinkingLevel,
+    int? maxOutputTokens,
+    String language = 'es',
   });
 
   /// Analyzes audio recording of meal description and returns nutritional estimation.
@@ -32,6 +44,10 @@ abstract interface class IAiVisionPort {
     String mimeType = 'audio/m4a',
     String? userNotes,
     String? overrideModel,
+    String? pantryContext,
+    String? thinkingLevel,
+    int? maxOutputTokens,
+    String language = 'es',
   });
 
   /// Analyzes multiple video frames for 3D multi-angle volumetric meal estimation.
@@ -39,8 +55,14 @@ abstract interface class IAiVisionPort {
     required List<Uint8List> frameBytesList,
     String? userNotes,
     double? dishwareDiameterCm,
+    double? dishDepthCm,
+    String? dishShape,
     String? pantryContext,
     String? overrideModel,
+    DecisionGateResult? precomputedDecision,
+    String? thinkingLevel,
+    int? maxOutputTokens,
+    String language = 'es',
   });
 
   /// Interactively reanalyzes or refines a meal with custom user prompt instructions.

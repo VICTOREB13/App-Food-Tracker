@@ -736,5 +736,26 @@ void main() {
       );
       expect(nonExistentResult, equals(p.join(tempTestDir.path, 'non_existent.jpg')));
     });
+
+    test('compressAndResize short-circuits compact JPEGs within maxDimension and bakes EXIF orientation', () {
+      final service = ImageProcessingService.instance;
+
+      // 1. Compact JPEG within maxDimension without EXIF orientation is returned untouched
+      final smallImg = img.Image(width: 640, height: 480);
+      img.fill(smallImg, color: img.ColorRgb8(10, 20, 30));
+      final compactJpg = Uint8List.fromList(img.encodeJpg(smallImg, quality: 85));
+      final passthrough = service.compressAndResize(compactJpg, targetMaxDimension: 768);
+      expect(identical(passthrough, compactJpg), isTrue);
+
+      // 2. Landscape pixels with EXIF orientation 6 (90° CW) are baked upright to portrait dimensions
+      final rotatedImg = img.Image(width: 800, height: 600);
+      rotatedImg.exif.imageIfd.orientation = 6;
+      final rotatedJpg = Uint8List.fromList(img.encodeJpg(rotatedImg, quality: 85));
+      final bakedBytes = service.compressAndResize(rotatedJpg, targetMaxDimension: 768);
+      final bakedDecoded = img.decodeImage(bakedBytes);
+      expect(bakedDecoded, isNotNull);
+      expect(bakedDecoded!.width, equals(576));
+      expect(bakedDecoded.height, equals(768));
+    });
   });
 }

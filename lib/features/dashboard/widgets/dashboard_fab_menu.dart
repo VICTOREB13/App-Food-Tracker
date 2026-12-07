@@ -90,10 +90,16 @@ class _DashboardFabMenuState extends State<DashboardFabMenu>
               widget.onVoiceDictation!();
             }),
           if (widget.onVideoScan != null)
-            _FabItem(Icons.videocam_outlined, const Color(0xFF06B6D4), l10n.fabVideoTitle, l10n.fabVideoSubtitle, () {
-              Navigator.of(sheetContext).pop();
-              widget.onVideoScan!();
-            }),
+            _FabItem(
+              Icons.burst_mode_outlined,
+              const Color(0xFF06B6D4),
+              l10n.localeName.startsWith('en') ? 'Multi-Angle' : 'Multi-Ángulo',
+              l10n.localeName.startsWith('en') ? '2-3 photos 3D' : '2-3 fotos 3D',
+              () {
+                Navigator.of(sheetContext).pop();
+                widget.onVideoScan!();
+              },
+            ),
         ];
 
         return BackdropFilter(

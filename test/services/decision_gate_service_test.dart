@@ -54,12 +54,17 @@ class _FakeSecureStorage extends Fake implements FlutterSecureStorage {
 }
 
 class _DummyImageProcessor extends Fake implements ImageProcessingService {
+  int callCount = 0;
+
   @override
   Future<Uint8List> compressAndResizeAsync(
     Uint8List bytes, {
     int targetMaxDimension = 768,
     int quality = 85,
-  }) async => bytes;
+  }) async {
+    callCount++;
+    return bytes;
+  }
 }
 
 void main() {
@@ -88,15 +93,36 @@ void main() {
       expect(result.reason, contains('API Key de Gemini no configurada'));
     });
 
-    test('Valid photo evaluates 4 questions correctly (is_food, image_quality, dish_complexity, meal_category)', () async {
+    test('Valid photo sends POST /v1beta/decisions payload and parses answers schema', () async {
       await secureStorageService.setGeminiApiKey('AIzaSyValidKey');
 
       final mockClient = MockClient((request) async {
+        expect(request.method, equals('POST'));
+        expect(request.url.path, endsWith('/v1beta/decisions'));
+        expect(request.headers['x-goog-api-key'], equals('AIzaSyValidKey'));
+
+        final reqBody = jsonDecode(request.body) as Map<String, dynamic>;
+        expect(reqBody['model'], equals('gemini-decision-1'));
+        final input = reqBody['input'] as List<dynamic>;
+        expect(input.first['type'], equals('image'));
+        expect(input.first['mimeType'], equals('image/jpeg'));
+        expect(input.last['type'], equals('text'));
+        expect(input.last['text'], contains('Almuerzo completo'));
+
+        final questions = reqBody['questions'] as Map<String, dynamic>;
+        expect(questions['is_food']['type'], equals('noul'));
+        expect(questions['image_quality']['type'], equals('choice'));
+        expect(questions['dish_complexity']['type'], equals('choice'));
+        expect(questions['meal_category']['type'], equals('choice'));
+
         final response = {
-          'is_food': true,
-          'image_quality': 'high',
-          'dish_complexity': 'complex',
-          'meal_category': 'lunch',
+          'answers': {
+            'is_food': {'type': 'noul', 'noul': 0.98, 'confidence': 0.98},
+            'image_quality': {'type': 'choice', 'choice': 'high', 'confidence': 0.92},
+            'dish_complexity': {'type': 'choice', 'choice': 'complex', 'confidence': 0.87},
+            'meal_category': {'type': 'choice', 'choice': 'lunch', 'confidence': 0.91},
+          },
+          'usage': {'total_input_tokens': 258, 'total_output_tokens': 0},
         };
         return http.Response(jsonEncode(response), 200);
       });
@@ -120,22 +146,17 @@ void main() {
       expect(result.recommendedThinkingLevel, equals('HIGH'));
     });
 
-    test('Non-food detection marks shouldWarn and isPass false', () async {
+    test('Non-food noul (<0.5) in /v1beta/decisions marks shouldWarn and isPass false', () async {
       await secureStorageService.setGeminiApiKey('AIzaSyValidKey');
 
       final mockClient = MockClient((request) async {
         final response = {
-          'candidates': [
-            {
-              'content': {
-                'parts': [
-                  {
-                    'text': '```json\n{"is_food": false, "image_quality": "high", "dish_complexity": "simple", "meal_category": "snack"}\n```'
-                  }
-                ]
-              }
-            }
-          ]
+          'answers': {
+            'is_food': {'type': 'noul', 'noul': 0.12, 'confidence': 0.88},
+            'image_quality': {'type': 'choice', 'choice': 'high', 'confidence': 0.9},
+            'dish_complexity': {'type': 'choice', 'choice': 'simple', 'confidence': 0.8},
+            'meal_category': {'type': 'choice', 'choice': 'snack', 'confidence': 0.6},
+          },
         };
         return http.Response(jsonEncode(response), 200);
       });
@@ -153,6 +174,37 @@ void main() {
       expect(result.isPass, isFalse);
       expect(result.shouldWarn, isTrue);
       expect(result.recommendedThinkingLevel, equals('LOW'));
+    });
+
+    test('Skips redundant recompression when photoBytes is already a compact JPEG', () async {
+      await secureStorageService.setGeminiApiKey('AIzaSyValidKey');
+      final compactJpeg = Uint8List.fromList([0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3, 4]);
+
+      final mockClient = MockClient((request) async {
+        return http.Response(
+          jsonEncode({
+            'answers': {
+              'is_food': {'noul': 0.95},
+              'image_quality': {'choice': 'high'},
+              'dish_complexity': {'choice': 'extreme'},
+              'meal_category': {'choice': 'dinner'},
+            },
+          }),
+          200,
+        );
+      });
+
+      final service = DecisionGateService(
+        restClient: GeminiRestClient(client: mockClient),
+        secureStorage: secureStorageService,
+        imageProcessor: dummyImageProcessor,
+      );
+
+      final result = await service.evaluatePhoto(photoBytes: compactJpeg);
+
+      expect(dummyImageProcessor.callCount, equals(0));
+      expect(result.dishComplexity, equals('extreme'));
+      expect(result.recommendedThinkingLevel, equals('XHIGH'));
     });
 
     test('Candidate text with explanatory text surrounding json is parsed cleanly', () async {
@@ -232,12 +284,11 @@ void main() {
       expect(result.shouldWarn, isTrue);
     });
 
-    test('Timeout exceeding 2500ms activates deterministic fail-open', () async {
+    test('Timeout exceeding 5000ms activates deterministic fail-open', () async {
       await secureStorageService.setGeminiApiKey('AIzaSyValidKey');
 
       final mockClient = MockClient((request) async {
-        // Exceeds 2500ms
-        await Future.delayed(const Duration(milliseconds: 2600));
+        await Future.delayed(const Duration(milliseconds: 5150));
         return http.Response('{}', 200);
       });
 

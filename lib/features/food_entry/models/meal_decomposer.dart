@@ -4,6 +4,24 @@ import 'package:food_tracker/core/models/model_sanitizer.dart';
 /// Helper to decompose composite meal descriptions into discrete FoodItem components
 /// with realistic volumetric weights and macronutrient proportions.
 class MealDecomposer {
+  /// Identifies culinary preparation/cut descriptors that are not standalone foods.
+  static bool isPreparationQualifier(String text) {
+    final s = text.trim().toLowerCase();
+    if (s.isEmpty) return true;
+    const qualifiers = {
+      'sin piel', 'con piel', 'sin hueso', 'con hueso', 'sin sal', 'sin azúcar', 'sin azucar',
+      'bajo en sodio', 'bajo en grasa', 'baja en grasa', 'descremado', 'descremada',
+      'semidescremado', 'semidescremada', 'entero', 'entera', 'integral', 'cocido', 'cocida',
+      'hervido', 'hervida', 'asado', 'asada', 'a la plancha', 'al horno', 'al vapor',
+      'frito', 'frita', 'salteado', 'salteada', 'crudo', 'cruda', 'en polvo', 'natural',
+      'fresco', 'fresca', 'rallado', 'rallada', 'picado', 'picada', 'en rodajas', 'en trozos',
+      'light', 'extra virgen', 'en agua', 'en aceite', 'sin cáscara', 'sin cascara',
+      'skinless', 'boneless', 'cooked', 'boiled', 'grilled', 'baked', 'steamed', 'fried',
+      'raw', 'fresh', 'natural', 'low fat', 'unsalted', 'sugar free', 'sliced', 'diced', 'chopped',
+    };
+    return qualifiers.contains(s);
+  }
+
   /// Extracts individual food component names from a composite text (e.g. "Arroz, frijoles y carne")
   static List<String> extractComponents(String text) {
     if (text.trim().isEmpty) return const [];
@@ -15,7 +33,7 @@ class MealDecomposer {
         .split(',')
         .map((p) => p.trim())
         .map((p) => p.replaceAll(RegExp(r'^[-*•"\s]+|[-*•"\s]+$'), ''))
-        .where((p) => p.length >= 2)
+        .where((p) => p.length >= 2 && !isPreparationQualifier(p))
         .toSet()
         .toList();
   }

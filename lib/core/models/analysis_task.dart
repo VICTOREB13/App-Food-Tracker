@@ -10,7 +10,10 @@ class AnalysisTask {
   final String id;
   String imagePath;
   Uint8List? rawImageBytes;
+  List<Uint8List>? extraFrameBytes;
   double? dishwareDiameterCm;
+  double? dishDepthCm;
+  String? dishShape;
   final String mealType;
   final DateTime date;
   final String? userContext;
@@ -28,7 +31,10 @@ class AnalysisTask {
     String? id,
     this.imagePath = '',
     this.rawImageBytes,
+    this.extraFrameBytes,
     this.dishwareDiameterCm,
+    this.dishDepthCm,
+    this.dishShape,
     required this.mealType,
     required this.date,
     this.userContext,
@@ -50,6 +56,8 @@ class AnalysisTask {
       status == AnalysisStatus.waitingConfirmation;
 
   bool get isWaitingConfirmation => status == AnalysisStatus.waitingConfirmation;
+
+  bool get isMultiAngle => extraFrameBytes != null && extraFrameBytes!.isNotEmpty;
 
   Map<String, dynamic> toDbMap() => {
         'id': id,

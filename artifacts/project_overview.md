@@ -4,7 +4,7 @@ proyecto: App_Food_Tracker
 version: v1.5.1
 estado: activo
 fecha: 2026-11-15
-tags: [proyecto, overview, local-first, flutter, ai-vision, bento-grid, get-it, l10n, result-pattern, android-widgets, sqlite-v4, recommendations, saf-backup, auto-repair, in-app-updater, microinteractions, gemini-streaming, decoupled-cot, queue-resilience, multi-task, native-tiling, 16k-tokens, thinking-level-medium, dynamic-pacing, background-notifications, socket-resilience, privacy-storage, clinical-pdf, l10n-domains, zero-fallbacks, nothing-os-widgets, master-prompt-modal, share-sheet, data-driven-widgets, modular-recommendation-catalogs, modular-monolith, vertical-slice, mvc, hexagonal, gemini-rest-client, decision-gate, context-caching, material-ui, cupertino-ui]
+tags: [proyecto, overview, local-first, flutter, sqlite-v4, ai-vision, modular-monolith, vertical-slice, hexagonal, l10n]
 ---
 
 # 🚀 Visión General del Proyecto: Victor Engineer - Food Tracker (v1.5.1)

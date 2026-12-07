@@ -14,11 +14,15 @@ import 'package:food_tracker/features/food_entry/services/image_processing_servi
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
 import 'package:food_tracker/core/services/platform/notification_service.dart';
 import 'package:food_tracker/features/food_entry/widgets/meal_analysis_pacing.dart';
+import 'package:food_tracker/features/settings_profile/settings_profile.controller.dart';
 
 /// Background task orchestrator managing meal photo optimization, AI analysis, and retries.
 class AnalysisQueueService extends ChangeNotifier {
   static final AnalysisQueueService instance = AnalysisQueueService._();
   AnalysisQueueService._();
+
+  @visibleForTesting DecisionGateService? decisionGateOverride;
+  @visibleForTesting GeminiVisionService Function({required String apiKey, required String modelName, String? masterPrompt})? visionFactoryOverride;
 
   final List<AnalysisTask> _tasks = [];
   bool _isWorkerRunning = false;
@@ -28,7 +32,6 @@ class AnalysisQueueService extends ChangeNotifier {
   List<AnalysisTask> get failedTasks => _tasks.where((t) => t.status == AnalysisStatus.failed).toList();
   List<AnalysisTask> get completedTasks => _tasks.where((t) => t.status == AnalysisStatus.completed).toList();
   List<AnalysisTask> get visibleTasks => _tasks.where((t) => t.isPending || t.status == AnalysisStatus.failed || t.status == AnalysisStatus.completed).toList();
-
   AnalysisTask? get currentActiveTask => _tasks.cast<AnalysisTask?>().firstWhere((t) => t != null && t.isPending, orElse: () => null);
   AnalysisTask? get latestCompletedTask => _tasks.cast<AnalysisTask?>().firstWhere((t) => t != null && t.status == AnalysisStatus.completed, orElse: () => null);
   AnalysisTask? get latestFailedTask => _tasks.cast<AnalysisTask?>().firstWhere((t) => t != null && t.status == AnalysisStatus.failed, orElse: () => null);
@@ -36,13 +39,10 @@ class AnalysisQueueService extends ChangeNotifier {
   Future<void> init() async {
     try {
       final db = await DatabaseService.instance.database;
-      await db.execute('''
-        CREATE TABLE IF NOT EXISTS analysis_queue (
+      await db.execute('''CREATE TABLE IF NOT EXISTS analysis_queue (
           id TEXT PRIMARY KEY, image_path TEXT NOT NULL, meal_type TEXT NOT NULL,
           date TEXT NOT NULL, status TEXT NOT NULL, progress REAL NOT NULL DEFAULT 0.0,
-          stage TEXT NOT NULL DEFAULT 'En cola', error TEXT, result_meal_id TEXT, created_at TEXT NOT NULL
-        )
-      ''');
+          stage TEXT NOT NULL DEFAULT 'En cola', error TEXT, result_meal_id TEXT, created_at TEXT NOT NULL)''');
       await db.delete('analysis_queue', where: 'status = ?', whereArgs: ['completed']);
       final rows = await db.query('analysis_queue', orderBy: 'created_at DESC', limit: 20);
       _tasks.clear();
@@ -63,20 +63,10 @@ class AnalysisQueueService extends ChangeNotifier {
       }
       notifyListeners();
       if (_tasks.any((t) => t.status == AnalysisStatus.queued)) _triggerWorker();
-    } catch (e) {
-      debugPrint('AnalysisQueueService: Error initializing queue table: $e');
-    }
+    } catch (e) { debugPrint('AnalysisQueueService: Error initializing queue table: $e'); }
   }
 
-  Future<AnalysisTask> enqueueMealAnalysis({
-    required Uint8List rawImageBytes, required String mealType, required DateTime date,
-    String? userContext, double? dishwareDiameterCm, List<FoodItem>? initialItems, String? currentDishName,
-  }) async {
-    final task = AnalysisTask(
-      rawImageBytes: rawImageBytes, dishwareDiameterCm: dishwareDiameterCm,
-      mealType: mealType, date: date, userContext: userContext,
-      status: AnalysisStatus.queued, progress: 0.05, stage: 'Optimizando foto...',
-    );
+  Future<AnalysisTask> _enqueue(AnalysisTask task) async {
     _tasks.insert(0, task);
     await _persistTaskToDb(task);
     notifyListeners();
@@ -84,10 +74,34 @@ class AnalysisQueueService extends ChangeNotifier {
     return task;
   }
 
-  void _triggerWorker() {
-    if (_isWorkerRunning) return;
-    _runWorkerLoop();
+  Future<AnalysisTask> enqueueMealAnalysis({
+    required Uint8List rawImageBytes, required String mealType, required DateTime date,
+    String? userContext, double? dishwareDiameterCm, double? dishDepthCm, String? dishShape,
+    List<FoodItem>? initialItems, String? currentDishName,
+  }) => _enqueue(AnalysisTask(
+        rawImageBytes: rawImageBytes, dishwareDiameterCm: dishwareDiameterCm,
+        dishDepthCm: dishDepthCm, dishShape: dishShape,
+        mealType: mealType, date: date, userContext: userContext,
+        status: AnalysisStatus.queued, progress: 0.05, stage: 'Optimizando foto...',
+      ));
+
+  Future<AnalysisTask> enqueueMultiAngleMealAnalysis({
+    required List<Uint8List> rawFramesBytes, required String mealType, required DateTime date,
+    String? userContext, double? dishwareDiameterCm, double? dishDepthCm, String? dishShape,
+  }) {
+    if (rawFramesBytes.isEmpty) throw ArgumentError('rawFramesBytes must not be empty');
+    final capped = rawFramesBytes.take(3).toList();
+    return _enqueue(AnalysisTask(
+      rawImageBytes: capped.first,
+      extraFrameBytes: capped.length > 1 ? capped.sublist(1) : null,
+      dishwareDiameterCm: dishwareDiameterCm, dishDepthCm: dishDepthCm, dishShape: dishShape,
+      mealType: mealType, date: date, userContext: userContext,
+      status: AnalysisStatus.queued, progress: 0.05,
+      stage: capped.length > 1 ? 'Optimizando ${capped.length} ángulos...' : 'Optimizando foto...',
+    ));
   }
+
+  void _triggerWorker() { if (!_isWorkerRunning) _runWorkerLoop(); }
 
   Future<void> _runWorkerLoop() async {
     _isWorkerRunning = true;
@@ -97,15 +111,15 @@ class AnalysisQueueService extends ChangeNotifier {
         if (pending == null) break;
         await _processTask(pending);
       }
-    } finally {
-      _isWorkerRunning = false;
-    }
+    } finally { _isWorkerRunning = false; }
   }
 
   Future<void> _updateProgress(AnalysisTask task, double progress, String stage) async {
-    task.progress = progress; task.stage = stage;
-    notifyListeners();
-    await _persistTaskToDb(task);
+    task.progress = progress; task.stage = stage; notifyListeners(); await _persistTaskToDb(task);
+  }
+
+  Future<void> _refreshControllers() async {
+    try { await DashboardController.instance.loadDashboardData(); await FoodEntryController.instance.loadMeals(); } catch (_) {}
   }
 
   Future<void> _processTask(AnalysisTask task) async {
@@ -114,6 +128,11 @@ class AnalysisQueueService extends ChangeNotifier {
       if (task.imagePath.isEmpty && task.rawImageBytes != null) {
         await _updateProgress(task, 0.20, 'Comprimiendo imagen...');
         final compressed = await ImageProcessingService.instance.compressAndResizeAsync(task.rawImageBytes!);
+        if (task.extraFrameBytes != null && task.extraFrameBytes!.isNotEmpty) {
+          task.extraFrameBytes = await Future.wait(
+            task.extraFrameBytes!.take(2).map((b) => ImageProcessingService.instance.compressAndResizeAsync(b)),
+          );
+        }
         await _updateProgress(task, 0.35, 'Guardando foto...');
         task.imagePath = await ImageProcessingService.instance.saveMealImage(compressed, mealType: task.mealType, date: task.date);
         task.rawImageBytes = null;
@@ -121,14 +140,13 @@ class AnalysisQueueService extends ChangeNotifier {
       }
       final apiKey = await SecureStorageService.instance.getGeminiApiKey();
       if (apiKey == null || apiKey.trim().isEmpty) throw Exception('Configura tu API Key de Gemini en Ajustes.');
-
       final file = File(task.imagePath);
       if (!await file.exists()) throw Exception('No se encontró el archivo de imagen guardado.');
       final bytes = await file.readAsBytes();
 
-      if (!task.forceAnalyze) {
+      if (!task.forceAnalyze && task.decisionResult == null) {
         await _updateProgress(task, 0.40, 'Evaluando imagen...');
-        final gate = await DecisionGateService.instance.evaluatePhoto(photoBytes: bytes, userNotes: task.userContext);
+        final gate = await (decisionGateOverride ?? DecisionGateService.instance).evaluatePhoto(photoBytes: bytes, userNotes: task.userContext);
         task.decisionResult = gate;
         if (gate.shouldWarn) {
           task.status = AnalysisStatus.waitingConfirmation;
@@ -139,18 +157,28 @@ class AnalysisQueueService extends ChangeNotifier {
         }
       }
 
-      final selectedModel = await SecureStorageService.instance.getSelectedGeminiModel();
-      final masterPrompt = await SecureStorageService.instance.getMasterPrompt();
+      final storage = SecureStorageService.instance;
+      final selectedModel = await storage.getSelectedGeminiModel();
+      final masterPrompt = await storage.getMasterPrompt();
+      final thinkingLevel = await storage.getThinkingLevel();
+      final maxOutputTokens = await storage.getMaxOutputTokens();
+      final language = SettingsProfileController.instance.currentLocale?.languageCode ?? 'es';
       final effectiveModel = selectedModel ?? GeminiVisionService.defaultModel;
       await _updateProgress(task, 0.45, 'Consultando $effectiveModel...');
 
-      final gemini = GeminiVisionService(apiKey: apiKey, modelName: effectiveModel, masterPrompt: masterPrompt);
-      double? diameter = task.dishwareDiameterCm;
-      String? pantryCtx;
+      final gemini = visionFactoryOverride != null
+          ? visionFactoryOverride!(apiKey: apiKey, modelName: effectiveModel, masterPrompt: masterPrompt)
+          : GeminiVisionService(apiKey: apiKey, modelName: effectiveModel, masterPrompt: masterPrompt);
+      double? diameter = task.dishwareDiameterCm, depthCm = task.dishDepthCm;
+      String? shape = task.dishShape, pantryCtx;
       try {
-        diameter ??= (await DatabaseService.instance.dishwareDao.getDefaultDishware())?.diameterCm;
+        if (diameter == null || depthCm == null || shape == null) {
+          final defDish = await DatabaseService.instance.dishwareDao.getDefaultDishware();
+          diameter ??= defDish?.diameterCm; depthCm ??= defDish?.depthCm; shape ??= defDish?.shape;
+        }
         pantryCtx = await DatabaseService.instance.pantryDao.getPantryPromptContext();
       } catch (_) {}
+      final effectivePantry = (pantryCtx != null && pantryCtx.isNotEmpty) ? pantryCtx : null;
 
       Timer? pacingTimer;
       MealAnalysisResult analysis;
@@ -161,19 +189,26 @@ class AnalysisQueueService extends ChangeNotifier {
             notifyListeners();
           }
         });
-        analysis = await gemini.analyzeMealPhoto(
-          rawImageBytes: bytes, userContext: task.userContext,
-          dishwareDiameterCm: diameter, pantryContext: (pantryCtx != null && pantryCtx.isNotEmpty) ? pantryCtx : null,
-        );
-      } finally {
-        pacingTimer?.cancel();
-      }
+        analysis = task.isMultiAngle
+            ? await gemini.analyzeVideoFramesMeal(
+                frameBytesList: [bytes, ...task.extraFrameBytes!], userNotes: task.userContext,
+                dishwareDiameterCm: diameter, dishDepthCm: depthCm, dishShape: shape,
+                pantryContext: effectivePantry, precomputedDecision: task.decisionResult,
+                thinkingLevel: thinkingLevel, maxOutputTokens: maxOutputTokens, language: language,
+              )
+            : await gemini.analyzeMealPhoto(
+                rawImageBytes: bytes, userContext: task.userContext,
+                dishwareDiameterCm: diameter, dishDepthCm: depthCm, dishShape: shape,
+                pantryContext: effectivePantry, precomputedDecision: task.decisionResult,
+                thinkingLevel: thinkingLevel, maxOutputTokens: maxOutputTokens, language: language,
+              );
+      } finally { pacingTimer?.cancel(); }
+      task.extraFrameBytes = null;
 
       await _updateProgress(task, 0.90, 'Calculando macronutrientes y guardando en SQLite...');
       final ingredientsSummary = analysis.items.isNotEmpty
           ? 'Ingredientes: ${analysis.items.map((e) => '${e.name} (${e.estimatedGrams.toStringAsFixed(0)}g)').join(', ')}'
           : null;
-
       final existingMeal = await DatabaseService.instance.getMealByImagePath(task.imagePath);
       final meal = Meal(
         id: task.resultMeal?.id ?? existingMeal?.id ?? task.id,
@@ -185,30 +220,26 @@ class AnalysisQueueService extends ChangeNotifier {
 
       await DatabaseService.instance.upsertMeal(meal);
       await FoodEntryController.instance.loadMeals();
-
       task.status = AnalysisStatus.completed;
       task.isPartial = analysis.isPartial;
       task.resultMeal = meal;
       await _updateProgress(task, 1.0, '¡Comida analizada y registrada!');
       await NotificationService.instance.showMealAnalysisCompleted(mealName: meal.name, calories: meal.calories);
-      try {
-        await DashboardController.instance.loadDashboardData();
-        await FoodEntryController.instance.loadMeals();
-      } catch (_) {}
+      await _refreshControllers();
     } catch (e) {
       task.status = AnalysisStatus.failed;
       task.error = GeminiVisionService.userFriendlyErrorMessage(e);
       await _updateProgress(task, task.progress, 'Error al analizar la comida');
       await NotificationService.instance.showMealAnalysisFailed(error: task.error ?? 'Error desconocido');
-      try {
-        await DashboardController.instance.loadDashboardData();
-        await FoodEntryController.instance.loadMeals();
-      } catch (_) {}
+      await _refreshControllers();
     }
   }
 
+  AnalysisTask? _findTask(String id) =>
+      _tasks.cast<AnalysisTask?>().firstWhere((t) => t != null && t.id == id, orElse: () => null);
+
   Future<void> confirmAndAnalyze(String taskId) async {
-    final task = _tasks.cast<AnalysisTask?>().firstWhere((t) => t != null && t.id == taskId, orElse: () => null);
+    final task = _findTask(taskId);
     if (task == null) return;
     task.forceAnalyze = true;
     task.status = AnalysisStatus.queued;
@@ -217,13 +248,13 @@ class AnalysisQueueService extends ChangeNotifier {
   }
 
   Meal? createManualMealFromFailedTask(String taskId) {
-    final task = _tasks.cast<AnalysisTask?>().firstWhere((t) => t != null && t.id == taskId, orElse: () => null);
+    final task = _findTask(taskId);
     if (task == null || task.imagePath.isEmpty) return null;
     return Meal(id: task.id, name: 'Comida sin clasificar', mealType: task.mealType, date: task.date, imagePath: task.imagePath, notes: task.userContext);
   }
 
   Future<void> retryTask(String taskId) async {
-    final task = _tasks.cast<AnalysisTask?>().firstWhere((t) => t != null && t.id == taskId, orElse: () => null);
+    final task = _findTask(taskId);
     if (task == null) return;
     if ((task.imagePath.isEmpty || !File(task.imagePath).existsSync()) && task.rawImageBytes == null) {
       task.status = AnalysisStatus.failed;
@@ -238,33 +269,18 @@ class AnalysisQueueService extends ChangeNotifier {
   }
 
   Future<void> _persistTaskToDb(AnalysisTask task) async {
-    try {
-      final db = await DatabaseService.instance.database;
-      await db.insert('analysis_queue', task.toDbMap(), conflictAlgorithm: ConflictAlgorithm.replace);
-    } catch (_) {}
+    try { await (await DatabaseService.instance.database).insert('analysis_queue', task.toDbMap(), conflictAlgorithm: ConflictAlgorithm.replace); } catch (_) {}
   }
 
-  Future<void> dismissTask(String taskId) async {
-    _tasks.removeWhere((t) => t.id == taskId);
-    notifyListeners();
-    try {
-      final db = await DatabaseService.instance.database;
-      await db.delete('analysis_queue', where: 'id = ?', whereArgs: [taskId]);
-    } catch (_) {}
+  Future<void> _deleteFromDb(String where, List<Object?> args) async {
+    try { await (await DatabaseService.instance.database).delete('analysis_queue', where: where, whereArgs: args); } catch (_) {}
   }
 
-  Future<void> clearCompleted() async {
-    _tasks.removeWhere((t) => t.status == AnalysisStatus.completed);
-    notifyListeners();
-    try {
-      final db = await DatabaseService.instance.database;
-      await db.delete('analysis_queue', where: 'status = ?', whereArgs: ['completed']);
-    } catch (_) {}
-  }
+  Future<void> dismissTask(String taskId) async { _tasks.removeWhere((t) => t.id == taskId); notifyListeners(); await _deleteFromDb('id = ?', [taskId]); }
+  Future<void> clearCompleted() async { _tasks.removeWhere((t) => t.status == AnalysisStatus.completed); notifyListeners(); await _deleteFromDb('status = ?', ['completed']); }
 
   @visibleForTesting
   void addTaskForTesting(AnalysisTask task) { _tasks.add(task); notifyListeners(); }
-
   @visibleForTesting
   void clearAllTasksForTesting() { _tasks.clear(); notifyListeners(); }
 }

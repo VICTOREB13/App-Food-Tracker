@@ -86,5 +86,28 @@ void main() {
       expect(instruction, contains('--- DESPENSA Y MARCAS PERSONALES DEL COMENSAL ---'));
       expect(instruction, contains(pantrySnippet));
     });
+
+    test('caps pantry prompt context at 40 items, prioritizes verified items, and includes micronutrients', () async {
+      for (int i = 0; i < 45; i++) {
+        await pantryDao.insertPantryItem(PantryItem(
+          id: 'item_$i',
+          name: 'Alimento $i',
+          calories: 100 + i,
+          protein: 5,
+          carbs: 10,
+          fat: 2,
+          isVerifiedByUser: i == 0,
+          fiber: i == 0 ? 4.5 : 0.0,
+          sodium: i == 0 ? 120.0 : 0.0,
+        ));
+      }
+
+      final context = await pantryDao.getPantryPromptContext();
+      final entries = context.replaceFirst('Despensa del usuario: ', '').split('; ');
+      expect(entries.length, equals(40));
+      expect(entries.first, contains('Alimento 0'));
+      expect(entries.first, contains('Fib: 4.5g'));
+      expect(entries.first, contains('Na: 120mg'));
+    });
   });
 }

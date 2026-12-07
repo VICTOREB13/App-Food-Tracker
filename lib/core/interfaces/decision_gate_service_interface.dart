@@ -30,27 +30,77 @@ class DecisionGateResult {
       );
 
   factory DecisionGateResult.fromJson(Map<String, dynamic> json) {
-    bool parseBool(dynamic val) {
-      if (val is bool) return val;
-      if (val is String) {
-        final lower = val.toLowerCase().trim();
-        return lower == 'true' || lower == 'yes' || lower == 'si' || lower == '1';
-      }
-      return true;
-    }
+    return DecisionGateResult(
+      isFood: _parseBool(json['is_food'] ?? json['isFood'] ?? true),
+      imageQuality: _parseString(json['image_quality'] ?? json['imageQuality'], 'high'),
+      dishComplexity: _parseString(json['dish_complexity'] ?? json['dishComplexity'], 'medium'),
+      mealCategory: _parseString(json['meal_category'] ?? json['mealCategory'], 'meal'),
+      failOpen: false,
+    );
+  }
 
-    String parseString(dynamic val, String fallback) {
-      if (val is String && val.trim().isNotEmpty) return val.trim().toLowerCase();
-      return fallback;
+  /// Parses the official Gemini Decisions API (`POST /v1beta/decisions`) `answers` map.
+  factory DecisionGateResult.fromDecisionsAnswers(Map<String, dynamic> answers) {
+    final isFoodAns = answers['is_food'];
+    bool isFood = true;
+    if (isFoodAns is Map<String, dynamic>) {
+      final noul = isFoodAns['noul'];
+      final val = isFoodAns['value'];
+      if (noul is num) {
+        isFood = noul.toDouble() >= 0.5;
+      } else if (val is num) {
+        isFood = val.toDouble() >= 0.5;
+      } else if (noul != null || val != null) {
+        isFood = _parseBool(noul ?? val);
+      }
     }
 
     return DecisionGateResult(
-      isFood: parseBool(json['is_food'] ?? json['isFood'] ?? true),
-      imageQuality: parseString(json['image_quality'] ?? json['imageQuality'], 'high'),
-      dishComplexity: parseString(json['dish_complexity'] ?? json['dishComplexity'], 'medium'),
-      mealCategory: parseString(json['meal_category'] ?? json['mealCategory'], 'meal'),
+      isFood: isFood,
+      imageQuality: _extractChoice(answers['image_quality'], 'high'),
+      dishComplexity: _extractChoice(answers['dish_complexity'], 'medium'),
+      mealCategory: _extractChoice(answers['meal_category'], 'meal'),
       failOpen: false,
     );
+  }
+
+  static bool _parseBool(dynamic val) {
+    if (val is bool) return val;
+    if (val is num) return val.toDouble() >= 0.5;
+    if (val is String) {
+      final lower = val.toLowerCase().trim();
+      return lower == 'true' || lower == 'yes' || lower == 'si' || lower == '1';
+    }
+    return true;
+  }
+
+  static String _parseString(dynamic val, String fallback) {
+    if (val is String && val.trim().isNotEmpty) return val.trim().toLowerCase();
+    return fallback;
+  }
+
+  static String _extractChoice(dynamic answer, String fallback) {
+    if (answer is! Map<String, dynamic>) return fallback;
+    final direct = answer['choice'] ?? answer['value'];
+    if (direct is String && direct.trim().isNotEmpty) {
+      return direct.trim().toLowerCase();
+    }
+    final probs = answer['probabilities'];
+    if (probs is Map<String, dynamic> && probs.isNotEmpty) {
+      String? bestKey;
+      double bestScore = -1.0;
+      for (final entry in probs.entries) {
+        final score = (entry.value is num) ? (entry.value as num).toDouble() : -1.0;
+        if (score > bestScore) {
+          bestScore = score;
+          bestKey = entry.key;
+        }
+      }
+      if (bestKey != null && bestKey.trim().isNotEmpty) {
+        return bestKey.trim().toLowerCase();
+      }
+    }
+    return fallback;
   }
 
   Map<String, dynamic> toJson() => {

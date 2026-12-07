@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'package:food_tracker/core/interfaces/decision_gate_service_interface.dart';
 import 'package:food_tracker/features/food_entry/models/food_item.dart';
 import 'package:food_tracker/features/food_entry/models/meal_analysis_result.dart';
 
@@ -11,7 +12,13 @@ abstract class IVisionModelProvider {
     String? overrideModel,
     String? overrideMasterPrompt,
     double? dishwareDiameterCm,
+    double? dishDepthCm,
+    String? dishShape,
     String? pantryContext,
+    DecisionGateResult? precomputedDecision,
+    String? thinkingLevel,
+    int? maxOutputTokens,
+    String language = 'es',
   });
 
   Future<MealAnalysisResult> reanalyzeWithIngredientSubstitution({
@@ -21,8 +28,13 @@ abstract class IVisionModelProvider {
     required String newIngredient,
     String? userNotes,
     double? dishwareDiameterCm,
+    double? dishDepthCm,
+    String? dishShape,
     String? pantryContext,
     String? overrideModel,
+    String? thinkingLevel,
+    int? maxOutputTokens,
+    String language = 'es',
   });
 
   Future<MealAnalysisResult> analyzeSpeechMeal({
@@ -30,13 +42,23 @@ abstract class IVisionModelProvider {
     String mimeType,
     String? userNotes,
     String? overrideModel,
+    String? pantryContext,
+    String? thinkingLevel,
+    int? maxOutputTokens,
+    String language = 'es',
   });
 
   Future<MealAnalysisResult> analyzeVideoFramesMeal({
     required List<Uint8List> frameBytesList,
     String? userNotes,
     double? dishwareDiameterCm,
+    double? dishDepthCm,
+    String? dishShape,
     String? pantryContext,
     String? overrideModel,
+    DecisionGateResult? precomputedDecision,
+    String? thinkingLevel,
+    int? maxOutputTokens,
+    String language = 'es',
   });
 }

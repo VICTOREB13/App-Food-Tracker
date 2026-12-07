@@ -105,7 +105,7 @@ class GeminiResilienceHelper {
     description: 'Desglose nutricional y volumétrico desacoplado de comida',
     requiredProperties: ['razonamiento_volumetrico', 'plato', 'items'],
     properties: {
-      'razonamiento_volumetrico': Schema.string(description: 'Pensamiento y deducción física libre: escala de vajilla, formas 3D, densidad, cocción, aceites y grasas ocultas'),
+      'razonamiento_volumetrico': Schema.string(description: 'Deducción 3D: vajilla, volumen cm³, densidad, cocción, grasas ocultas'),
       'plato': Schema.string(description: 'Nombre representativo del plato'),
       'porcentaje_certeza': Schema.integer(description: 'Certeza 0-100 basada en visibilidad, oclusión y nitidez'),
       'margen_error_kcal': Schema.integer(description: 'Margen de error calórico estimado (+/- kcal)'),
@@ -123,6 +123,7 @@ class GeminiResilienceHelper {
             'fibra_g': Schema.number(description: 'Fibra en gramos'),
             'sodio_mg': Schema.number(description: 'Sodio en miligramos'),
             'azucar_g': Schema.number(description: 'Azúcar en gramos'),
+            'justificacion_visual': Schema.string(description: 'Breve deducción visual 3D/densidad'),
           },
         ),
       ),
@@ -165,31 +166,22 @@ Rice/pasta expands 2.5-3x in water. Meat cooks down 20-25%.
 Output ONLY structured JSON matching the schema.
 ''';
 
-  static String buildSystemPrompt({
-    String? masterPrompt,
-    String? pantryContext,
-    String language = 'es',
-  }) {
+  static String buildSystemPrompt({String? masterPrompt, String? pantryContext, String language = 'es'}) {
     final isEn = language.toLowerCase().startsWith('en');
     final baseInstruction = isEn ? baseSystemInstructionEn : baseSystemInstruction;
-    if ((masterPrompt == null || masterPrompt.trim().isEmpty) &&
-        (pantryContext == null || pantryContext.trim().isEmpty)) {
+    if ((masterPrompt == null || masterPrompt.trim().isEmpty) && (pantryContext == null || pantryContext.trim().isEmpty)) {
       return baseInstruction;
     }
     final buffer = StringBuffer(baseInstruction);
     if (masterPrompt != null && masterPrompt.trim().isNotEmpty) {
-      buffer.writeln(isEn
-          ? '\n--- DINER BIOLOGICAL CONTEXT & GOALS (MASTER PROMPT) ---'
-          : '\n--- CONTEXTO BIOLÓGICO Y METAS DEL COMENSAL (MASTER PROMPT) ---');
+      buffer.writeln(isEn ? '\n--- DINER BIOLOGICAL CONTEXT & GOALS (MASTER PROMPT) ---' : '\n--- CONTEXTO BIOLÓGICO Y METAS DEL COMENSAL (MASTER PROMPT) ---');
       buffer.writeln(masterPrompt.trim());
       buffer.writeln(isEn
           ? 'Adjust your estimates and observations taking into account the calorie goals and nutritional requirements of the diner.'
           : 'Ajusta tus estimaciones y observaciones considerando las metas calóricas, requerimientos y contexto nutricional del comensal.');
     }
     if (pantryContext != null && pantryContext.trim().isNotEmpty) {
-      buffer.writeln(isEn
-          ? '\n--- DINER PANTRY & PERSONAL BRANDS ---'
-          : '\n--- DESPENSA Y MARCAS PERSONALES DEL COMENSAL ---');
+      buffer.writeln(isEn ? '\n--- DINER PANTRY & PERSONAL BRANDS ---' : '\n--- DESPENSA Y MARCAS PERSONALES DEL COMENSAL ---');
       buffer.writeln(pantryContext.trim());
       buffer.writeln(isEn
           ? 'If you identify foods derived from these brands, prioritize their pantry nutritional values.'
@@ -198,31 +190,44 @@ Output ONLY structured JSON matching the schema.
     return buffer.toString();
   }
 
-  static String buildUserPrompt({String? userContext, double? dishwareDiameterCm, String language = 'es'}) {
+  static void _appendDishwareContext(StringBuffer buffer, {double? diameterCm, double? depthCm, String? shape, required bool isEn, bool isPrimary = true}) {
+    final hasDiam = diameterCm != null && diameterCm > 0, hasDepth = depthCm != null && depthCm > 0;
+    final hasShape = shape != null && shape.trim().isNotEmpty;
+    if (!hasDiam && !hasDepth) return;
+    final depthTxt = hasDepth ? (isEn ? ', depth ${depthCm.toStringAsFixed(1)} cm' : ', profundidad ${depthCm.toStringAsFixed(1)} cm') : '';
+    final shapeTxt = hasShape ? (isEn ? ', shape ${shape.trim()}' : ', forma ${shape.trim()}') : '';
+    if (hasDiam) {
+      if (isPrimary) {
+        buffer.writeln(isEn
+            ? '\nDiner metric scale reference: Plate diameter is ${diameterCm.toStringAsFixed(1)} cm$depthTxt$shapeTxt. Use plate edges as geometric reference scale to calculate area, volume, and gram weight.'
+            : '\nEscala métrica de referencia del comensal: El plato tiene un diámetro de ${diameterCm.toStringAsFixed(1)} cm$depthTxt$shapeTxt. Utiliza los bordes del plato como escala métrica geométrica absoluta para calcular el área, volumen y peso en gramos reales de los alimentos.');
+      } else {
+        buffer.writeln(isEn ? 'Plate metric scale reference: ${diameterCm.toStringAsFixed(1)} cm diameter$depthTxt$shapeTxt.' : 'Escala métrica de referencia del plato: ${diameterCm.toStringAsFixed(1)} cm de diámetro$depthTxt$shapeTxt.');
+      }
+    } else if (hasDepth) {
+      buffer.writeln(isEn ? 'Dish depth reference: ${depthCm.toStringAsFixed(1)} cm$shapeTxt.' : 'Profundidad de referencia del recipiente: ${depthCm.toStringAsFixed(1)} cm$shapeTxt.');
+    }
+  }
+
+  static String buildUserPrompt({String? userContext, double? dishwareDiameterCm, double? dishDepthCm, String? dishShape, String language = 'es'}) {
     final isEn = language.toLowerCase().startsWith('en');
     final buffer = StringBuffer();
-    if (isEn) {
-      buffer.writeln('Thoroughly analyze this home-cooked meal and estimate its nutritional breakdown following volumetric rules.\n'
-          'MANDATORY CAUSAL ORDER: razonamiento_volumetrico (3D deduction, dishware, density, fat) -> plato -> items.\n'
-          'CORE BREAKDOWN RULES:\n'
-          '1. MANDATORY INDIVIDUAL BREAKDOWN: Identify and itemize EACH food in "items" with proteinas_g and micronutrients (fibra_g, sodio_mg, azucar_g). NEVER return empty items.\n'
-          '2. SINGLE-ITEM MEALS: If the dish is a single item, return it as 1 item in "items".\n'
-          '3. REALISTIC GRAMS: NEVER use generic 200g. Derive grams from visual density and 3D volume.\n'
-          '4. The sum of calories, macronutrients and micronutrients of individual items makes up the totals calculated by the app.');
-    } else {
-      buffer.writeln('Analiza minuciosamente esta comida casera y estima su desglose nutricional siguiendo las reglas volumétricas.\n'
-          'ORDEN CAUSAL OBLIGATORIO: razonamiento_volumetrico (deducción libre 3D, vajilla, densidad, grasa) -> plato -> items.\n'
-          'REGLAS FUNDAMENTALES DE DESGLOSE:\n'
-          '1. DESGLOSE INDIVIDUAL OBLIGATORIO: Identifica y desglosa CADA alimento en "items" con proteinas_g y micronutrientes (fibra_g, sodio_mg, azucar_g). NUNCA devuelvas items vacío.\n'
-          '2. COMIDAS UNITARIAS: Si el plato contiene un solo elemento (ej. manzana, sándwich, café), devuélvelo como 1 ítem en "items".\n'
-          '3. GRAMOS REALISTAS: PROHIBIDO fijar 200g genéricos. Deriva gramos por densidad visual y volumen 3D.\n'
-          '4. La suma de calorías, macronutrientes y micronutrientes de los items individuales conforma los totales calculados por la app.');
-    }
-    if (dishwareDiameterCm != null && dishwareDiameterCm > 0) {
-      buffer.writeln(isEn
-          ? '\nDiner metric scale reference: Plate diameter is ${dishwareDiameterCm.toStringAsFixed(1)} cm. Use plate edges as geometric reference scale to calculate area, volume, and gram weight.'
-          : '\nEscala métrica de referencia del comensal: El plato tiene un diámetro de ${dishwareDiameterCm.toStringAsFixed(1)} cm. Utiliza los bordes del plato como escala métrica geométrica absoluta para calcular el área, volumen y peso en gramos reales de los alimentos.');
-    }
+    buffer.writeln(isEn
+        ? 'Thoroughly analyze this home-cooked meal and estimate its nutritional breakdown following volumetric rules.\n'
+            'MANDATORY CAUSAL ORDER: razonamiento_volumetrico (3D deduction, dishware, density, fat) -> plato -> items.\n'
+            'CORE BREAKDOWN RULES:\n'
+            '1. MANDATORY INDIVIDUAL BREAKDOWN: Identify and itemize EACH food in "items" with proteinas_g and micronutrients (fibra_g, sodio_mg, azucar_g). NEVER return empty items.\n'
+            '2. SINGLE-ITEM MEALS: If the dish is a single item, return it as 1 item in "items".\n'
+            '3. REALISTIC GRAMS: NEVER use generic 200g. Derive grams from visual density and 3D volume.\n'
+            '4. The sum of calories, macronutrients and micronutrients of individual items makes up the totals calculated by the app.'
+        : 'Analiza minuciosamente esta comida casera y estima su desglose nutricional siguiendo las reglas volumétricas.\n'
+            'ORDEN CAUSAL OBLIGATORIO: razonamiento_volumetrico (deducción libre 3D, vajilla, densidad, grasa) -> plato -> items.\n'
+            'REGLAS FUNDAMENTALES DE DESGLOSE:\n'
+            '1. DESGLOSE INDIVIDUAL OBLIGATORIO: Identifica y desglosa CADA alimento en "items" con proteinas_g y micronutrientes (fibra_g, sodio_mg, azucar_g). NUNCA devuelvas items vacío.\n'
+            '2. COMIDAS UNITARIAS: Si el plato contiene un solo elemento (ej. manzana, sándwich, café), devuélvelo como 1 ítem en "items".\n'
+            '3. GRAMOS REALISTAS: PROHIBIDO fijar 200g genéricos. Deriva gramos por densidad visual y volumen 3D.\n'
+            '4. La suma de calorías, macronutrientes y micronutrientes de los items individuales conforma los totales calculados por la app.');
+    _appendDishwareContext(buffer, diameterCm: dishwareDiameterCm, depthCm: dishDepthCm, shape: dishShape, isEn: isEn);
     if (userContext != null && userContext.trim().isNotEmpty) {
       buffer.writeln(isEn ? 'Diner context and notes: ${userContext.trim()}' : 'Contexto y notas del comensal: ${userContext.trim()}');
     }
@@ -230,63 +235,37 @@ Output ONLY structured JSON matching the schema.
   }
 
   static String buildSubstitutionUserPrompt({
-    required List<String> currentItemsSummary,
-    required String oldIngredient,
-    required String newIngredient,
-    String? userNotes,
-    double? dishwareDiameterCm,
-    String language = 'es',
+    required List<String> currentItemsSummary, required String oldIngredient, required String newIngredient,
+    String? userNotes, double? dishwareDiameterCm, double? dishDepthCm, String? dishShape, String language = 'es',
   }) {
     final isEn = language.toLowerCase().startsWith('en');
     final buffer = StringBuffer();
-    if (isEn) {
-      buffer.writeln("The diner substituted ingredient '$oldIngredient' with '$newIngredient'.\n"
-          "Keep the volume and spatial distribution from the photo, but recalculate the specific macronutrients (with proteinas_g) and micronutrients for '$newIngredient'.");
-      if (dishwareDiameterCm != null && dishwareDiameterCm > 0) {
-        buffer.writeln('Plate metric scale reference: ${dishwareDiameterCm.toStringAsFixed(1)} cm diameter.');
-      }
-      buffer.writeln('\nPrevious ingredients identified in photo:');
-      for (final item in currentItemsSummary) {
-        buffer.writeln('- $item');
-      }
-      if (userNotes != null && userNotes.trim().isNotEmpty) {
-        buffer.writeln('\nDiner notes: ${userNotes.trim()}');
-      }
-    } else {
-      buffer.writeln("El comensal corrigió el ingrediente '$oldIngredient' por '$newIngredient'.\n"
-          "Conserva el volumen y la distribución espacial de la foto, pero recalcula los macronutrientes (con proteinas_g) y micronutrientes específicos para '$newIngredient'.");
-      if (dishwareDiameterCm != null && dishwareDiameterCm > 0) {
-        buffer.writeln('Escala métrica de referencia del plato: ${dishwareDiameterCm.toStringAsFixed(1)} cm de diámetro.');
-      }
-      buffer.writeln('\nIngredientes previos identificados en la foto:');
-      for (final item in currentItemsSummary) {
-        buffer.writeln('- $item');
-      }
-      if (userNotes != null && userNotes.trim().isNotEmpty) {
-        buffer.writeln('\nNotas del comensal: ${userNotes.trim()}');
-      }
-    }
+    buffer.writeln(isEn
+        ? "The diner substituted ingredient '$oldIngredient' with '$newIngredient'.\nKeep the volume and spatial distribution from the photo, but recalculate the specific macronutrients (with proteinas_g) and micronutrients for '$newIngredient'."
+        : "El comensal corrigió el ingrediente '$oldIngredient' por '$newIngredient'.\nConserva el volumen y la distribución espacial de la foto, pero recalcula los macronutrientes (con proteinas_g) y micronutrientes específicos para '$newIngredient'.");
+    _appendDishwareContext(buffer, diameterCm: dishwareDiameterCm, depthCm: dishDepthCm, shape: dishShape, isEn: isEn, isPrimary: false);
+    buffer.writeln(isEn ? '\nPrevious ingredients identified in photo:' : '\nIngredientes previos identificados en la foto:');
+    for (final item in currentItemsSummary) { buffer.writeln('- $item'); }
+    if (userNotes != null && userNotes.trim().isNotEmpty) buffer.writeln(isEn ? '\nDiner notes: ${userNotes.trim()}' : '\nNotas del comensal: ${userNotes.trim()}');
     return buffer.toString();
   }
 
-  static String buildSpeechUserPrompt({String? userNotes}) {
-    final buffer = StringBuffer(
-      'El comensal describe por voz natural los alimentos que consumió.\n'
-      'Escucha minuciosamente el audio, transcribe e identifica cada alimento y porción indicada.\n'
-      'Calcula sus gramos estimados, calorías, proteinas_g, carbohidratos_g, grasas_g y micronutrientes (fibra_g, sodio_mg, azucar_g).\n'
-      'Genera el razonamiento volumétrico libre y el desglose estructurado en "items". Los totales son calculados en cliente.\n',
-    );
-    if (userNotes != null && userNotes.trim().isNotEmpty) buffer.writeln('\nNotas adicionales del comensal: ${userNotes.trim()}');
+  static String buildSpeechUserPrompt({String? userNotes, String language = 'es'}) {
+    final isEn = language.toLowerCase().startsWith('en');
+    final buffer = StringBuffer(isEn
+        ? 'The diner describes the foods consumed via natural speech or text.\nListen carefully, transcribe and identify every food and portion described.\nCalculate estimated grams, calories, proteinas_g, carbohidratos_g, grasas_g, and micronutrients (fibra_g, sodio_mg, azucar_g).\nGenerate razonamiento_volumetrico and itemized breakdown in "items". Totals are computed client-side.\n'
+        : 'El comensal describe por voz natural los alimentos que consumió.\nEscucha minuciosamente el audio, transcribe e identifica cada alimento y porción indicada.\nCalcula sus gramos estimados, calorías, proteinas_g, carbohidratos_g, grasas_g y micronutrientes (fibra_g, sodio_mg, azucar_g).\nGenera el razonamiento volumétrico libre y el desglose estructurado en "items". Los totales son calculados en cliente.\n');
+    if (userNotes != null && userNotes.trim().isNotEmpty) buffer.writeln(isEn ? '\nAdditional diner notes: ${userNotes.trim()}' : '\nNotas adicionales del comensal: ${userNotes.trim()}');
     return buffer.toString();
   }
 
-  static String buildVideoFramesUserPrompt({required int framesCount, String? userNotes, double? dishwareDiameterCm}) {
-    final buffer = StringBuffer(
-      'Se proporcionan $framesCount fotogramas clave de video capturados desde diferentes ángulos del plato.\n'
-      'Realiza una inferencia volumétrica tridimensional combinando la perspectiva cenital y angular de los fotogramas para calcular con máxima precisión la profundidad, volumen y peso en gramos de cada alimento visible.\n',
-    );
-    if (dishwareDiameterCm != null && dishwareDiameterCm > 0) buffer.writeln('Escala métrica de referencia del plato: ${dishwareDiameterCm.toStringAsFixed(1)} cm de diámetro.');
-    if (userNotes != null && userNotes.trim().isNotEmpty) buffer.writeln('\nNotas del comensal: ${userNotes.trim()}');
+  static String buildVideoFramesUserPrompt({required int framesCount, String? userNotes, double? dishwareDiameterCm, double? dishDepthCm, String? dishShape, String language = 'es'}) {
+    final isEn = language.toLowerCase().startsWith('en');
+    final buffer = StringBuffer(isEn
+        ? '$framesCount multi-angle photos/frames of the same meal are provided.\nPerform 3D volumetric inference combining top-down and side perspectives to compute depth, volume, hidden oils, and gram weight for every visible food.\n'
+        : 'Se proporcionan $framesCount fotogramas clave de video capturados desde diferentes ángulos del plato.\nRealiza una inferencia volumétrica tridimensional combinando la perspectiva cenital y angular de los fotogramas para calcular con máxima precisión la profundidad, volumen y peso en gramos de cada alimento visible.\n');
+    _appendDishwareContext(buffer, diameterCm: dishwareDiameterCm, depthCm: dishDepthCm, shape: dishShape, isEn: isEn, isPrimary: false);
+    if (userNotes != null && userNotes.trim().isNotEmpty) buffer.writeln(isEn ? '\nDiner notes: ${userNotes.trim()}' : '\nNotas del comensal: ${userNotes.trim()}');
     return buffer.toString();
   }
 }

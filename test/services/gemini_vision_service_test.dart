@@ -9,8 +9,8 @@ void main() {
       final serviceDefault = GeminiVisionService(apiKey: 'dummy-key');
       expect(serviceDefault.modelName, equals('gemini-3.8-flash'));
       expect(GeminiVisionService.defaultModel, equals('gemini-3.8-flash'));
-      expect(GeminiVisionService.clinicalModel, equals('gemini-3.1-pro'));
-      expect(GeminiVisionService.fallbackModel, equals('gemini-3.5-flash-lite'));
+      expect(GeminiVisionService.clinicalModel, equals('gemini-3.1-pro-preview'));
+      expect(GeminiVisionService.fallbackModel, equals('gemini-3.6-flash'));
       expect(serviceDefault.masterPrompt, isNull);
 
       final serviceCustom = GeminiVisionService(
@@ -152,6 +152,14 @@ void main() {
       final liteConfig = GeminiVisionService.buildCallConfig(modelName: 'gemini-3.5-flash-lite');
       expect(liteConfig.containsKey('thinking_level'), isFalse);
       expect(liteConfig.containsKey('thinking_config'), isFalse);
+    });
+
+    test('analyzeVideoFramesMeal throws ArgumentError on empty frameBytesList', () async {
+      final service = GeminiVisionService(apiKey: 'dummy-key');
+      expect(
+        () => service.analyzeVideoFramesMeal(frameBytesList: const []),
+        throwsArgumentError,
+      );
     });
   });
 }

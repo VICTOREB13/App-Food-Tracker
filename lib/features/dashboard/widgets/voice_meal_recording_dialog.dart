@@ -1,20 +1,28 @@
+import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/database/database_service.dart';
 import 'package:food_tracker/features/food_entry/food_entry.dart';
+import 'package:food_tracker/features/food_entry/services/image_processing_service.dart';
 import 'package:food_tracker/core/services/ai/gemini_vision_service.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
+import 'package:food_tracker/features/settings_profile/settings_profile.controller.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 
-Future<void> showVoiceMealRecordingDialog(BuildContext context) {
+Future<void> showVoiceMealRecordingDialog(
+  BuildContext context, {
+  GeminiVisionService? visionService,
+}) {
   return showDialog<void>(
     context: context,
-    builder: (ctx) => const _VoiceMealRecordingDialog(),
+    builder: (ctx) => _VoiceMealRecordingDialog(visionService: visionService),
   );
 }
 
 class _VoiceMealRecordingDialog extends StatefulWidget {
-  const _VoiceMealRecordingDialog();
+  final GeminiVisionService? visionService;
+  const _VoiceMealRecordingDialog({this.visionService});
 
   @override
   State<_VoiceMealRecordingDialog> createState() => _VoiceMealRecordingDialogState();
@@ -51,27 +59,57 @@ class _VoiceMealRecordingDialogState extends State<_VoiceMealRecordingDialog> {
     if (text.isEmpty) return;
 
     final l10n = AppLocalizations.of(context);
+    final effectiveLanguage = SettingsProfileController.instance.currentLocale?.languageCode ??
+        Localizations.maybeLocaleOf(context)?.languageCode ??
+        'es';
     setState(() => _isProcessing = true);
     try {
-      final apiKey = await SecureStorageService.instance.getGeminiApiKey();
+      final storage = SecureStorageService.instance;
+      final apiKey = await storage.getGeminiApiKey();
       if (apiKey == null || apiKey.trim().isEmpty) {
         throw Exception(l10n.voiceApiKeyMissingError);
       }
 
-      final service = GeminiVisionService(apiKey: apiKey);
-      final analysis = await service.analyzeMealText(textPrompt: text);
+      final selectedModel = await storage.getSelectedGeminiModel();
+      final masterPrompt = await storage.getMasterPrompt();
+      final thinkingLevel = await storage.getThinkingLevel();
+      final maxOutputTokens = await storage.getMaxOutputTokens();
+      String? pantryCtx;
+      try {
+        final raw = await DatabaseService.instance.pantryDao.getPantryPromptContext();
+        if (raw.trim().isNotEmpty) pantryCtx = raw;
+      } catch (_) {}
 
-      final meal = Meal(
+      final service = widget.visionService ??
+          GeminiVisionService(
+            apiKey: apiKey,
+            modelName: (selectedModel != null && selectedModel.trim().isNotEmpty)
+                ? selectedModel.trim()
+                : GeminiVisionService.defaultModel,
+            masterPrompt: masterPrompt,
+          );
+      final analysis = await service.analyzeMealText(
+        textPrompt: text,
+        pantryContext: pantryCtx,
+        thinkingLevel: thinkingLevel,
+        maxOutputTokens: maxOutputTokens,
+        language: effectiveLanguage,
+      );
+
+      final mealDate = MealController.instance.selectedDate;
+      final baseMeal = Meal(
         name: analysis.dishName,
-        mealType: 'Almuerzo',
-        date: MealController.instance.selectedDate,
+        mealType: ImageProcessingService.inferMealTypeByTime(mealDate),
+        date: mealDate,
         calories: analysis.totalCalories,
         protein: analysis.totalProtein,
         carbs: analysis.totalCarbs,
         fat: analysis.totalFat,
         notes: '${l10n.voiceDictation}: "$text"',
         items: analysis.items,
+        aiBreakdownJson: json.encode(analysis.toMap()),
       );
+      final meal = analysis.items.isNotEmpty ? baseMeal.recalculateFromItems(analysis.items) : baseMeal;
 
       await MealController.instance.addMeal(meal);
 

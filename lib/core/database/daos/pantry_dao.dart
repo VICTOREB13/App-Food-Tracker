@@ -75,18 +75,37 @@ class PantryDao implements IPantryDao {
 
   @override
   Future<String> getPantryPromptContext() async {
-    final items = await getPantryItems();
-    if (items.isEmpty) return '';
+    final db = await _getDatabase();
+    final tableInfo = await db.rawQuery('PRAGMA table_info(pantry_items);');
+    final cols = tableInfo.map((c) => c['name']?.toString() ?? '').toSet();
+    final orderParts = <String>[
+      if (cols.contains('is_verified_by_user')) 'is_verified_by_user DESC',
+      if (cols.contains('is_favorite')) 'is_favorite DESC',
+      'rowid DESC',
+    ];
+    final rows = await db.query(
+      'pantry_items',
+      orderBy: orderParts.join(', '),
+      limit: 40,
+    );
+    if (rows.isEmpty) return '';
+    final items = rows.map((p) => PantryItem.fromSqliteMap(p)).toList();
 
     final summaries = items.map((item) {
       final brandPrefix = (item.brand != null && item.brand!.trim().isNotEmpty)
           ? '${item.brand!.trim()} - '
           : '';
       final portion = '${item.servingSize.toStringAsFixed(0)}${item.servingUnit}';
+      final micros = <String>[
+        if (item.fiber > 0) 'Fib: ${item.fiber.toStringAsFixed(1)}g',
+        if (item.sodium > 0) 'Na: ${item.sodium.toStringAsFixed(0)}mg',
+        if (item.sugar > 0) 'Az: ${item.sugar.toStringAsFixed(1)}g',
+      ];
+      final microStr = micros.isNotEmpty ? ', ${micros.join(', ')}' : '';
       final keywords = (item.matchKeywords != null && item.matchKeywords!.trim().isNotEmpty)
           ? ' | ${item.matchKeywords!.trim()}'
           : '';
-      return '$brandPrefix${item.name} (${item.calories.toStringAsFixed(0)} kcal/$portion, P: ${item.protein.toStringAsFixed(1)}g, C: ${item.carbs.toStringAsFixed(1)}g, F: ${item.fat.toStringAsFixed(1)}g$keywords)';
+      return '$brandPrefix${item.name} (${item.calories.toStringAsFixed(0)} kcal/$portion, P: ${item.protein.toStringAsFixed(1)}g, C: ${item.carbs.toStringAsFixed(1)}g, F: ${item.fat.toStringAsFixed(1)}g$microStr$keywords)';
     }).join('; ');
 
     return 'Despensa del usuario: $summaries';

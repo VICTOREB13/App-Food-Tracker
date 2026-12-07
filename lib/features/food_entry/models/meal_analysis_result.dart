@@ -61,17 +61,19 @@ class MealAnalysisResult {
     }
 
     Map<String, dynamic> data;
+    bool wasRepaired = false;
     try {
       data = json.decode(cleaned);
     } catch (_) {
       try {
         data = json.decode(repairTruncatedJson(cleaned));
+        wasRepaired = true;
       } catch (_) {
         data = {'plato': 'Comida Analizada', 'items': []};
       }
     }
     final String dish = (data['plato'] ?? data['nombre'] ?? data['dish'] ?? data['name'] ?? 'Comida Analizada').toString();
-    final bool partial = isPartial || data['is_partial'] == true || data['isPartial'] == true;
+    final bool partial = isPartial || wasRepaired || data['is_partial'] == true || data['isPartial'] == true;
     final String? effectiveModel = (data['model_used'] ?? data['modelUsed'] ?? modelUsed)?.toString();
     final bool effectiveFallback = data['is_fallback'] == true || data['isFallback'] == true || isFallback;
     final String? effectiveThinking = (data['thinking_level'] ?? data['thinkingLevel'] ?? thinkingLevel)?.toString();
@@ -145,11 +147,11 @@ class MealAnalysisResult {
 
     if (parsedItems.length == 1) {
       final single = parsedItems.first;
-      final isLumped = single.name.trim().toLowerCase() == dish.trim().toLowerCase() ||
-          single.estimatedGrams == 200.0 || single.name.contains(',') || single.name.contains(';');
-      if (isLumped) {
+      final sameAsDish = single.name.trim().toLowerCase() == dish.trim().toLowerCase();
+      final isGenericLump = sameAsDish || single.estimatedGrams == 200.0 || single.calories == 0.0;
+      if (isGenericLump) {
         final comps = extractComponents(single.name), dishComps = extractComponents(dish);
-        final eff = comps.length > 1 ? comps : (dishComps.length > 1 ? dishComps : const <String>[]);
+        final eff = comps.length > 1 ? comps : (sameAsDish && dishComps.length > 1 ? dishComps : const <String>[]);
         if (eff.length > 1) {
           parsedItems.clear();
           parsedItems.addAll(decomposeCompositeFood(

@@ -235,5 +235,40 @@ void main() {
       expect(whatToEatClicked, isTrue);
       expect(find.text('REGISTRAR COMIDA O ACTIVIDAD'), findsNothing);
     });
+
+    testWidgets('Tapping Multi-Angulo invokes onVideoScan callback', (tester) async {
+      tester.view.physicalSize = const Size(800, 1200);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      bool multiAngleClicked = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            floatingActionButton: DashboardFabMenu(
+              onAiPhotoScan: () {},
+              onBarcodeScan: () {},
+              onManualEntry: () {},
+              onVideoScan: () => multiAngleClicked = true,
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.byType(FloatingActionButton));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Multi-Ángulo'), findsOneWidget);
+      expect(find.text('2-3 fotos 3D'), findsOneWidget);
+
+      await tester.tap(find.text('Multi-Ángulo'));
+      await tester.pumpAndSettle();
+
+      expect(multiAngleClicked, isTrue);
+      expect(find.text('REGISTRAR COMIDA O ACTIVIDAD'), findsNothing);
+    });
   });
 }

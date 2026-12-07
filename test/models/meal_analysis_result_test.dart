@@ -222,5 +222,35 @@ void main() {
       expect(map['thinking_level'], equals('HIGH'));
       expect(map['razonamiento_volumetrico'], contains('avena cocida'));
     });
+
+    test('marks isPartial true when JSON repair rescues truncated payload', () {
+      const truncated = '{"plato": "Pollo", "items": [{"alimento": "Pechuga", "gramos_estimados": 150, "calorias": 240';
+      final result = MealAnalysisResult.fromJsonString(truncated);
+      expect(result.isPartial, isTrue);
+      expect(result.items.length, equals(1));
+      expect(result.items.first.name, equals('Pechuga'));
+    });
+
+    test('does not falsely split single item with preparation qualifier after comma', () {
+      const jsonSingle = '''
+      {
+        "plato": "Pollo a la plancha, sin piel",
+        "items": [
+          {
+            "alimento": "Pollo a la plancha, sin piel",
+            "gramos_estimados": 200,
+            "calorias": 330,
+            "proteinas_g": 62.0,
+            "carbohidratos_g": 0.0,
+            "grasas_g": 7.2
+          }
+        ]
+      }
+      ''';
+      final result = MealAnalysisResult.fromJsonString(jsonSingle);
+      expect(result.items.length, equals(1));
+      expect(result.items.first.name, equals('Pollo a la plancha, sin piel'));
+      expect(result.totalCalories, equals(330.0));
+    });
   });
 }

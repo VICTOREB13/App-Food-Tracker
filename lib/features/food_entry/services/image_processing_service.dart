@@ -122,11 +122,26 @@ class ImageProcessingService implements IImageProcessingService {
     final decoded = img.decodeImage(rawBytes);
     if (decoded == null) return rawBytes;
 
-    img.Image processed = decoded;
-    if (decoded.width > targetMaxDimension || decoded.height > targetMaxDimension) {
-      final isWider = decoded.width >= decoded.height;
+    final int? orientation = decoded.hasExif ? decoded.exif.imageIfd.orientation : null;
+    final bool needsOrientationBake = orientation != null && orientation != 1;
+    final bool needsResize =
+        decoded.width > targetMaxDimension || decoded.height > targetMaxDimension;
+    final bool isJpeg =
+        rawBytes.length >= 2 && rawBytes[0] == 0xFF && rawBytes[1] == 0xD8;
+    const int compactJpegBytesLimit = 350 * 1024;
+
+    if (isJpeg &&
+        !needsOrientationBake &&
+        !needsResize &&
+        rawBytes.length <= compactJpegBytesLimit) {
+      return rawBytes;
+    }
+
+    img.Image processed = needsOrientationBake ? img.bakeOrientation(decoded) : decoded;
+    if (processed.width > targetMaxDimension || processed.height > targetMaxDimension) {
+      final isWider = processed.width >= processed.height;
       processed = img.copyResize(
-        decoded,
+        processed,
         width: isWider ? targetMaxDimension : null,
         height: isWider ? null : targetMaxDimension,
         interpolation: img.Interpolation.linear,

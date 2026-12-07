@@ -49,6 +49,40 @@ void main() {
         thinkingLevel: 'HIGH',
       );
       expect(configPrefixed['thinkingConfig'], equals({'thinkingLevel': 'HIGH'}));
+
+      // Clamping XHIGH -> HIGH on Gemini 3.x while preserving XHIGH on Gemini 4.x
+      final configG3Xhigh = GeminiRestClient.buildGenerationConfig(
+        model: 'gemini-3.8-flash',
+        thinkingLevel: 'XHIGH',
+      );
+      expect(configG3Xhigh['thinkingConfig'], equals({'thinkingLevel': 'HIGH'}));
+
+      final configG4Xhigh = GeminiRestClient.buildGenerationConfig(
+        model: 'gemini-4-hydrogem',
+        thinkingLevel: 'XHIGH',
+      );
+      expect(configG4Xhigh['thinkingConfig'], equals({'thinkingLevel': 'XHIGH'}));
+
+      // Clamping MINIMAL -> LOW on 3.8-flash & pro, preserved on 3.6-flash & lite
+      final config38Minimal = GeminiRestClient.buildGenerationConfig(
+        model: 'gemini-3.8-flash',
+        thinkingLevel: 'MINIMAL',
+      );
+      expect(config38Minimal['thinkingConfig'], equals({'thinkingLevel': 'LOW'}));
+
+      final config36Minimal = GeminiRestClient.buildGenerationConfig(
+        model: 'gemini-3.6-flash',
+        thinkingLevel: 'MINIMAL',
+      );
+      expect(config36Minimal['thinkingConfig'], equals({'thinkingLevel': 'MINIMAL'}));
+
+      final configLiteExplicit = GeminiRestClient.buildGenerationConfig(
+        model: 'gemini-3.5-flash-lite',
+        thinkingLevel: 'LOW',
+      );
+      expect(configLiteExplicit['thinkingConfig'], equals({'thinkingLevel': 'LOW'}));
+
+      expect(GeminiRestClient.normalizeModelId('models/gemini-3.1-pro'), equals('gemini-3.1-pro-preview'));
     });
 
     test('generateContent sends valid headers and extracts candidate text', () async {
@@ -197,15 +231,20 @@ void main() {
       );
     });
 
-    test('postDecision posts to generateContent with gemini-decision-1', () async {
+    test('postDecision posts to /v1beta/decisions with gemini-decision-1 and parses answers', () async {
       final mockClient = MockClient((request) async {
-        expect(request.url.toString(), contains('/models/gemini-decision-1:generateContent'));
+        expect(request.method, equals('POST'));
+        expect(request.url.path, endsWith('/v1beta/decisions'));
+        expect(request.headers['x-goog-api-key'], equals(cleanApiKey));
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        expect(body['model'], equals('gemini-decision-1'));
         return http.Response(
           jsonEncode({
-            'is_food': true,
-            'image_quality': 'high',
-            'dish_complexity': 'simple',
-            'meal_category': 'lunch',
+            'answers': {
+              'is_food': {'type': 'noul', 'noul': 0.99},
+              'meal_category': {'type': 'choice', 'choice': 'lunch'},
+            },
+            'usage': {'total_output_tokens': 0},
           }),
           200,
         );
@@ -214,11 +253,12 @@ void main() {
       final client = GeminiRestClient(client: mockClient);
       final decision = await client.postDecision(
         apiKey: testApiKey,
-        body: {'query': 'test'},
+        body: {'input': 'lunch photo', 'questions': {}},
       );
 
-      expect(decision['is_food'], isTrue);
-      expect(decision['meal_category'], equals('lunch'));
+      final answers = decision['answers'] as Map<String, dynamic>;
+      expect(answers['is_food']['noul'], equals(0.99));
+      expect(answers['meal_category']['choice'], equals('lunch'));
     });
 
     test('createCachedContent, getCachedContent, and deleteCachedContent execute properly', () async {

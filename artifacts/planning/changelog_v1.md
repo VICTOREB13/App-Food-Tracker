@@ -18,6 +18,28 @@ El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1
 
 ---
 
+## [1.5.4] - 2026-12-07
+
+### Gemini Decisions `/v1beta/decisions`, AUTO Thinking Fix, Inference Accuracy & Multi-Angle Photo Capture
+- **Gemini Decisions (`POST /v1beta/decisions`) & `AUTO` Thinking Mode**:
+  - Updated `GeminiRestClient.postDecision` to call the real `POST /v1beta/decisions` endpoint with `gemini-decision-1` multimodal `input` + typed `questions` (`is_food`, `image_quality`, `dish_complexity`, `meal_category`) and `DecisionGateResult.fromDecisionsAnswers` parsing (`answers` map), eliminating silent `failOpen()` fallbacks to `MEDIUM`.
+  - Extended `DecisionGateService` timeout to `5000ms` and skipped redundant JPEG re-encoding when input bytes are already compact (`<= 220 KB`).
+  - Normalized `gemini-3.1-pro` -> `gemini-3.1-pro-preview` and clamped `XHIGH` -> `HIGH` on Gemini 3.x models (reserving `XHIGH` for Gemini 4) in `GeminiRestClient` and `GeminiModelService` to prevent non-retriable `HTTP 400 INVALID_ARGUMENT` errors.
+  - Preserved `thinkingLevel` display alongside fallback labels in `MealAiValidationChips._formatTelemetry`.
+- **Meal Inference Accuracy, Image Pipeline & Context Wiring**:
+  - Added EXIF orientation baking (`img.bakeOrientation`) in `ImageProcessingService.compressAndResize` and short-circuited re-encoding for already-compact `<= 768px` JPEGs; switched `pickAndSaveMealImage` to `compressAndResizeAsync`.
+  - Wired `precomputedDecision` reuse in `AnalysisQueueService` -> `GeminiVisionService.analyzeMealPhoto` (preventing duplicate Decision Gate calls) and propagated `dishDepthCm`, `dishShape`, `maxOutputTokens`, `thinkingLevel`, and `language` across photo, text, voice, speech, substitution, and re-analysis entrypoints.
+  - Added `justificacion_visual` to `mealAnalysisSchema.items`, aligned `fallbackModel` to `gemini-3.6-flash`, flagged `isPartial = true` when `JsonRepairHelper.repair` salvages truncated JSON, and removed duplicate unary retries.
+  - Prevented false comma/qualifier splitting of single dishes in `MealDecomposer` (`isPreparationQualifier`) and `MealAnalysisResult`.
+  - Fixed `UsdaFoodItem.toFoodItem()` 100g normalization (`nutrientsPer100g`) and preserved `fiber`/`sodium` across `FoodSearchCoordinator` and `toPantryItem()`; bounded `PantryDao.getPantryPromptContext()` to `LIMIT 40` verified/favorite items with micronutrients.
+- **Multi-Angle Photo Capture (2–3 Angles) & Voice Config Alignment**:
+  - Activated `DashboardFabMenu.onVideoScan` in `DashboardView` as a 2–3 angle multi-photo scan (`pickMultiAngleMealImages`) routed through `AnalysisQueueService.enqueueMultiAngleMealAnalysis` -> `GeminiVisionService.analyzeVideoFramesMeal` (capped at 3 frames, wired with Decision Gate, `thinkingLevel`, `maxOutputTokens`, and EN/ES prompts, zero SQLite schema changes).
+  - Updated `VoiceMealRecordingDialog` to honor saved `selectedModel`, `masterPrompt`, `pantryContext`, `thinkingLevel`, `maxOutputTokens`, `language`, and time-inferred `mealType`.
+- **Planning Cleanup**:
+  - Purged obsolete plans (`implementation_plan_v1_4_6.md`, `prj_app_food_tracker_especificacion_mejoras_motor_inferencia.md`), updated `implementation_plan.md` and `task.md` for `v1.5.4`, and pruned `implementation_plan_v1_6_0.md` (deferring `VeFloatingBottomDock`, Wavelogs audio, and onboarding wheels/pre-permissions to `v1.7.0`).
+
+---
+
 ## [1.5.3] - 2026-11-17
 
 ### AI Inference Resilience, Dynamic Thinking AUTO Mode, Ultra-Dense Bilingual Master Prompt & Longitudinal Diet Pattern Engine

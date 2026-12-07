@@ -335,5 +335,39 @@ void main() {
       final item = await service.fetchByBarcode('030000010402');
       expect(item, isNull);
     });
+
+    test('UsdaFoodItem toFoodItem(nutrientsPer100g: true) and toPantryItem preserve fiber, sodium, and 100g scaling', () {
+      const usda = UsdaFoodItem(
+        fdcId: 2117388,
+        description: 'QUAKER OATS',
+        brandOwner: 'Quaker',
+        gtinUpc: '030000010402',
+        servingSize: 40.0,
+        servingSizeUnit: 'g',
+        calories: 375.0,
+        protein: 12.5,
+        fat: 6.25,
+        carbs: 67.5,
+        fiber: 10.0,
+        sodium: 5.0,
+      );
+
+      final foodDefaultServing = usda.toFoodItem(nutrientsPer100g: true);
+      expect(foodDefaultServing.estimatedGrams, equals(40.0));
+      expect(foodDefaultServing.calories, equals(150.0));
+      expect(foodDefaultServing.protein, equals(5.0));
+      expect(foodDefaultServing.fiber, equals(4.0));
+      expect(foodDefaultServing.sodium, equals(2.0));
+
+      final food200g = usda.toFoodItem(estimatedGrams: 200.0, nutrientsPer100g: true);
+      expect(food200g.calories, equals(750.0));
+      expect(food200g.fiber, equals(20.0));
+      expect(food200g.sodium, equals(10.0));
+
+      final pantry = usda.toPantryItem();
+      expect(pantry.fiber, equals(10.0));
+      expect(pantry.sodium, equals(5.0));
+      expect(pantry.barcode, equals('030000010402'));
+    });
   });
 }

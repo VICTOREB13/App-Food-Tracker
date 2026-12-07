@@ -164,9 +164,22 @@ void main() {
       expect(gen3Config['thinking_config'], equals({'thinking_level': 'MEDIUM'}));
 
       final gen3ProConfig = GeminiModelService.buildCallConfig(modelName: 'gemini-3.1-pro');
+      expect(gen3ProConfig['model'], equals('gemini-3.1-pro-preview'));
       expect(gen3ProConfig.containsKey('thinking_budget'), isFalse);
       expect(gen3ProConfig['thinking_level'], equals('MEDIUM'));
       expect(gen3ProConfig['thinking_config'], equals({'thinking_level': 'MEDIUM'}));
+
+      final xhighG3Config = GeminiModelService.buildCallConfig(
+        modelName: 'gemini-3.8-flash',
+        customThinkingLevel: 'XHIGH',
+      );
+      expect(xhighG3Config['thinking_level'], equals('HIGH'));
+
+      final xhighG4Config = GeminiModelService.buildCallConfig(
+        modelName: 'gemini-4-hydrogem',
+        customThinkingLevel: 'XHIGH',
+      );
+      expect(xhighG4Config['thinking_level'], equals('XHIGH'));
 
       final liteConfig = GeminiModelService.buildCallConfig(modelName: 'gemini-3.5-flash-lite');
       expect(liteConfig.containsKey('thinking_budget'), isFalse);
@@ -279,6 +292,17 @@ void main() {
         savedSelection: 'gemini-3.1-pro',
       );
       expect(resolved, equals('gemini-3.1-pro'));
+
+      final previewOnly = [
+        const GeminiModelInfo(name: 'gemini-3.1-pro-preview', displayName: 'Gemini 3.1 Pro', description: '', isRecommended: true),
+      ];
+      expect(
+        GeminiModelService.resolveEffectiveModel(
+          availableModels: previewOnly,
+          savedSelection: 'gemini-3.1-pro',
+        ),
+        equals('gemini-3.1-pro-preview'),
+      );
     });
 
     test('resolveEffectiveModel falls back to recommended model if saved is invalid or null', () {

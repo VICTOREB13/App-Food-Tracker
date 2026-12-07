@@ -11,6 +11,7 @@ import 'package:food_tracker/features/settings_profile/settings_profile.dart';
 import 'package:food_tracker/features/food_entry/services/analysis_queue_service.dart';
 import 'package:food_tracker/core/services/platform/home_widget_service.dart';
 import 'package:food_tracker/features/food_entry/services/image_processing_service.dart';
+import 'package:food_tracker/features/food_entry/widgets/meal_image_picker.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 import 'package:food_tracker/core/ui/components/barcode_scanner_dialog.dart';
@@ -109,37 +110,49 @@ class _DashboardViewState extends State<DashboardView> {
     }
   }
 
-  Future<void> _handleAiPhotoScan([ImageSource source = ImageSource.camera]) async {
+  Future<bool> _ensureApiKeyOrPrompt() async {
     final apiKey = await SecureStorageService.instance.getGeminiApiKey();
-    if (!mounted) return;
-
+    if (!mounted) return false;
     if (apiKey == null || apiKey.trim().isEmpty) {
       showApiKeyPromptDialog(context);
-      return;
+      return false;
     }
+    return true;
+  }
 
-    final picker = ImagePicker();
-    final file = await picker.pickImage(source: source);
-    if (file == null || !mounted) return;
-
-    final bytes = await file.readAsBytes();
-    if (!mounted) return;
-
-    final inferredMealType = ImageProcessingService.inferMealTypeByTime();
-
-    await AnalysisQueueService.instance.enqueueMealAnalysis(
-      rawImageBytes: bytes,
-      mealType: inferredMealType,
-      date: _controller.selectedDate,
-    );
-
-    if (!mounted) return;
+  void _showAnalyzingSnackBar() {
     final l10n = AppLocalizations.of(context);
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Text(l10n.analyzingMealBackground),
       backgroundColor: AppColors.primary,
       duration: const Duration(seconds: 3),
     ));
+  }
+
+  Future<void> _handleAiPhotoScan([ImageSource source = ImageSource.camera]) async {
+    if (!await _ensureApiKeyOrPrompt()) return;
+    final file = await ImagePicker().pickImage(source: source);
+    if (file == null || !mounted) return;
+    final bytes = await file.readAsBytes();
+    if (!mounted) return;
+    await AnalysisQueueService.instance.enqueueMealAnalysis(
+      rawImageBytes: bytes,
+      mealType: ImageProcessingService.inferMealTypeByTime(),
+      date: _controller.selectedDate,
+    );
+    if (mounted) _showAnalyzingSnackBar();
+  }
+
+  Future<void> _handleMultiAngleScan() async {
+    if (!await _ensureApiKeyOrPrompt()) return;
+    final frames = await pickMultiAngleMealImages(context: context);
+    if (frames == null || frames.isEmpty || !mounted) return;
+    await AnalysisQueueService.instance.enqueueMultiAngleMealAnalysis(
+      rawFramesBytes: frames,
+      mealType: ImageProcessingService.inferMealTypeByTime(),
+      date: _controller.selectedDate,
+    );
+    if (mounted) _showAnalyzingSnackBar();
   }
 
   Future<void> _handleBarcodeScan() async {
@@ -253,6 +266,7 @@ class _DashboardViewState extends State<DashboardView> {
         onQuickWater: _handleQuickWater,
         onQuickMeal: _handleQuickMeal,
         onVoiceDictation: () => showVoiceMealRecordingDialog(context),
+        onVideoScan: _handleMultiAngleScan,
         onWhatToEat: _openWhatToEatSheet,
       ),
       body: RefreshIndicator(

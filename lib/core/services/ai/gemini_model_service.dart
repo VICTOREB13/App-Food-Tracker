@@ -33,6 +33,15 @@ class GeminiModelService {
   static String sanitizeModelName(String modelName) =>
       modelName.replaceFirst(RegExp(r'^models/'), '').trim();
 
+  /// Normalizes model IDs to active API identifiers (e.g., gemini-3.1-pro -> gemini-3.1-pro-preview).
+  static String normalizeModelId(String modelName) {
+    final clean = sanitizeModelName(modelName);
+    if (clean.toLowerCase() == 'gemini-3.1-pro') {
+      return 'gemini-3.1-pro-preview';
+    }
+    return clean;
+  }
+
   /// Determines whether a given Gemini model supports latent reasoning / clinical depth
   static bool supportsThinking(String modelName) {
     final lower = sanitizeModelName(modelName).toLowerCase();
@@ -67,7 +76,7 @@ class GeminiModelService {
     int? customThinkingBudget,
     String? customThinkingLevel,
   }) {
-    final clean = sanitizeModelName(modelName);
+    final clean = normalizeModelId(modelName);
     final config = <String, dynamic>{'model': clean};
     final lower = clean.toLowerCase();
     if (lower.contains('lite')) {
@@ -76,7 +85,13 @@ class GeminiModelService {
     if (lower.startsWith('gemini-3') || lower.startsWith('gemini-4') || lower.contains('pro')) {
       final norm = customThinkingLevel?.toUpperCase().trim();
       if (norm == 'OFF') return config;
-      final level = (norm == 'AUTO') ? 'MEDIUM' : (norm ?? resolveThinkingLevel(clean));
+      var level = (norm == 'AUTO') ? 'MEDIUM' : (norm ?? resolveThinkingLevel(clean));
+      if (level == 'XHIGH' && !lower.startsWith('gemini-4')) {
+        level = 'HIGH';
+      }
+      if (level == 'MINIMAL' && (lower.contains('3.8') || lower.contains('pro'))) {
+        level = 'LOW';
+      }
       if (level != null) {
         config['thinking_level'] = level;
         config['thinking_config'] = {'thinking_level': level};
@@ -210,8 +225,12 @@ class GeminiModelService {
     String? savedSelection,
   }) {
     if (savedSelection != null && savedSelection.trim().isNotEmpty) {
-      final exists = availableModels.any((m) => m.name == savedSelection.trim());
-      if (exists) return savedSelection.trim();
+      final trimmed = savedSelection.trim();
+      if (availableModels.any((m) => m.name == trimmed)) return trimmed;
+      final normalized = normalizeModelId(trimmed);
+      for (final m in availableModels) {
+        if (normalizeModelId(m.name) == normalized) return m.name;
+      }
     }
 
     final recommended = availableModels.firstWhere(

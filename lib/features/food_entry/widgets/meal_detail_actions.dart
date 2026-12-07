@@ -3,8 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:food_tracker/features/food_entry/food_entry.dart';
 import 'package:food_tracker/core/services/ai/gemini_vision_service.dart';
 import 'package:food_tracker/features/food_entry/services/image_processing_service.dart';
+import 'package:food_tracker/core/database/database_service.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
+import 'package:food_tracker/features/settings_profile/settings_profile.controller.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/core/ui/components/confirmation_dialog.dart';
 
@@ -111,9 +113,19 @@ Future<MealAnalysisResult?> reanalyzeMealWithAi({
   required String currentDishName,
   required String currentNotes,
   required List<FoodItem> currentItems,
+  double? dishwareDiameterCm,
+  double? dishDepthCm,
+  String? dishShape,
+  String? pantryContext,
+  String? language,
+  GeminiVisionService? visionServiceOverride,
 }) async {
   if (imagePath == null) return null;
   final l10n = AppLocalizations.of(context);
+  final effectiveLanguage = language ??
+      SettingsProfileController.instance.currentLocale?.languageCode ??
+      Localizations.maybeLocaleOf(context)?.languageCode ??
+      'es';
   final file = File(imagePath);
   if (!file.existsSync()) {
     if (context.mounted) {
@@ -124,7 +136,8 @@ Future<MealAnalysisResult?> reanalyzeMealWithAi({
     return null;
   }
 
-  final apiKey = await SecureStorageService.instance.getGeminiApiKey();
+  final storage = SecureStorageService.instance;
+  final apiKey = await storage.getGeminiApiKey();
   if (apiKey == null || apiKey.trim().isEmpty) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -138,13 +151,31 @@ Future<MealAnalysisResult?> reanalyzeMealWithAi({
   }
 
   try {
-    final selectedModel = await SecureStorageService.instance.getSelectedGeminiModel();
-    final masterPrompt = await SecureStorageService.instance.getMasterPrompt();
-    final gemini = GeminiVisionService(
-      apiKey: apiKey,
-      modelName: selectedModel ?? GeminiVisionService.defaultModel,
-      masterPrompt: masterPrompt,
-    );
+    final selectedModel = await storage.getSelectedGeminiModel();
+    final masterPrompt = await storage.getMasterPrompt();
+    final thinkingLevel = await storage.getThinkingLevel();
+    final maxOutputTokens = await storage.getMaxOutputTokens();
+    final gemini = visionServiceOverride ??
+        GeminiVisionService(
+          apiKey: apiKey,
+          modelName: selectedModel ?? GeminiVisionService.defaultModel,
+          masterPrompt: masterPrompt,
+        );
+
+    double? diameter = dishwareDiameterCm;
+    double? depth = dishDepthCm;
+    String? shape = dishShape;
+    String? pantryCtx = pantryContext;
+    try {
+      if (diameter == null || depth == null || shape == null) {
+        final defDish = await DatabaseService.instance.dishwareDao.getDefaultDishware();
+        diameter ??= defDish?.diameterCm;
+        depth ??= defDish?.depthCm;
+        shape ??= defDish?.shape;
+      }
+      pantryCtx ??= await DatabaseService.instance.pantryDao.getPantryPromptContext();
+    } catch (_) {}
+    final effectivePantry = (pantryCtx != null && pantryCtx.trim().isNotEmpty) ? pantryCtx : null;
 
     final bytes = await file.readAsBytes();
     final itemsSummary = currentItems.isNotEmpty
@@ -165,6 +196,13 @@ Future<MealAnalysisResult?> reanalyzeMealWithAi({
     final analysis = await gemini.analyzeMealPhoto(
       rawImageBytes: bytes,
       userContext: userContext,
+      dishwareDiameterCm: diameter,
+      dishDepthCm: depth,
+      dishShape: shape,
+      pantryContext: effectivePantry,
+      thinkingLevel: thinkingLevel,
+      maxOutputTokens: maxOutputTokens,
+      language: effectiveLanguage,
     );
 
     if (context.mounted) {

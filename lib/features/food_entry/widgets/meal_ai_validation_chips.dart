@@ -45,24 +45,27 @@ class MealAiValidationChips extends StatelessWidget {
       'gemini-3.5-flash-lite': 'Gemini 3.5 Flash-Lite',
       'gemini-3.6-flash': 'Gemini 3.6 Flash',
       'gemini-3.1-pro': 'Gemini 3.1 Pro',
+      'gemini-3.1-pro-preview': 'Gemini 3.1 Pro',
       'gemini-3.8-flash': 'Gemini 3.8 Flash',
     };
 
     final name = knownNames[raw.toLowerCase()] ??
         raw.split('-').map((p) => p.isEmpty ? '' : '${p[0].toUpperCase()}${p.substring(1)}').join(' ');
 
-    if (isFallback) {
-      return 'Fallback: $name';
+    final base = isFallback ? 'Fallback: $name' : name;
+    final normLevel = thinkingLevel?.toUpperCase().trim();
+    if (normLevel != null && normLevel.isNotEmpty && normLevel != 'OFF') {
+      final effort = switch (normLevel) {
+        'XHIGH' => 'Muy Alto',
+        'HIGH' => 'Alto',
+        'LOW' => 'Bajo',
+        'MINIMAL' => 'Mínimo',
+        'AUTO' => 'Auto',
+        _ => 'Medio',
+      };
+      return '$base · Esfuerzo: $effort';
     }
-    if (thinkingLevel != null && thinkingLevel != 'OFF') {
-      final effort = (thinkingLevel == 'XHIGH')
-          ? 'Muy Alto'
-          : (thinkingLevel == 'HIGH'
-              ? 'Alto'
-              : (thinkingLevel == 'LOW' ? 'Bajo' : (thinkingLevel == 'AUTO' ? 'Auto' : 'Medio')));
-      return '$name · Esfuerzo: $effort';
-    }
-    return name;
+    return base;
   }
 
   @override
