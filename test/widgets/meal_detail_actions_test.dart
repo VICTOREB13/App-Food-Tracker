@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -93,16 +94,19 @@ class _FakeVision extends Fake implements GeminiVisionService {
 void main() {
   setUpAll(() {
     sqfliteFfiInit();
-    databaseFactory = databaseFactoryFfi;
+    databaseFactory = databaseFactoryFfiNoIsolate;
+    GoogleFonts.config.allowRuntimeFetching = false;
   });
 
   group('meal_detail_actions reanalyzeMealWithAi Context Tests', () {
     late Directory tempDir;
+    late File imgFile;
     late Database db;
 
     setUp(() async {
-      tempDir = await Directory.systemTemp.createTemp('reanalyze_test_');
-      db = await databaseFactoryFfi.openDatabase(
+      tempDir = Directory.systemTemp.createTempSync('reanalyze_test_');
+      imgFile = File('${tempDir.path}/dish.jpg')..writeAsBytesSync([1, 2, 3, 4]);
+      db = await databaseFactoryFfiNoIsolate.openDatabase(
         inMemoryDatabasePath,
         options: OpenDatabaseOptions(version: 1, onCreate: (d, _) => DatabaseSchema.createAllTables(d)),
       );
@@ -128,12 +132,10 @@ void main() {
       SettingsProfileController.resetInstance();
       await db.close();
       await DatabaseService.instance.closeForTesting();
-      if (await tempDir.exists()) await tempDir.delete(recursive: true);
+      if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
     });
 
     testWidgets('passes dishwareDiameterCm, dishDepthCm, dishShape, pantryContext, and language', (tester) async {
-      final imgFile = File('${tempDir.path}/dish.jpg');
-      await imgFile.writeAsBytes([1, 2, 3, 4]);
       final vision = _FakeVision();
       MealAnalysisResult? result;
 
@@ -150,6 +152,7 @@ void main() {
                     currentNotes: 'Con pan',
                     currentItems: const [],
                     visionServiceOverride: vision,
+                    fileBytesReader: (_) async => Uint8List.fromList([1, 2, 3, 4]),
                   );
                 },
                 child: const Text('Reanalyze'),

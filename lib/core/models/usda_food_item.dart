@@ -193,11 +193,17 @@ class UsdaFoodItem {
     String? visualJustification,
     bool nutrientsPer100g = false,
   }) {
-    final bool hasGramServing = servingSize != null &&
-        servingSize! > 0 &&
-        (servingSizeUnit?.toLowerCase() == 'g' || servingSizeUnit?.toLowerCase() == 'gr');
-    final double baseGrams = nutrientsPer100g ? 100.0 : (hasGramServing ? servingSize! : 100.0);
-    final double grams = estimatedGrams ?? (hasGramServing ? servingSize! : 100.0);
+    final bool isGramUnit =
+        servingSizeUnit?.toLowerCase() == 'g' || servingSizeUnit?.toLowerCase() == 'gr';
+    final bool hasPositiveGramServing =
+        servingSize != null && servingSize! > 0 && isGramUnit;
+    final double baseGrams = nutrientsPer100g
+        ? 100.0
+        : ((servingSize != null && isGramUnit) ? servingSize! : 100.0);
+    final double grams = estimatedGrams ??
+        (nutrientsPer100g
+            ? (hasPositiveGramServing ? servingSize! : 100.0)
+            : baseGrams);
     final double ratio = nutrientsPer100g
         ? (grams / 100.0)
         : ((estimatedGrams != null && baseGrams > 0) ? (estimatedGrams / baseGrams) : 1.0);

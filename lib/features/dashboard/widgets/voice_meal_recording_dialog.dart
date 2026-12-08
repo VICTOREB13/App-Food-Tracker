@@ -10,19 +10,30 @@ import 'package:food_tracker/core/services/theme/theme_manager.dart';
 import 'package:food_tracker/features/settings_profile/settings_profile.controller.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 
+typedef VoiceVisionFactory = GeminiVisionService Function({
+  required String apiKey,
+  required String modelName,
+  String? masterPrompt,
+});
+
 Future<void> showVoiceMealRecordingDialog(
   BuildContext context, {
   GeminiVisionService? visionService,
+  VoiceVisionFactory? visionFactory,
 }) {
   return showDialog<void>(
     context: context,
-    builder: (ctx) => _VoiceMealRecordingDialog(visionService: visionService),
+    builder: (ctx) => _VoiceMealRecordingDialog(
+      visionService: visionService,
+      visionFactory: visionFactory,
+    ),
   );
 }
 
 class _VoiceMealRecordingDialog extends StatefulWidget {
   final GeminiVisionService? visionService;
-  const _VoiceMealRecordingDialog({this.visionService});
+  final VoiceVisionFactory? visionFactory;
+  const _VoiceMealRecordingDialog({this.visionService, this.visionFactory});
 
   @override
   State<_VoiceMealRecordingDialog> createState() => _VoiceMealRecordingDialogState();
@@ -80,14 +91,17 @@ class _VoiceMealRecordingDialogState extends State<_VoiceMealRecordingDialog> {
         if (raw.trim().isNotEmpty) pantryCtx = raw;
       } catch (_) {}
 
+      final effectiveModel = (selectedModel != null && selectedModel.trim().isNotEmpty)
+          ? selectedModel.trim()
+          : GeminiVisionService.defaultModel;
       final service = widget.visionService ??
-          GeminiVisionService(
-            apiKey: apiKey,
-            modelName: (selectedModel != null && selectedModel.trim().isNotEmpty)
-                ? selectedModel.trim()
-                : GeminiVisionService.defaultModel,
-            masterPrompt: masterPrompt,
-          );
+          (widget.visionFactory != null
+              ? widget.visionFactory!(apiKey: apiKey, modelName: effectiveModel, masterPrompt: masterPrompt)
+              : GeminiVisionService(
+                  apiKey: apiKey,
+                  modelName: effectiveModel,
+                  masterPrompt: masterPrompt,
+                ));
       final analysis = await service.analyzeMealText(
         textPrompt: text,
         pantryContext: pantryCtx,

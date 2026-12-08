@@ -45,11 +45,8 @@ class _FakeImagePicker extends Fake implements ImagePicker {
 }
 
 class _AsyncTrackingImageProcessor extends Fake implements ImageProcessingService {
-  final Directory dir;
   bool asyncCalled = false;
   bool syncCalled = false;
-
-  _AsyncTrackingImageProcessor(this.dir);
 
   @override
   Uint8List compressAndResize(Uint8List rawBytes, {int targetMaxDimension = 768, int quality = 85}) {
@@ -64,11 +61,8 @@ class _AsyncTrackingImageProcessor extends Fake implements ImageProcessingServic
   }
 
   @override
-  Future<String> saveMealImage(Uint8List imageBytes, {String? mealType, DateTime? date, String? mealId, int? index, Directory? customDirectory}) async {
-    final file = File('${dir.path}/saved.jpg');
-    await file.writeAsBytes(imageBytes);
-    return file.path;
-  }
+  Future<String> saveMealImage(Uint8List imageBytes, {String? mealType, DateTime? date, String? mealId, int? index, Directory? customDirectory}) async =>
+      '/tmp/saved_meal.jpg';
 
   @override
   Future<void> deleteMealImage(String? filePath) async {}
@@ -76,18 +70,15 @@ class _AsyncTrackingImageProcessor extends Fake implements ImageProcessingServic
 
 void main() {
   group('meal_image_picker Widget Tests', () {
-    late Directory tempDir;
     late _AsyncTrackingImageProcessor processor;
 
-    setUp(() async {
-      tempDir = await Directory.systemTemp.createTemp('picker_test_');
-      processor = _AsyncTrackingImageProcessor(tempDir);
+    setUp(() {
+      processor = _AsyncTrackingImageProcessor();
       ImageProcessingService.setMockInstance(processor);
     });
 
-    tearDown(() async {
+    tearDown(() {
       ImageProcessingService.resetInstance();
-      if (await tempDir.exists()) await tempDir.delete(recursive: true);
     });
 
     testWidgets('pickAndSaveMealImage uses compressAndResizeAsync instead of sync resize', (tester) async {
@@ -121,7 +112,7 @@ void main() {
 
       expect(processor.asyncCalled, isTrue);
       expect(processor.syncCalled, isFalse);
-      expect(saved, isNotNull);
+      expect(saved, equals('/tmp/saved_meal.jpg'));
     });
 
     testWidgets('pickMultiAngleMealImages caps gallery selection at 3 frames', (tester) async {

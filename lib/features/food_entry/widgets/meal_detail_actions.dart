@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:food_tracker/features/food_entry/food_entry.dart';
 import 'package:food_tracker/core/services/ai/gemini_vision_service.dart';
@@ -119,6 +120,7 @@ Future<MealAnalysisResult?> reanalyzeMealWithAi({
   String? pantryContext,
   String? language,
   GeminiVisionService? visionServiceOverride,
+  Future<Uint8List> Function(String path)? fileBytesReader,
 }) async {
   if (imagePath == null) return null;
   final l10n = AppLocalizations.of(context);
@@ -177,7 +179,7 @@ Future<MealAnalysisResult?> reanalyzeMealWithAi({
     } catch (_) {}
     final effectivePantry = (pantryCtx != null && pantryCtx.trim().isNotEmpty) ? pantryCtx : null;
 
-    final bytes = await file.readAsBytes();
+    final bytes = fileBytesReader != null ? await fileBytesReader(imagePath) : await file.readAsBytes();
     final itemsSummary = currentItems.isNotEmpty
         ? currentItems.map((e) => '${e.name}: ${e.estimatedGrams.toStringAsFixed(0)}g').join(', ')
         : 'sin ingredientes';

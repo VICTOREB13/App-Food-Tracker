@@ -1,5 +1,6 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -78,8 +79,10 @@ class _FakeVision extends Fake implements GeminiVisionService {
 void main() {
   setUpAll(() {
     sqfliteFfiInit();
-    databaseFactory = databaseFactoryFfi;
+    databaseFactory = databaseFactoryFfiNoIsolate;
+    GoogleFonts.config.allowRuntimeFetching = false;
   });
+
   testWidgets('showVoiceMealRecordingDialog renders recording dialog and allows text entry', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -102,26 +105,42 @@ void main() {
     expect(find.text('Analizar con IA'), findsOneWidget);
     expect(find.text('Cancelar'), findsOneWidget);
 
-    // Enter meal text directly
     await tester.enterText(find.byType(TextField), 'Omelette con queso y espinaca');
     expect(find.text('Omelette con queso y espinaca'), findsOneWidget);
 
-    // Cancel closes dialog
     await tester.tap(find.text('Cancelar'));
     await tester.pumpAndSettle();
 
     expect(find.text('Dictado por Voz'), findsNothing);
   });
 
-  testWidgets('voice dialog loads saved model, masterPrompt, pantryContext, thinkingLevel, and language', (tester) async {
-    final db = await databaseFactoryFfi.openDatabase(
-      inMemoryDatabasePath,
-      options: OpenDatabaseOptions(version: 1, onCreate: (d, _) => DatabaseSchema.createAllTables(d)),
-    );
-    DatabaseService.instance.setDatabaseForTesting(db);
-    FoodEntryController.resetInstance();
-    MealController.resetInstance();
-    addTearDown(() async {
+  group('VoiceMealRecordingDialog Saved Config Tests', () {
+    late Database db;
+
+    setUp(() async {
+      db = await databaseFactoryFfiNoIsolate.openDatabase(
+        inMemoryDatabasePath,
+        options: OpenDatabaseOptions(version: 1, onCreate: (d, _) => DatabaseSchema.createAllTables(d)),
+      );
+      DatabaseService.instance.setDatabaseForTesting(db);
+      FoodEntryController.resetInstance();
+      MealController.resetInstance();
+
+      final storage = _FakeStorage();
+      storage.data['gemini_api_key'] = 'test-key';
+      storage.data['gemini_selected_model'] = 'gemini-3.6-flash';
+      storage.data['user_master_prompt'] = 'Low sodium';
+      storage.data['gemini_thinking_level'] = 'HIGH';
+      storage.data['gemini_max_output_tokens'] = '4096';
+      SecureStorageService.setMockInstance(SecureStorageService.withStorage(storage));
+      SharedPreferences.setMockInitialValues({});
+      await SettingsProfileController.instance.setLocale(const Locale('en'));
+      await db.insert('pantry_items', {
+        'id': 'p1', 'name': 'Queso Blanco', 'calories': 260, 'protein': 18, 'carbs': 2, 'fat': 20,
+      });
+    });
+
+    tearDown(() async {
       SecureStorageService.resetInstance();
       SettingsProfileController.resetInstance();
       FoodEntryController.resetInstance();
@@ -130,42 +149,42 @@ void main() {
       await DatabaseService.instance.closeForTesting();
     });
 
-    final storage = _FakeStorage();
-    storage.data['gemini_api_key'] = 'test-key';
-    storage.data['gemini_selected_model'] = 'gemini-3.6-flash';
-    storage.data['user_master_prompt'] = 'Low sodium';
-    storage.data['gemini_thinking_level'] = 'HIGH';
-    storage.data['gemini_max_output_tokens'] = '4096';
-    SecureStorageService.setMockInstance(SecureStorageService.withStorage(storage));
-    SharedPreferences.setMockInitialValues({});
-    await SettingsProfileController.instance.setLocale(const Locale('en'));
-    await db.insert('pantry_items', {
-      'id': 'p1', 'name': 'Queso Blanco', 'calories': 260, 'protein': 18, 'carbs': 2, 'fat': 20,
-    });
+    testWidgets('voice dialog loads saved model, masterPrompt, pantryContext, thinkingLevel, and language', (tester) async {
+      final fakeVision = _FakeVision();
+      String? capturedModel, capturedPrompt;
 
-    final fakeVision = _FakeVision();
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: Builder(
-            builder: (context) => ElevatedButton(
-              onPressed: () => showVoiceMealRecordingDialog(context, visionService: fakeVision),
-              child: const Text('Open Voice'),
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () => showVoiceMealRecordingDialog(
+                  context,
+                  visionFactory: ({required apiKey, required modelName, masterPrompt}) {
+                    capturedModel = modelName;
+                    capturedPrompt = masterPrompt;
+                    return fakeVision;
+                  },
+                ),
+                child: const Text('Open Voice'),
+              ),
             ),
           ),
         ),
-      ),
-    );
+      );
 
-    await tester.tap(find.text('Open Voice'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'Two eggs with cheese');
-    await tester.tap(find.text('Analizar con IA'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Open Voice'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Two eggs with cheese');
+      await tester.tap(find.text('Analizar con IA'));
+      await tester.pumpAndSettle();
 
-    expect(fakeVision.capturedPantry, contains('Queso Blanco'));
-    expect(fakeVision.capturedThinking, equals('HIGH'));
-    expect(fakeVision.capturedMaxTokens, equals(4096));
-    expect(fakeVision.capturedLanguage, equals('en'));
+      expect(capturedModel, equals('gemini-3.6-flash'));
+      expect(capturedPrompt, equals('Low sodium'));
+      expect(fakeVision.capturedPantry, contains('Queso Blanco'));
+      expect(fakeVision.capturedThinking, equals('HIGH'));
+      expect(fakeVision.capturedMaxTokens, equals(4096));
+      expect(fakeVision.capturedLanguage, equals('en'));
+    });
   });
 }
