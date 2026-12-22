@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:food_tracker/core/models/daily_goals.dart';
+import 'package:food_tracker/core/models/macro_distribution.dart';
 import 'package:food_tracker/features/food_entry/models/meal.dart';
 
 
@@ -36,6 +37,9 @@ class MacroBreakdown {
   double get proteinRemaining => proteinTarget - protein;
   double get carbsRemaining => carbsTarget - carbs;
   double get fatRemaining => fatTarget - fat;
+
+  MacroDistribution get distribution =>
+      MacroDistribution(protein: protein, carbs: carbs, fat: fat);
 
   MacroBreakdown copyWith({
     Object? protein = _sentinel,

@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
-import 'package:food_tracker/core/ui/components/ve_loading_ring.dart';
+import 'widgets/fasting_ticks_dial.dart';
 import 'fasting_tracker.controller.dart';
 import 'fasting_tracker.model.dart';
 
@@ -245,12 +245,11 @@ class _FastingTrackerViewState extends State<FastingTrackerView> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Stack(
-                alignment: Alignment.center,
-                children: [
-                  VeLoadingRing(size: 52, strokeWidth: 4.5, progress: isActive ? progress : 0.0, color: isGoalReached ? AppColors.success : AppColors.primary, trackColor: AppColors.border(context).withValues(alpha: 0.4)),
-                  Icon(isActive ? Icons.timer_outlined : Icons.hourglass_empty_rounded, color: isActive ? (isGoalReached ? AppColors.success : AppColors.primary) : AppColors.textMuted(context), size: 22),
-                ],
+              FastingTicksDial(
+                size: 56, progress: isActive ? progress : 0.0,
+                activeColor: isGoalReached ? AppColors.success : AppColors.primary,
+                trackColor: AppColors.border(context).withValues(alpha: 0.55),
+                isActive: isActive, icon: isActive ? Icons.timer_outlined : Icons.hourglass_empty_rounded,
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -258,7 +257,7 @@ class _FastingTrackerViewState extends State<FastingTrackerView> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(isActive ? _controller.fastingDurationFormatted : l10n.noActiveFastTitle, style: AppTypography.display(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.textPrimary(context))),
+                    Text(isActive ? _controller.fastingDurationFormatted : l10n.noActiveFastTitle, style: AppTypography.numeric(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.textPrimary(context))),
                     const SizedBox(height: 2),
                     Text(
                       isActive

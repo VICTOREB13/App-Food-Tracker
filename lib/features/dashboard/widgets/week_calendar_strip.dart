@@ -40,70 +40,82 @@ class WeekCalendarStrip extends StatelessWidget {
         color: AppColors.surface(context),
         borderRadius: BorderRadius.circular(AppColors.cardRadius),
         border: Border.all(color: AppColors.border(context)),
+        boxShadow: isDark
+            ? null
+            : const [
+                BoxShadow(
+                  color: Color(0x06000000),
+                  blurRadius: 18,
+                  offset: Offset(0, 4),
+                ),
+              ],
       ),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: days.map((day) {
           final isSelected = _isSameDay(day, selectedDate);
           final isToday = _isSameDay(day, now);
           final dayLetter = weekLetters[(day.weekday - 1) % 7];
 
-          return InkWell(
-            onTap: () => onDateSelected(day),
-            borderRadius: BorderRadius.circular(16),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              curve: Curves.fastOutSlowIn,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              decoration: BoxDecoration(
-                color: isSelected
-                    ? (isDark ? const Color(0xFFFAFAFA) : const Color(0xFF09090B))
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(16),
-                border: isSelected
-                    ? null
-                    : Border.all(
-                        color: isToday
-                            ? AppColors.primary.withValues(alpha: 0.5)
-                            : Colors.transparent,
+          return Expanded(
+            child: InkWell(
+              onTap: () => onDateSelected(day),
+              borderRadius: BorderRadius.circular(16),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.fastOutSlowIn,
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                decoration: BoxDecoration(
+                  color: isSelected
+                      ? (isDark ? const Color(0xFFFAFAFA) : const Color(0xFF09090B))
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(16),
+                  border: isSelected
+                      ? null
+                      : Border.all(
+                          color: isToday
+                              ? AppColors.primary.withValues(alpha: 0.5)
+                              : Colors.transparent,
+                        ),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      dayLetter,
+                      maxLines: 1,
+                      style: AppTypography.body(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: isSelected
+                            ? (isDark ? const Color(0xFF09090B) : const Color(0xFFFAFAFA))
+                            : AppColors.textSecondary(context),
                       ),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    dayLetter,
-                    style: AppTypography.body(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: isSelected
-                          ? (isDark ? const Color(0xFF09090B) : const Color(0xFFFAFAFA))
-                          : AppColors.textSecondary(context),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '${day.day}',
-                    style: AppTypography.display(
-                      fontSize: 15,
-                      fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                      color: isSelected
-                          ? (isDark ? const Color(0xFF09090B) : const Color(0xFFFAFAFA))
-                          : AppColors.textPrimary(context),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${day.day}',
+                      maxLines: 1,
+                      style: AppTypography.numeric(
+                        fontSize: 15,
+                        fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                        color: isSelected
+                            ? (isDark ? const Color(0xFF09090B) : const Color(0xFFFAFAFA))
+                            : AppColors.textPrimary(context),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Container(
-                    width: 4,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: isSelected
-                          ? (isDark ? const Color(0xFF09090B) : const Color(0xFFFAFAFA))
-                          : (isToday ? AppColors.primary : Colors.transparent),
-                      shape: BoxShape.circle,
+                    const SizedBox(height: 4),
+                    Container(
+                      width: 5,
+                      height: 5,
+                      decoration: BoxDecoration(
+                        color: isSelected
+                            ? AppColors.success
+                            : (isToday ? AppColors.primary : Colors.transparent),
+                        shape: BoxShape.circle,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           );

@@ -1,11 +1,13 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:food_tracker/core/services/theme/app_typography.dart';
-import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/core/models/daily_goals.dart';
+import 'package:food_tracker/core/models/macro_distribution.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 import 'package:food_tracker/core/ui/components/ve_card.dart';
+import 'package:food_tracker/l10n/app_localizations.dart';
 import 'calories_hero_ring.dart';
 import 'macro_bento_card.dart';
+import 'stacked_macro_bar.dart';
 
 class DailyCalorieSummaryCard extends StatelessWidget {
   final double currentCalories;
@@ -55,7 +57,7 @@ class DailyCalorieSummaryCard extends StatelessWidget {
                 ),
                 child: Text(
                   '${(calorieProgress * 100).toInt()}%',
-                  style: AppTypography.body(
+                  style: AppTypography.numeric(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                     color: AppColors.primary,
@@ -84,7 +86,7 @@ class DailyCalorieSummaryCard extends StatelessWidget {
                       children: [
                         Text(
                           currentCalories.toStringAsFixed(0),
-                          style: AppTypography.display(
+                          style: AppTypography.numeric(
                             fontSize: 34,
                             fontWeight: FontWeight.w800,
                             color: AppColors.textPrimary(context),
@@ -92,12 +94,15 @@ class DailyCalorieSummaryCard extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 6),
-                        Text(
-                          '/ ${goals.calories.toStringAsFixed(0)} kcal',
-                          style: AppTypography.body(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
-                            color: AppColors.textSecondary(context),
+                        Flexible(
+                          child: Text(
+                            '/ ${goals.calories.toStringAsFixed(0)} kcal',
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.numeric(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.textSecondary(context),
+                            ),
                           ),
                         ),
                       ],
@@ -130,7 +135,15 @@ class DailyCalorieSummaryCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
+          StackedMacroBar(
+            distribution: MacroDistribution(
+              protein: currentProtein,
+              carbs: currentCarbs,
+              fat: currentFat,
+            ),
+          ),
+          const SizedBox(height: 12),
           Row(
             children: [
               Expanded(
