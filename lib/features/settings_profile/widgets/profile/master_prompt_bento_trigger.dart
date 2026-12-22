@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 
@@ -49,7 +49,7 @@ class MasterPromptBentoTrigger extends StatelessWidget {
                 children: [
                   Text(
                     l10n.multimodalMasterPrompt,
-                    style: GoogleFonts.inter(
+                    style: AppTypography.body(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
                       color: AppColors.primaryLight,
@@ -57,7 +57,7 @@ class MasterPromptBentoTrigger extends StatelessWidget {
                   ),
                   Text(
                     l10n.viewEditPromptSubtitle,
-                    style: GoogleFonts.inter(
+                    style: AppTypography.body(
                       fontSize: 10,
                       color: AppColors.textSecondary(context),
                     ),
@@ -89,7 +89,7 @@ class MasterPromptBentoTrigger extends StatelessWidget {
                 icon: const Icon(Icons.edit_note_rounded, size: 16),
                 label: Text(
                   l10n.viewEditPromptAction,
-                  style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w700),
+                  style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.w700),
                 ),
               );
 

@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:path/path.dart' as p;
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/features/data_backup/services/backup_service.dart';
@@ -113,7 +113,7 @@ class _JsonFilePickerDialogState extends State<JsonFilePickerDialog> {
           Expanded(
             child: Text(
               l10n.importBackupJsonTitle,
-              style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.textPrimary(context)),
+              style: AppTypography.display(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.textPrimary(context)),
             ),
           ),
         ],
@@ -127,7 +127,7 @@ class _JsonFilePickerDialogState extends State<JsonFilePickerDialog> {
             children: [
               Text(
                 l10n.importBackupJsonInstruction,
-                style: GoogleFonts.inter(fontSize: 12, color: AppColors.textSecondary(context), height: 1.4),
+                style: AppTypography.body(fontSize: 12, color: AppColors.textSecondary(context), height: 1.4),
               ),
               const SizedBox(height: 14),
               ElevatedButton.icon(
@@ -145,7 +145,7 @@ class _JsonFilePickerDialogState extends State<JsonFilePickerDialog> {
                     : const Icon(Icons.folder_open_rounded, size: 20),
                 label: Text(
                   _isPicking ? '...' : l10n.selectJsonFileAction,
-                  style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 13),
+                  style: AppTypography.body(fontWeight: FontWeight.w700, fontSize: 13),
                 ),
               ),
               if (_selectedFile != null) ...[
@@ -167,7 +167,7 @@ class _JsonFilePickerDialogState extends State<JsonFilePickerDialog> {
                           Expanded(
                             child: Text(
                               p.basename(_selectedFile!.path),
-                              style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold),
+                              style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.bold),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -177,7 +177,7 @@ class _JsonFilePickerDialogState extends State<JsonFilePickerDialog> {
                       const SizedBox(height: 4),
                       Text(
                         _selectedFile!.path,
-                        style: GoogleFonts.inter(fontSize: 10, color: AppColors.textSecondary(context)),
+                        style: AppTypography.body(fontSize: 10, color: AppColors.textSecondary(context)),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -197,13 +197,13 @@ class _JsonFilePickerDialogState extends State<JsonFilePickerDialog> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(l10n.restoreContentLabel, style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.protein)),
+                      Text(l10n.restoreContentLabel, style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.protein)),
                       const SizedBox(height: 4),
                       Text(
                         '${l10n.previewMealsCount((_previewMetadata!['meals_count'] ?? 0).toString())}\n'
                         '${l10n.previewPantryCount((_previewMetadata!['pantry_count'] ?? 0).toString())}\n'
                         '${l10n.previewWeightCount((_previewMetadata!['weight_logs_count'] ?? 0).toString())}',
-                        style: GoogleFonts.inter(fontSize: 11, color: AppColors.textPrimary(context), height: 1.3),
+                        style: AppTypography.body(fontSize: 11, color: AppColors.textPrimary(context), height: 1.3),
                       ),
                     ],
                   ),
@@ -211,7 +211,7 @@ class _JsonFilePickerDialogState extends State<JsonFilePickerDialog> {
               ],
               if (_errorMessage != null) ...[
                 const SizedBox(height: 8),
-                Text(_errorMessage!, style: GoogleFonts.inter(fontSize: 11, color: AppColors.primary)),
+                Text(_errorMessage!, style: AppTypography.body(fontSize: 11, color: AppColors.primary)),
               ],
             ],
           ),
@@ -220,7 +220,7 @@ class _JsonFilePickerDialogState extends State<JsonFilePickerDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: Text(l10n.cancel, style: GoogleFonts.inter(color: AppColors.textSecondary(context))),
+          child: Text(l10n.cancel, style: AppTypography.body(color: AppColors.textSecondary(context))),
         ),
         ElevatedButton(
           key: const Key('confirm_restore_button'),
@@ -232,7 +232,7 @@ class _JsonFilePickerDialogState extends State<JsonFilePickerDialog> {
           ),
           child: _isRestoring
               ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-              : Text(l10n.restoreDataAction, style: GoogleFonts.inter(fontWeight: FontWeight.w700)),
+              : Text(l10n.restoreDataAction, style: AppTypography.body(fontWeight: FontWeight.w700)),
         ),
       ],
     );

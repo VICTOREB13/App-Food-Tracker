@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/features/settings_profile/models/user_profile.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
@@ -63,7 +63,7 @@ class OnboardingGoalStep extends StatelessWidget {
           Text(
             l10n.goalStepTitle,
             textAlign: TextAlign.center,
-            style: GoogleFonts.outfit(
+            style: AppTypography.display(
               fontSize: 24,
               fontWeight: FontWeight.w800,
               color: AppColors.textPrimary(context),
@@ -74,7 +74,7 @@ class OnboardingGoalStep extends StatelessWidget {
           Text(
             l10n.goalStepSubtitle,
             textAlign: TextAlign.center,
-            style: GoogleFonts.inter(
+            style: AppTypography.body(
               fontSize: 13,
               color: AppColors.textSecondary(context),
             ),
@@ -113,17 +113,17 @@ class OnboardingGoalStep extends StatelessWidget {
                           children: [
                             Row(
                               children: [
-                                Text(opt['title'] as String, style: GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.w700, color: isSelected ? optColor : AppColors.textPrimary(context))),
+                                Text(opt['title'] as String, style: AppTypography.display(fontSize: 14, fontWeight: FontWeight.w700, color: isSelected ? optColor : AppColors.textPrimary(context))),
                                 const SizedBox(width: 8),
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                   decoration: BoxDecoration(color: optColor.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(4)),
-                                  child: Text(opt['delta'] as String, style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w700, color: optColor)),
+                                  child: Text(opt['delta'] as String, style: AppTypography.body(fontSize: 10, fontWeight: FontWeight.w700, color: optColor)),
                                 ),
                               ],
                             ),
                             const SizedBox(height: 2),
-                            Text(opt['desc'] as String, style: GoogleFonts.inter(fontSize: 11, color: AppColors.textSecondary(context))),
+                            Text(opt['desc'] as String, style: AppTypography.body(fontSize: 11, color: AppColors.textSecondary(context))),
                           ],
                         ),
                       ),
@@ -146,14 +146,14 @@ class OnboardingGoalStep extends StatelessWidget {
                   children: [
                     const Icon(Icons.bolt_rounded, size: 18, color: AppColors.calories),
                     const SizedBox(width: 6),
-                    Text(l10n.liveMetabolicSummary, style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.0, color: AppColors.textSecondary(context))),
+                    Text(l10n.liveMetabolicSummary, style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.0, color: AppColors.textSecondary(context))),
                   ],
                 ),
                 const SizedBox(height: 8),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(color: AppColors.surfaceSubtle(context), borderRadius: BorderRadius.circular(6), border: Border.all(color: AppColors.border(context))),
-                  child: Text(biometricsPill, style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w500, color: AppColors.textSecondary(context))),
+                  child: Text(biometricsPill, style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.w500, color: AppColors.textSecondary(context))),
                 ),
                 const SizedBox(height: 16),
 
@@ -168,20 +168,20 @@ class OnboardingGoalStep extends StatelessWidget {
                   ),
                   child: Column(
                     children: [
-                      Text(l10n.dailyCalorieGoalHeader, style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: AppColors.primary)),
+                      Text(l10n.dailyCalorieGoalHeader, style: AppTypography.body(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: AppColors.primary)),
                       const SizedBox(height: 4),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         crossAxisAlignment: CrossAxisAlignment.baseline,
                         textBaseline: TextBaseline.alphabetic,
                         children: [
-                          Text(profile.targetCalories.toStringAsFixed(0), style: GoogleFonts.outfit(fontSize: 32, fontWeight: FontWeight.w900, color: AppColors.textPrimary(context), letterSpacing: -1.0)),
+                          Text(profile.targetCalories.toStringAsFixed(0), style: AppTypography.display(fontSize: 32, fontWeight: FontWeight.w900, color: AppColors.textPrimary(context), letterSpacing: -1.0)),
                           const SizedBox(width: 4),
-                          Text(l10n.kcalPerDaySpacing, style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textSecondary(context))),
+                          Text(l10n.kcalPerDaySpacing, style: AppTypography.body(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textSecondary(context))),
                         ],
                       ),
                       const SizedBox(height: 4),
-                      Text('BMR: ${profile.bmr.toStringAsFixed(0)} kcal • TDEE: ${profile.tdee.toStringAsFixed(0)} kcal', style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w500, color: AppColors.textMuted(context))),
+                      Text('BMR: ${profile.bmr.toStringAsFixed(0)} kcal • TDEE: ${profile.tdee.toStringAsFixed(0)} kcal', style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.w500, color: AppColors.textMuted(context))),
                     ],
                   ),
                 ),
@@ -218,7 +218,7 @@ class OnboardingGoalStep extends StatelessWidget {
           children: [
             Container(width: 7, height: 7, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
             const SizedBox(width: 4),
-            Text(label, style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.textSecondary(context))),
+            Text(label, style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.textSecondary(context))),
           ],
         ),
         const SizedBox(height: 2),
@@ -227,9 +227,9 @@ class OnboardingGoalStep extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.baseline,
           textBaseline: TextBaseline.alphabetic,
           children: [
-            Text(grams.toStringAsFixed(0), style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.textPrimary(context))),
+            Text(grams.toStringAsFixed(0), style: AppTypography.display(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.textPrimary(context))),
             const SizedBox(width: 2),
-            Text('g', style: GoogleFonts.inter(fontSize: 11, color: AppColors.textSecondary(context))),
+            Text('g', style: AppTypography.body(fontSize: 11, color: AppColors.textSecondary(context))),
           ],
         ),
       ],

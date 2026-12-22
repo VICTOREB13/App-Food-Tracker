@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:uuid/uuid.dart';
 import 'package:food_tracker/core/models/models.dart';
 import 'package:food_tracker/features/food_entry/meal_controller.dart';
@@ -187,7 +187,7 @@ class _WhatToEatSheetState extends State<WhatToEatSheet> {
                   child: Center(
                     child: Text(
                       l10n.unableToCalculateRecommendations,
-                      style: GoogleFonts.inter(),
+                      style: AppTypography.body(),
                     ),
                   ),
                 )
@@ -205,7 +205,7 @@ class _WhatToEatSheetState extends State<WhatToEatSheet> {
                         const SizedBox(height: 12),
                         Text(
                           _plan!.generalAdvice,
-                          style: GoogleFonts.inter(
+                          style: AppTypography.body(
                             fontSize: 12,
                             color: AppColors.textSecondary(context),
                             fontStyle: FontStyle.italic,
@@ -226,7 +226,7 @@ class _WhatToEatSheetState extends State<WhatToEatSheet> {
                               children: [
                                 const Icon(Icons.auto_awesome, size: 16, color: AppColors.primary),
                                 const SizedBox(width: 8),
-                                Expanded(child: Text('Diagnóstico de Hábitos IA', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.primary))),
+                                Expanded(child: Text('Diagnóstico de Hábitos IA', style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.primary))),
                                 const Icon(Icons.arrow_forward_ios, size: 11, color: AppColors.primary),
                               ],
                             ),
@@ -242,7 +242,7 @@ class _WhatToEatSheetState extends State<WhatToEatSheet> {
                         const SizedBox(height: 14),
                         Text(
                           l10n.tailoredRecommendedDishes,
-                          style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700),
+                          style: AppTypography.body(fontSize: 13, fontWeight: FontWeight.w700),
                         ),
                         const SizedBox(height: 8),
                         if (_plan!.recommendedOptions.isEmpty)
@@ -251,7 +251,7 @@ class _WhatToEatSheetState extends State<WhatToEatSheet> {
                             child: Center(
                               child: Text(
                                 l10n.insufficientDataForPeriod,
-                                style: GoogleFonts.inter(color: AppColors.textSecondary(context)),
+                                style: AppTypography.body(color: AppColors.textSecondary(context)),
                               ),
                             ),
                           )

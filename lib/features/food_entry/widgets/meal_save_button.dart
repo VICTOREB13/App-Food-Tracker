@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 
@@ -36,7 +36,7 @@ class MealSaveButton extends StatelessWidget {
           : const Icon(Icons.save_outlined),
       label: Text(
         isSaving ? l10n.saving : (isEditing ? l10n.updateMeal : l10n.registerMeal),
-        style: GoogleFonts.outfit(fontWeight: FontWeight.w700, fontSize: 16),
+        style: AppTypography.display(fontWeight: FontWeight.w700, fontSize: 16),
       ),
     );
   }

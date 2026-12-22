@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/features/food_entry/food_entry.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/features/pantry_inventory/models/pantry_item.dart';
@@ -95,7 +95,7 @@ class _PantryConsumptionDialogState extends State<PantryConsumptionDialog> {
         children: [
           const Icon(Icons.restaurant_outlined, color: AppColors.primary, size: 22),
           const SizedBox(width: 8),
-          Expanded(child: Text(l10n.pantryLogToMealTitle, style: GoogleFonts.outfit(fontWeight: FontWeight.w700, fontSize: 18))),
+          Expanded(child: Text(l10n.pantryLogToMealTitle, style: AppTypography.display(fontWeight: FontWeight.w700, fontSize: 18))),
         ],
       ),
       content: SingleChildScrollView(
@@ -103,11 +103,11 @@ class _PantryConsumptionDialogState extends State<PantryConsumptionDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(widget.pantryItem.name, style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.bold)),
+            Text(widget.pantryItem.name, style: AppTypography.display(fontSize: 16, fontWeight: FontWeight.bold)),
             if (widget.pantryItem.brand != null)
-              Text(widget.pantryItem.brand!, style: GoogleFonts.inter(fontSize: 11, color: AppColors.textSecondary(context))),
+              Text(widget.pantryItem.brand!, style: AppTypography.body(fontSize: 11, color: AppColors.textSecondary(context))),
             const SizedBox(height: 12),
-            Text(l10n.targetMealLabel, style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold)),
+            Text(l10n.targetMealLabel, style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.bold)),
             const SizedBox(height: 6),
             Wrap(
               spacing: 6,
@@ -118,7 +118,7 @@ class _PantryConsumptionDialogState extends State<PantryConsumptionDialog> {
                   selected: isSel,
                   selectedColor: AppColors.primary,
                   backgroundColor: AppColors.surfaceSubtle(context),
-                  labelStyle: GoogleFonts.inter(fontSize: 11, fontWeight: isSel ? FontWeight.bold : FontWeight.w500, color: isSel ? Colors.white : AppColors.textPrimary(context)),
+                  labelStyle: AppTypography.body(fontSize: 11, fontWeight: isSel ? FontWeight.bold : FontWeight.w500, color: isSel ? Colors.white : AppColors.textPrimary(context)),
                   onSelected: (val) { if (val) setState(() => _selectedMealType = type); },
                 );
               }).toList(),
@@ -147,7 +147,7 @@ class _PantryConsumptionDialogState extends State<PantryConsumptionDialog> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(l10n.liveCalculatedNutrients, style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primary)),
+                  Text(l10n.liveCalculatedNutrients, style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primary)),
                   const SizedBox(height: 6),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -165,14 +165,14 @@ class _PantryConsumptionDialogState extends State<PantryConsumptionDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(l10n.cancel, style: GoogleFonts.inter(color: AppColors.textSecondary(context)))),
+        TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(l10n.cancel, style: AppTypography.body(color: AppColors.textSecondary(context)))),
         ElevatedButton(
           key: const Key('consumption_confirm_button'),
           onPressed: (_isSaving || grams <= 0) ? null : _handleConfirm,
           style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))),
           child: _isSaving
               ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-              : Text(l10n.addToMealTypeAction(_selectedMealType.toLocalizedMealType(context)), style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
+              : Text(l10n.addToMealTypeAction(_selectedMealType.toLocalizedMealType(context)), style: AppTypography.body(fontWeight: FontWeight.bold)),
         ),
       ],
     );
@@ -181,8 +181,8 @@ class _PantryConsumptionDialogState extends State<PantryConsumptionDialog> {
   Widget _buildMacroItem(String label, String value, Color color) {
     return Column(
       children: [
-        Text(value, style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.w700, color: color)),
-        Text(label, style: GoogleFonts.inter(fontSize: 10, color: AppColors.textSecondary(context))),
+        Text(value, style: AppTypography.display(fontSize: 13, fontWeight: FontWeight.w700, color: color)),
+        Text(label, style: AppTypography.body(fontSize: 10, color: AppColors.textSecondary(context))),
       ],
     );
   }

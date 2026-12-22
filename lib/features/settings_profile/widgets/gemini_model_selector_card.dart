@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/core/models/gemini_model_info.dart';
 import 'package:food_tracker/core/services/ai/gemini_model_service.dart';
@@ -104,7 +104,7 @@ class _GeminiModelSelectorCardState extends State<GeminiModelSelectorCard> {
             Row(children: [
               const Icon(Icons.psychology_outlined, size: 20, color: AppColors.primary),
               const SizedBox(width: 8),
-              Text(l10n.aiModelHeader, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.0, color: AppColors.textSecondary(context))),
+              Text(l10n.aiModelHeader, style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.0, color: AppColors.textSecondary(context))),
             ]),
             const SizedBox(height: 12),
             Container(
@@ -113,7 +113,7 @@ class _GeminiModelSelectorCardState extends State<GeminiModelSelectorCard> {
               child: Row(children: [
                 const Icon(Icons.info_outline, size: 20, color: AppColors.carbs),
                 const SizedBox(width: 10),
-                Expanded(child: Text(l10n.enterGeminiKeyToSelect, style: GoogleFonts.inter(fontSize: 12, color: AppColors.textSecondary(context), fontWeight: FontWeight.w500))),
+                Expanded(child: Text(l10n.enterGeminiKeyToSelect, style: AppTypography.body(fontSize: 12, color: AppColors.textSecondary(context), fontWeight: FontWeight.w500))),
               ]),
             ),
           ],
@@ -138,7 +138,7 @@ class _GeminiModelSelectorCardState extends State<GeminiModelSelectorCard> {
             children: [
               const Icon(Icons.psychology_outlined, size: 20, color: AppColors.primary),
               const SizedBox(width: 8),
-              Expanded(child: Text(l10n.aiModelHeader, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.0, color: AppColors.textSecondary(context)))),
+              Expanded(child: Text(l10n.aiModelHeader, style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.0, color: AppColors.textSecondary(context)))),
               if (widget.isLoading)
                 const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary))
               else
@@ -149,7 +149,7 @@ class _GeminiModelSelectorCardState extends State<GeminiModelSelectorCard> {
           Row(children: [
             Container(width: 7, height: 7, decoration: BoxDecoration(shape: BoxShape.circle, color: widget.isOnline ? AppColors.protein : AppColors.carbs)),
             const SizedBox(width: 6),
-            Text(widget.isOnline ? l10n.onlineModelsFromStudio : l10n.offlineModeDefaultModels, style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w500, color: widget.isOnline ? AppColors.protein : AppColors.carbs)),
+            Text(widget.isOnline ? l10n.onlineModelsFromStudio : l10n.offlineModeDefaultModels, style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.w500, color: widget.isOnline ? AppColors.protein : AppColors.carbs)),
           ]),
           const SizedBox(height: 12),
           InkWell(
@@ -167,24 +167,24 @@ class _GeminiModelSelectorCardState extends State<GeminiModelSelectorCard> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(children: [
-                    Expanded(child: Text(currentModelInfo.displayName, maxLines: 1, overflow: TextOverflow.ellipsis, style: GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.textPrimary(context)))),
+                    Expanded(child: Text(currentModelInfo.displayName, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTypography.display(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.textPrimary(context)))),
                     if (activeBadge != null) ...[
                       const SizedBox(width: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                         decoration: BoxDecoration(color: activeBadgeColor.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(4), border: Border.all(color: activeBadgeColor.withValues(alpha: 0.3), width: 0.5)),
-                        child: Text(activeBadge, style: GoogleFonts.inter(fontSize: 9, fontWeight: FontWeight.w700, color: activeBadgeColor)),
+                        child: Text(activeBadge, style: AppTypography.body(fontSize: 9, fontWeight: FontWeight.w700, color: activeBadgeColor)),
                       ),
                     ],
                   ]),
                   if (currentModelInfo.hasUsefulDescription) ...[
                     const SizedBox(height: 4),
-                    Text(currentModelInfo.description, maxLines: 2, overflow: TextOverflow.ellipsis, style: GoogleFonts.inter(fontSize: 11, color: AppColors.textSecondary(context), height: 1.3)),
+                    Text(currentModelInfo.description, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppTypography.body(fontSize: 11, color: AppColors.textSecondary(context), height: 1.3)),
                   ],
                   const SizedBox(height: 6),
                   Row(children: [
-                    Expanded(child: Text('ID: ${currentModelInfo.name}', overflow: TextOverflow.ellipsis, style: GoogleFonts.jetBrainsMono(fontSize: 10, color: AppColors.textMuted(context)))),
-                    Text('~2.1k / ${(inputLimit / 1024).round()}k tokens', style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.primary)),
+                    Expanded(child: Text('ID: ${currentModelInfo.name}', overflow: TextOverflow.ellipsis, style: AppTypography.mono(fontSize: 10, color: AppColors.textMuted(context)))),
+                    Text('~2.1k / ${(inputLimit / 1024).round()}k tokens', style: AppTypography.body(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.primary)),
                   ]),
                   const SizedBox(height: 4),
                   ClipRRect(
@@ -196,14 +196,14 @@ class _GeminiModelSelectorCardState extends State<GeminiModelSelectorCard> {
             ),
           ),
           const SizedBox(height: 12),
-          Text('NIVEL DE PENSAMIENTO', style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 0.5, color: AppColors.textSecondary(context))),
+          Text('NIVEL DE PENSAMIENTO', style: AppTypography.body(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 0.5, color: AppColors.textSecondary(context))),
           const SizedBox(height: 6),
           Wrap(
             spacing: 6,
             children: _thinkingLevels.map((lvl) {
               final isSel = _thinkingLevel == lvl;
               return ChoiceChip(
-                label: Text(lvl, style: GoogleFonts.inter(fontSize: 10, fontWeight: isSel ? FontWeight.w700 : FontWeight.w500, color: isSel ? Colors.white : AppColors.textSecondary(context))),
+                label: Text(lvl, style: AppTypography.body(fontSize: 10, fontWeight: isSel ? FontWeight.w700 : FontWeight.w500, color: isSel ? Colors.white : AppColors.textSecondary(context))),
                 selected: isSel, onSelected: (_) => _updateThinkingLevel(lvl),
                 selectedColor: AppColors.primary, backgroundColor: AppColors.surfaceSubtle(context),
                 side: BorderSide(color: isSel ? AppColors.primary : AppColors.border(context)),
@@ -213,14 +213,14 @@ class _GeminiModelSelectorCardState extends State<GeminiModelSelectorCard> {
             }).toList(),
           ),
           const SizedBox(height: 10),
-          Text('TOKENS MÁXIMOS DE SALIDA', style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 0.5, color: AppColors.textSecondary(context))),
+          Text('TOKENS MÁXIMOS DE SALIDA', style: AppTypography.body(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 0.5, color: AppColors.textSecondary(context))),
           const SizedBox(height: 6),
           Wrap(
             spacing: 6,
             children: _outputTokenOptions.entries.map((entry) {
               final isSel = _maxOutputTokens == entry.value;
               return ChoiceChip(
-                label: Text(entry.key, style: GoogleFonts.inter(fontSize: 10, fontWeight: isSel ? FontWeight.w700 : FontWeight.w500, color: isSel ? Colors.white : AppColors.textSecondary(context))),
+                label: Text(entry.key, style: AppTypography.body(fontSize: 10, fontWeight: isSel ? FontWeight.w700 : FontWeight.w500, color: isSel ? Colors.white : AppColors.textSecondary(context))),
                 selected: isSel, onSelected: (_) => _updateMaxOutputTokens(entry.value),
                 selectedColor: AppColors.protein, backgroundColor: AppColors.surfaceSubtle(context),
                 side: BorderSide(color: isSel ? AppColors.protein : AppColors.border(context)),
@@ -244,7 +244,7 @@ class _GeminiModelSelectorCardState extends State<GeminiModelSelectorCard> {
                 padding: const EdgeInsets.symmetric(vertical: 8),
               ),
               icon: const Icon(Icons.tune_rounded, size: 16, color: AppColors.primary),
-              label: Text(l10n.exploreAndChangeModel, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600)),
+              label: Text(l10n.exploreAndChangeModel, style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w600)),
             ),
           ),
         ],

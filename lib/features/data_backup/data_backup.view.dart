@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:path/path.dart' as p;
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
@@ -65,7 +65,7 @@ class DataBackupView extends StatelessWidget {
               const SizedBox(width: 8),
               Text(
                 l10n.jsonFileCreatedTitle,
-                style: GoogleFonts.outfit(
+                style: AppTypography.display(
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
                   color: AppColors.textPrimary(dialogCtx),
@@ -79,7 +79,7 @@ class DataBackupView extends StatelessWidget {
             children: [
               Text(
                 l10n.backupGeneratedPathDesc,
-                style: GoogleFonts.inter(
+                style: AppTypography.body(
                   fontSize: 12,
                   color: AppColors.textSecondary(dialogCtx),
                   height: 1.4,
@@ -98,7 +98,7 @@ class DataBackupView extends StatelessWidget {
                   children: [
                     Text(
                       fileName,
-                      style: GoogleFonts.inter(
+                      style: AppTypography.body(
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
                         color: AppColors.protein,
@@ -107,7 +107,7 @@ class DataBackupView extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(
                       l10n.fileSizeLabel(fileSizeKb),
-                      style: GoogleFonts.inter(
+                      style: AppTypography.body(
                         fontSize: 10,
                         color: AppColors.textSecondary(dialogCtx),
                       ),
@@ -115,7 +115,7 @@ class DataBackupView extends StatelessWidget {
                     const SizedBox(height: 6),
                     Text(
                       file.path,
-                      style: GoogleFonts.inter(fontSize: 10, color: AppColors.textMuted(dialogCtx)),
+                      style: AppTypography.body(fontSize: 10, color: AppColors.textMuted(dialogCtx)),
                       maxLines: 3,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -134,7 +134,7 @@ class DataBackupView extends StatelessWidget {
               },
               child: Text(
                 l10n.copyPathAction,
-                style: GoogleFonts.inter(fontWeight: FontWeight.w600, color: AppColors.protein),
+                style: AppTypography.body(fontWeight: FontWeight.w600, color: AppColors.protein),
               ),
             ),
             ElevatedButton(
@@ -144,7 +144,7 @@ class DataBackupView extends StatelessWidget {
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
               ),
-              child: Text(l10n.acceptAction, style: GoogleFonts.inter(fontWeight: FontWeight.w700)),
+              child: Text(l10n.acceptAction, style: AppTypography.body(fontWeight: FontWeight.w700)),
             ),
           ],
         ),
@@ -207,7 +207,7 @@ class DataBackupView extends StatelessWidget {
               const SizedBox(width: 8),
               Text(
                 l10n.backupAndMigrationHeader,
-                style: GoogleFonts.inter(
+                style: AppTypography.body(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 1.0,
@@ -220,7 +220,7 @@ class DataBackupView extends StatelessWidget {
           Text(
             l10n.backupAndMigrationDesc,
             textAlign: TextAlign.justify,
-            style: GoogleFonts.inter(
+            style: AppTypography.body(
               fontSize: 12,
               color: AppColors.textSecondary(context),
             ),
@@ -236,7 +236,7 @@ class DataBackupView extends StatelessWidget {
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
                   icon: const Icon(Icons.file_upload_outlined, size: 16),
-                  label: Text(l10n.exportJsonAction, style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
+                  label: Text(l10n.exportJsonAction, style: AppTypography.body(fontWeight: FontWeight.w600)),
                 ),
               ),
               const SizedBox(width: 8),
@@ -248,7 +248,7 @@ class DataBackupView extends StatelessWidget {
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
                   icon: const Icon(Icons.file_download_outlined, size: 16),
-                  label: Text(l10n.importJsonAction, style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
+                  label: Text(l10n.importJsonAction, style: AppTypography.body(fontWeight: FontWeight.w600)),
                 ),
               ),
             ],

@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/features/food_entry/models/food_search_suggestion.dart';
 import 'package:food_tracker/features/food_entry/models/meal.dart';
@@ -111,7 +111,7 @@ class _QuickMealDialogState extends State<_QuickMealDialog> {
           const SizedBox(width: 8),
           Text(
             l10n.quickMealTitle,
-            style: GoogleFonts.outfit(
+            style: AppTypography.display(
               fontSize: 18,
               fontWeight: FontWeight.w700,
               color: AppColors.textPrimary(context),
@@ -152,12 +152,12 @@ class _QuickMealDialogState extends State<_QuickMealDialog> {
                       return ListTile(
                         dense: true,
                         contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
-                        title: Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600)),
-                        subtitle: Text('${s.caloriesPer100g.toInt()} kcal (100g)', style: GoogleFonts.inter(fontSize: 10, color: AppColors.textMuted(context))),
+                        title: Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w600)),
+                        subtitle: Text('${s.caloriesPer100g.toInt()} kcal (100g)', style: AppTypography.body(fontSize: 10, color: AppColors.textMuted(context))),
                         trailing: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
                           decoration: BoxDecoration(color: AppColors.primary.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(4)),
-                          child: Text(s.sourceBadgeLabel, style: GoogleFonts.inter(fontSize: 9, fontWeight: FontWeight.bold, color: AppColors.primary)),
+                          child: Text(s.sourceBadgeLabel, style: AppTypography.body(fontSize: 9, fontWeight: FontWeight.bold, color: AppColors.primary)),
                         ),
                         onTap: () => _applySuggestion(s),
                       );
@@ -219,7 +219,7 @@ class _QuickMealDialogState extends State<_QuickMealDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: Text(
             l10n.cancel,
-            style: GoogleFonts.inter(color: AppColors.textSecondary(context)),
+            style: AppTypography.body(color: AppColors.textSecondary(context)),
           ),
         ),
         ElevatedButton(
@@ -231,7 +231,7 @@ class _QuickMealDialogState extends State<_QuickMealDialog> {
           ),
           child: Text(
             l10n.addAction,
-            style: GoogleFonts.inter(fontWeight: FontWeight.w700),
+            style: AppTypography.body(fontWeight: FontWeight.w700),
           ),
         ),
       ],

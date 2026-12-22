@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/features/settings_profile/models/user_profile.dart';
 import 'package:food_tracker/features/biometrics_weight/services/metabolic_calculator.dart';
@@ -83,7 +83,7 @@ class _MasterPromptBottomSheetState extends State<MasterPromptBottomSheet> with 
             children: [
               const Icon(Icons.psychology_outlined, size: 22, color: AppColors.primary),
               const SizedBox(width: 8),
-              Expanded(child: Text('Prompt Maestro', style: GoogleFonts.outfit(fontSize: 17, fontWeight: FontWeight.w700, color: AppColors.textPrimary(context)))),
+              Expanded(child: Text('Prompt Maestro', style: AppTypography.display(fontSize: 17, fontWeight: FontWeight.w700, color: AppColors.textPrimary(context)))),
               IconButton(icon: const Icon(Icons.copy_rounded, size: 19), tooltip: 'Copiar', onPressed: () => _copyToClipboard(context)),
               IconButton(icon: const Icon(Icons.close, size: 20), onPressed: () => Navigator.of(context).pop()),
             ],
@@ -93,7 +93,7 @@ class _MasterPromptBottomSheetState extends State<MasterPromptBottomSheet> with 
           controller: _tabController,
           indicatorColor: AppColors.primary, labelColor: AppColors.primary,
           unselectedLabelColor: AppColors.textSecondary(context),
-          labelStyle: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600),
+          labelStyle: AppTypography.body(fontSize: 13, fontWeight: FontWeight.w600),
           tabs: const [Tab(text: 'Resumen Bento'), Tab(text: 'Editor de Prompt')],
         ),
         Expanded(
@@ -141,7 +141,7 @@ class _MasterPromptBottomSheetState extends State<MasterPromptBottomSheet> with 
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('PROMPT MULTIMODAL ACTIVO', style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.textSecondary(context), letterSpacing: 0.4)),
+              Text('PROMPT MULTIMODAL ACTIVO', style: AppTypography.body(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.textSecondary(context), letterSpacing: 0.4)),
               TextButton.icon(
                 style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 8)),
                 onPressed: () => _copyToClipboard(context),
@@ -154,7 +154,7 @@ class _MasterPromptBottomSheetState extends State<MasterPromptBottomSheet> with 
           Container(
             width: double.infinity, padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(color: AppColors.surfaceSubtle(context), borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.border(context))),
-            child: SelectableText(_promptController.text, style: GoogleFonts.robotoMono(fontSize: 11.5, height: 1.5, color: AppColors.textPrimary(context))),
+            child: SelectableText(_promptController.text, style: AppTypography.mono(fontSize: 11.5, height: 1.5, color: AppColors.textPrimary(context))),
           ),
           const SizedBox(height: 20),
         ],
@@ -175,11 +175,11 @@ class _MasterPromptBottomSheetState extends State<MasterPromptBottomSheet> with 
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w700, color: accentColor, letterSpacing: 0.4)),
+          Text(title, style: AppTypography.body(fontSize: 10, fontWeight: FontWeight.w700, color: accentColor, letterSpacing: 0.4)),
           const SizedBox(height: 4),
-          Text(primaryValue, style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.textPrimary(context))),
+          Text(primaryValue, style: AppTypography.display(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.textPrimary(context))),
           const SizedBox(height: 3),
-          Text(subtitle, style: GoogleFonts.inter(fontSize: 11, color: AppColors.textSecondary(context), height: 1.3)),
+          Text(subtitle, style: AppTypography.body(fontSize: 11, color: AppColors.textSecondary(context), height: 1.3)),
         ],
       ),
     );
@@ -194,7 +194,7 @@ class _MasterPromptBottomSheetState extends State<MasterPromptBottomSheet> with 
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('DISTRIBUCIÓN DE MACRONUTRIENTES', style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.textSecondary(context), letterSpacing: 0.4)),
+          Text('DISTRIBUCIÓN DE MACRONUTRIENTES', style: AppTypography.body(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.textSecondary(context), letterSpacing: 0.4)),
           const SizedBox(height: 10),
           Row(
             children: [
@@ -219,9 +219,9 @@ class _MasterPromptBottomSheetState extends State<MasterPromptBottomSheet> with 
       ),
       child: Column(
         children: [
-          FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w600, color: color))),
+          FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: AppTypography.body(fontSize: 10, fontWeight: FontWeight.w600, color: color))),
           const SizedBox(height: 2),
-          Text(value, style: GoogleFonts.outfit(fontSize: 15, fontWeight: FontWeight.w700, color: color)),
+          Text(value, style: AppTypography.display(fontSize: 15, fontWeight: FontWeight.w700, color: color)),
         ],
       ),
     );
@@ -236,7 +236,7 @@ class _MasterPromptBottomSheetState extends State<MasterPromptBottomSheet> with 
           Expanded(
             child: TextFormField(
               controller: _promptController, maxLines: null, expands: true, textAlignVertical: TextAlignVertical.top,
-              style: GoogleFonts.robotoMono(fontSize: 12, height: 1.45, color: AppColors.textPrimary(context)),
+              style: AppTypography.mono(fontSize: 12, height: 1.45, color: AppColors.textPrimary(context)),
               decoration: InputDecoration(
                 filled: true, fillColor: AppColors.surfaceSubtle(context),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: AppColors.border(context))),
@@ -255,7 +255,7 @@ class _MasterPromptBottomSheetState extends State<MasterPromptBottomSheet> with 
                     padding: const EdgeInsets.symmetric(vertical: 10),
                   ),
                   icon: const Icon(Icons.restart_alt, size: 16),
-                  label: Text(l10n.restoreDefaultPromptAction, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600)),
+                  label: Text(l10n.restoreDefaultPromptAction, style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w600)),
                 ),
               ),
               const SizedBox(width: 10),
@@ -267,7 +267,7 @@ class _MasterPromptBottomSheetState extends State<MasterPromptBottomSheet> with 
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)), padding: const EdgeInsets.symmetric(vertical: 10),
                   ),
                   icon: const Icon(Icons.save_outlined, size: 16),
-                  label: Text(l10n.savePromptAction, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700)),
+                  label: Text(l10n.savePromptAction, style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w700)),
                 ),
               ),
             ],

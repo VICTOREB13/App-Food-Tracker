@@ -1,6 +1,6 @@
 import 'dart:io';
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 import 'package:food_tracker/core/ui/components/ve_loading_ring.dart';
@@ -83,7 +83,7 @@ class MealImageCard extends StatelessWidget {
                   icon: const Icon(Icons.fullscreen_rounded, size: 18),
                   label: Text(
                     l10n.inspectMeal,
-                    style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600),
+                    style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w600),
                   ),
                 ),
               ),
@@ -105,7 +105,7 @@ class MealImageCard extends StatelessWidget {
                 icon: const Icon(Icons.camera_alt_outlined, size: 16),
                 label: Text(
                   hasImage ? l10n.changePhoto : l10n.takePhotoAction,
-                  style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600),
+                  style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w600),
                 ),
               ),
             ),
@@ -125,7 +125,7 @@ class MealImageCard extends StatelessWidget {
                           child: analysisProgress != null
                               ? Text(
                                   '${(analysisProgress! * 100).toInt()}%',
-                                  style: GoogleFonts.inter(
+                                  style: AppTypography.body(
                                     color: Colors.white,
                                     fontSize: 13,
                                     fontWeight: FontWeight.bold,
@@ -139,7 +139,7 @@ class MealImageCard extends StatelessWidget {
                           child: Text(
                             analysisStage ?? l10n.reanalyzingAi,
                             textAlign: TextAlign.center,
-                            style: GoogleFonts.inter(
+                            style: AppTypography.body(
                               color: Colors.white,
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
@@ -171,7 +171,7 @@ class MealImageCard extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             l10n.noMealImage,
-            style: GoogleFonts.outfit(
+            style: AppTypography.display(
               fontSize: 14,
               color: AppColors.textSecondary(context),
               fontWeight: FontWeight.w500,

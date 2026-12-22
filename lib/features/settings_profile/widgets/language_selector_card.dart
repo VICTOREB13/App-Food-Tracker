@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/features/settings_profile/settings_profile.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
@@ -33,7 +33,7 @@ class LanguageSelectorCard extends StatelessWidget {
                   const SizedBox(width: 8),
                   Text(
                     l10n.languageSelectorTitle,
-                    style: GoogleFonts.inter(
+                    style: AppTypography.body(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
                       letterSpacing: 0.8,
@@ -45,7 +45,7 @@ class LanguageSelectorCard extends StatelessWidget {
               const SizedBox(height: 6),
               Text(
                 l10n.languageSelectorSubtitle,
-                style: GoogleFonts.inter(
+                style: AppTypography.body(
                   fontSize: 12,
                   color: AppColors.textMuted(context),
                 ),
@@ -117,7 +117,7 @@ class _LanguageOptionChip extends StatelessWidget {
               children: [
                 Text(
                   label,
-                  style: GoogleFonts.inter(
+                  style: AppTypography.body(
                     fontSize: 13,
                     fontWeight: FontWeight.bold,
                     color: isSelected ? Colors.white : AppColors.textPrimary(context),
@@ -130,7 +130,7 @@ class _LanguageOptionChip extends StatelessWidget {
             const SizedBox(height: 2),
             Text(
               sublabel,
-              style: GoogleFonts.inter(
+              style: AppTypography.body(
                 fontSize: 10,
                 color: isSelected ? Colors.white.withValues(alpha: 0.8) : AppColors.textMuted(context),
               ),

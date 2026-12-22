@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:intl/intl.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/core/models/daily_goals.dart';
@@ -97,7 +97,7 @@ class WeeklyDigestCard extends StatelessWidget {
                       l10n.weeklyDigestHeader,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.inter(
+                      style: AppTypography.body(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
                         letterSpacing: 0.5,
@@ -115,7 +115,7 @@ class WeeklyDigestCard extends StatelessWidget {
                 ),
                 child: Text(
                   l10n.daysLoggedWeekly(loggedDaysCount.toString()),
-                  style: GoogleFonts.inter(
+                  style: AppTypography.body(
                     fontSize: 10,
                     fontWeight: FontWeight.bold,
                     color: AppColors.primary,
@@ -161,7 +161,7 @@ class WeeklyDigestCard extends StatelessWidget {
           // Macro Consistency Section
           Text(
             l10n.macroConsistencyLabel,
-            style: GoogleFonts.inter(
+            style: AppTypography.body(
               fontSize: 11,
               fontWeight: FontWeight.w600,
               color: AppColors.textSecondary(context),
@@ -223,11 +223,11 @@ class WeeklyDigestCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.textSecondary(context)), maxLines: 1, overflow: TextOverflow.ellipsis),
+          Text(title, style: AppTypography.body(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.textSecondary(context)), maxLines: 1, overflow: TextOverflow.ellipsis),
           const SizedBox(height: 2),
-          Text(value, style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.w700, color: color)),
+          Text(value, style: AppTypography.display(fontSize: 16, fontWeight: FontWeight.w700, color: color)),
           const SizedBox(height: 2),
-          Text(subtitle, style: GoogleFonts.inter(fontSize: 10, color: AppColors.textMuted(context)), maxLines: 1, overflow: TextOverflow.ellipsis),
+          Text(subtitle, style: AppTypography.body(fontSize: 10, color: AppColors.textMuted(context)), maxLines: 1, overflow: TextOverflow.ellipsis),
         ],
       ),
     );
@@ -259,13 +259,13 @@ class WeeklyDigestCard extends StatelessWidget {
                   name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.bold, color: color),
+                  style: AppTypography.body(fontSize: 10, fontWeight: FontWeight.bold, color: color),
                 ),
               ),
               const SizedBox(width: 2),
               Text(
                 '${(ratio * 100).toInt()}%',
-                style: GoogleFonts.inter(fontSize: 9, fontWeight: FontWeight.bold, color: color),
+                style: AppTypography.body(fontSize: 9, fontWeight: FontWeight.bold, color: color),
               ),
             ],
           ),
@@ -284,7 +284,7 @@ class WeeklyDigestCard extends StatelessWidget {
             '${avg.toInt()}g/${target.toInt()}g',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.inter(fontSize: 9, color: AppColors.textMuted(context)),
+            style: AppTypography.body(fontSize: 9, color: AppColors.textMuted(context)),
           ),
         ],
       ),

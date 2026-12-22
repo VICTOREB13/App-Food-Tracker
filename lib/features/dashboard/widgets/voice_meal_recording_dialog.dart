@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/core/database/database_service.dart';
 import 'package:food_tracker/features/food_entry/food_entry.dart';
 import 'package:food_tracker/features/food_entry/services/image_processing_service.dart';
@@ -168,7 +168,7 @@ class _VoiceMealRecordingDialogState extends State<_VoiceMealRecordingDialog> {
           const SizedBox(width: 10),
           Text(
             l10n.voiceDictationTitle,
-            style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.w700),
+            style: AppTypography.display(fontSize: 18, fontWeight: FontWeight.w700),
           ),
         ],
       ),
@@ -180,7 +180,7 @@ class _VoiceMealRecordingDialogState extends State<_VoiceMealRecordingDialog> {
             children: [
               Text(
                 l10n.voiceDictationInstruction,
-                style: GoogleFonts.inter(fontSize: 12, color: AppColors.textSecondary(context), height: 1.3),
+                style: AppTypography.body(fontSize: 12, color: AppColors.textSecondary(context), height: 1.3),
               ),
               const SizedBox(height: 20),
               GestureDetector(
@@ -210,7 +210,7 @@ class _VoiceMealRecordingDialogState extends State<_VoiceMealRecordingDialog> {
               const SizedBox(height: 8),
               Text(
                 _isRecording ? l10n.listeningTapToStop : l10n.tapToDictate,
-                style: GoogleFonts.inter(
+                style: AppTypography.body(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
                   color: _isRecording ? AppColors.primary : AppColors.textMuted(context),
@@ -220,7 +220,7 @@ class _VoiceMealRecordingDialogState extends State<_VoiceMealRecordingDialog> {
               TextField(
                 controller: _textCtrl,
                 maxLines: 3,
-                style: GoogleFonts.inter(fontSize: 13),
+                style: AppTypography.body(fontSize: 13),
                 decoration: InputDecoration(
                   hintText: l10n.typeDirectlyHint,
                   contentPadding: const EdgeInsets.all(12),
@@ -233,7 +233,7 @@ class _VoiceMealRecordingDialogState extends State<_VoiceMealRecordingDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: Text(l10n.cancel, style: GoogleFonts.inter(color: AppColors.textSecondary(context))),
+          child: Text(l10n.cancel, style: AppTypography.body(color: AppColors.textSecondary(context))),
         ),
         ElevatedButton(
           onPressed: _isProcessing ? null : _processAudioOrText,
@@ -244,7 +244,7 @@ class _VoiceMealRecordingDialogState extends State<_VoiceMealRecordingDialog> {
           ),
           child: _isProcessing
               ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-              : Text(l10n.analyzeWithAi, style: GoogleFonts.inter(fontWeight: FontWeight.w700)),
+              : Text(l10n.analyzeWithAi, style: AppTypography.body(fontWeight: FontWeight.w700)),
         ),
       ],
     );

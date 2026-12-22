@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/features/settings_profile/models/user_profile.dart';
 import 'package:food_tracker/core/database/database_service.dart';
@@ -175,7 +175,7 @@ class _OnboardingViewState extends State<OnboardingView> {
           children: [
             Text(
               AppLocalizations.of(context).onboardingStepOf('${_currentStep + 1}', '4'),
-              style: GoogleFonts.inter(
+              style: AppTypography.body(
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
                 letterSpacing: 1.2,

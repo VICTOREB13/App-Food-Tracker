@@ -1,7 +1,7 @@
 import 'dart:ui';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 
@@ -129,7 +129,7 @@ class _DashboardFabMenuState extends State<DashboardFabMenu>
                       children: [
                         Text(
                           l10n.fabSectionHeader,
-                          style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.0, color: AppColors.textSecondary(context)),
+                          style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.0, color: AppColors.textSecondary(context)),
                         ),
                         IconButton(
                           icon: const Icon(Icons.close, size: 20),
@@ -171,8 +171,8 @@ class _DashboardFabMenuState extends State<DashboardFabMenu>
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(l10n.whatToEatTitle, style: GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.textPrimary(context))),
-                                    Text(l10n.whatToEatSubtitle, style: GoogleFonts.inter(fontSize: 11, color: AppColors.textSecondary(context))),
+                                    Text(l10n.whatToEatTitle, style: AppTypography.display(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.textPrimary(context))),
+                                    Text(l10n.whatToEatSubtitle, style: AppTypography.body(fontSize: 11, color: AppColors.textSecondary(context))),
                                   ],
                                 ),
                               ),
@@ -231,8 +231,8 @@ class _DashboardFabMenuState extends State<DashboardFabMenu>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.textPrimary(context))),
-                  Text(item.subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: GoogleFonts.inter(fontSize: 10, color: AppColors.textSecondary(context))),
+                  Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTypography.display(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.textPrimary(context))),
+                  Text(item.subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTypography.body(fontSize: 10, color: AppColors.textSecondary(context))),
                 ],
               ),
             ),

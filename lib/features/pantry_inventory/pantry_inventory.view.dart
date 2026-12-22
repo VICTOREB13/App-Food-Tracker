@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/features/food_entry/services/image_processing_service.dart';
@@ -112,7 +112,7 @@ class _PantryInventoryViewState extends State<PantryInventoryView> {
                 onPressed: () => _showEditDialog(),
                 backgroundColor: AppColors.primary,
                 icon: const Icon(Icons.add, color: Colors.white),
-                label: Text(l10n.addProductAction, style: GoogleFonts.inter(fontWeight: FontWeight.w700, color: Colors.white)),
+                label: Text(l10n.addProductAction, style: AppTypography.body(fontWeight: FontWeight.w700, color: Colors.white)),
               ),
             ],
           ),
@@ -133,7 +133,7 @@ class _PantryInventoryViewState extends State<PantryInventoryView> {
                           Expanded(
                             child: Text(
                               l10n.pantryDescription,
-                              style: GoogleFonts.inter(fontSize: 12, color: AppColors.textSecondary(context), height: 1.3),
+                              style: AppTypography.body(fontSize: 12, color: AppColors.textSecondary(context), height: 1.3),
                             ),
                           ),
                         ],
@@ -152,7 +152,7 @@ class _PantryInventoryViewState extends State<PantryInventoryView> {
                           final isSelected = state.selectedCategory == category;
                           return ChoiceChip(
                             label: Text(category.getLocalizedLabel(l10n)),
-                            labelStyle: GoogleFonts.inter(
+                            labelStyle: AppTypography.body(
                               fontSize: 12,
                               fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                               color: isSelected ? Colors.white : AppColors.textPrimary(context),
@@ -180,7 +180,7 @@ class _PantryInventoryViewState extends State<PantryInventoryView> {
                           child: Text(
                             l10n.noProductsInCategory,
                             textAlign: TextAlign.center,
-                            style: GoogleFonts.inter(fontSize: 13, color: AppColors.textMuted(context)),
+                            style: AppTypography.body(fontSize: 13, color: AppColors.textMuted(context)),
                           ),
                         ),
                       )
@@ -210,7 +210,7 @@ class _PantryInventoryViewState extends State<PantryInventoryView> {
           contentPadding: EdgeInsets.zero,
           title: Row(
             children: [
-              Expanded(child: Text(item.name, style: GoogleFonts.outfit(fontWeight: FontWeight.w700))),
+              Expanded(child: Text(item.name, style: AppTypography.display(fontWeight: FontWeight.w700))),
               if (item.isExpired)
                 _buildStatusBadge(l10n.pantryExpired, Colors.red)
               else if (item.isExpiringSoon)
@@ -222,7 +222,7 @@ class _PantryInventoryViewState extends State<PantryInventoryView> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(color: AppColors.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(4)),
-                  child: Text(item.brand!, style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.primary)),
+                  child: Text(item.brand!, style: AppTypography.body(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.primary)),
                 ),
               ],
             ],
@@ -232,12 +232,12 @@ class _PantryInventoryViewState extends State<PantryInventoryView> {
             children: [
               Text(
                 macroSummary,
-                style: GoogleFonts.inter(fontSize: 11, color: AppColors.textSecondary(context)),
+                style: AppTypography.body(fontSize: 11, color: AppColors.textSecondary(context)),
               ),
               const SizedBox(height: 2),
               Text(
                 '${l10n.servingPortion(item.servingSize.toInt().toString())}${item.packageWeight != null ? ' • ${l10n.packageWeightPortion(item.packageWeight!.toInt().toString())}' : ''}',
-                style: GoogleFonts.inter(fontSize: 10, color: AppColors.primary, fontWeight: FontWeight.w600),
+                style: AppTypography.body(fontSize: 10, color: AppColors.primary, fontWeight: FontWeight.w600),
               ),
             ],
           ),
@@ -273,7 +273,7 @@ class _PantryInventoryViewState extends State<PantryInventoryView> {
       ),
       child: Text(
         text,
-        style: GoogleFonts.inter(fontSize: 9, fontWeight: FontWeight.w700, color: color),
+        style: AppTypography.body(fontSize: 9, fontWeight: FontWeight.w700, color: color),
       ),
     );
   }

@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/features/settings_profile/settings_profile.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
@@ -39,7 +39,7 @@ class StorageModeCard extends StatelessWidget {
                   children: [
                     Text(
                       l10n.storageModeTitle.toUpperCase(),
-                      style: GoogleFonts.inter(
+                      style: AppTypography.body(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
                         letterSpacing: 1.0,
@@ -49,7 +49,7 @@ class StorageModeCard extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       l10n.storageModeSubtitle,
-                      style: GoogleFonts.inter(
+                      style: AppTypography.body(
                         fontSize: 12,
                         color: AppColors.textMuted(context),
                       ),
@@ -158,7 +158,7 @@ class StorageModeCard extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               title,
-              style: GoogleFonts.outfit(
+              style: AppTypography.display(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
                 color: isSelected ? AppColors.primary : AppColors.textPrimary(context),
@@ -167,7 +167,7 @@ class StorageModeCard extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               description,
-              style: GoogleFonts.inter(
+              style: AppTypography.body(
                 fontSize: 11,
                 color: AppColors.textMuted(context),
                 height: 1.3,

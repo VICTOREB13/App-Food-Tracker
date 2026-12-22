@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 
 class BodyGoalOptionTile extends StatelessWidget {
@@ -48,7 +48,7 @@ class BodyGoalOptionTile extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Text(title, style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textPrimary(context))),
+                      Text(title, style: AppTypography.display(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textPrimary(context))),
                       const SizedBox(width: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -58,13 +58,13 @@ class BodyGoalOptionTile extends StatelessWidget {
                         ),
                         child: Text(
                           delta,
-                          style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w600, color: isSelected ? AppColors.primary : AppColors.textSecondary(context)),
+                          style: AppTypography.body(fontSize: 10, fontWeight: FontWeight.w600, color: isSelected ? AppColors.primary : AppColors.textSecondary(context)),
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 2),
-                  Text(desc, style: GoogleFonts.inter(fontSize: 11, color: AppColors.textSecondary(context))),
+                  Text(desc, style: AppTypography.body(fontSize: 11, color: AppColors.textSecondary(context))),
                 ],
               ),
             ),

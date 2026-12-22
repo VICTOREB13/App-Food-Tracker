@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 
 class MacroBentoCard extends StatelessWidget {
@@ -47,7 +47,7 @@ class MacroBentoCard extends StatelessWidget {
                 ),
                 child: Text(
                   '${(progress * 100).toInt()}%',
-                  style: GoogleFonts.inter(
+                  style: AppTypography.body(
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
                     color: color,
@@ -63,7 +63,7 @@ class MacroBentoCard extends StatelessWidget {
             child: Text(
               label,
               maxLines: 1,
-              style: GoogleFonts.inter(
+              style: AppTypography.body(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
                 color: AppColors.textSecondary(context),
@@ -73,7 +73,7 @@ class MacroBentoCard extends StatelessWidget {
           const SizedBox(height: 2),
           Text(
             '${current.toStringAsFixed(0)}/${goal.toStringAsFixed(0)}g',
-            style: GoogleFonts.outfit(
+            style: AppTypography.display(
               fontSize: 14,
               fontWeight: FontWeight.w700,
               color: AppColors.textPrimary(context),

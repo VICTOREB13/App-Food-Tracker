@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 
@@ -73,7 +73,7 @@ class WeekCalendarStrip extends StatelessWidget {
                 children: [
                   Text(
                     dayLetter,
-                    style: GoogleFonts.inter(
+                    style: AppTypography.body(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
                       color: isSelected
@@ -84,7 +84,7 @@ class WeekCalendarStrip extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     '${day.day}',
-                    style: GoogleFonts.outfit(
+                    style: AppTypography.display(
                       fontSize: 15,
                       fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
                       color: isSelected

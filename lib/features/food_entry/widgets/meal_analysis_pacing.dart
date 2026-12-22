@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 
@@ -70,7 +70,7 @@ class DecisionGateWarningBanner extends StatelessWidget {
               const SizedBox(width: 6),
               Text(
                 title,
-                style: GoogleFonts.inter(
+                style: AppTypography.body(
                   fontSize: 12, fontWeight: FontWeight.w700, color: warningColor,
                 ),
               ),
@@ -79,7 +79,7 @@ class DecisionGateWarningBanner extends StatelessWidget {
           const SizedBox(height: 3),
           Text(
             subtitle,
-            style: GoogleFonts.inter(fontSize: 11, color: AppColors.textSecondary(context)),
+            style: AppTypography.body(fontSize: 11, color: AppColors.textSecondary(context)),
           ),
           const SizedBox(height: 8),
           Row(
@@ -92,7 +92,7 @@ class DecisionGateWarningBanner extends StatelessWidget {
                   foregroundColor: AppColors.textPrimary(context),
                 ),
                 onPressed: onRetakePhoto,
-                child: Text('Tomar otra foto', style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w600)),
+                child: Text('Tomar otra foto', style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.w600)),
               ),
               const SizedBox(width: 8),
               ElevatedButton(
@@ -105,7 +105,7 @@ class DecisionGateWarningBanner extends StatelessWidget {
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                 ),
                 onPressed: onAnalyzeAnyway,
-                child: Text('Analizar de todos modos', style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold)),
+                child: Text('Analizar de todos modos', style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.bold)),
               ),
             ],
           ),
@@ -138,7 +138,7 @@ class MealAnalysisPartialWarningChip extends StatelessWidget {
             const SizedBox(width: 4),
             Text(
               'Análisis parcial',
-              style: GoogleFonts.inter(
+              style: AppTypography.body(
                 fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.caloriesFlame,
               ),
             ),

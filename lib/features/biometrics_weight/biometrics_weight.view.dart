@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 import 'package:food_tracker/core/ui/components/ve_card.dart';
@@ -81,7 +81,7 @@ class BiometricsWeightView extends StatelessWidget {
             const SizedBox(width: 10),
             Text(
               l10n.weightTrendHeader,
-              style: GoogleFonts.inter(
+              style: AppTypography.body(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
                 letterSpacing: 1.0,
@@ -109,7 +109,7 @@ class BiometricsWeightView extends StatelessWidget {
                 const SizedBox(width: 4),
                 Text(
                   l10n.quickLogWeight,
-                  style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.primary),
+                  style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.primary),
                 ),
               ],
             ),
@@ -132,7 +132,7 @@ class BiometricsWeightView extends StatelessWidget {
               label: Text(label),
               selected: isSelected,
               onSelected: (_) => _ctrl.setFilterRange(range),
-              labelStyle: GoogleFonts.inter(
+              labelStyle: AppTypography.body(
                 fontSize: 11,
                 fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                 color: isSelected ? Colors.white : AppColors.textSecondary(context),
@@ -168,7 +168,7 @@ class BiometricsWeightView extends StatelessWidget {
           children: [
             Text(
               l10n.currentWeightHeader,
-              style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w600, letterSpacing: 0.5, color: AppColors.textSecondary(context)),
+              style: AppTypography.body(fontSize: 10, fontWeight: FontWeight.w600, letterSpacing: 0.5, color: AppColors.textSecondary(context)),
             ),
             const SizedBox(height: 2),
             Row(
@@ -177,10 +177,10 @@ class BiometricsWeightView extends StatelessWidget {
               children: [
                 Text(
                   curWeight != null ? curWeight.toStringAsFixed(1) : '--',
-                  style: GoogleFonts.outfit(fontSize: 26, fontWeight: FontWeight.w800, color: AppColors.textPrimary(context), letterSpacing: -0.5),
+                  style: AppTypography.display(fontSize: 26, fontWeight: FontWeight.w800, color: AppColors.textPrimary(context), letterSpacing: -0.5),
                 ),
                 const SizedBox(width: 4),
-                Text('kg', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textSecondary(context))),
+                Text('kg', style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textSecondary(context))),
               ],
             ),
           ],
@@ -190,9 +190,9 @@ class BiometricsWeightView extends StatelessWidget {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(l10n.startWeightHeader, style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w600, letterSpacing: 0.5, color: AppColors.textSecondary(context))),
+              Text(l10n.startWeightHeader, style: AppTypography.body(fontSize: 10, fontWeight: FontWeight.w600, letterSpacing: 0.5, color: AppColors.textSecondary(context))),
               const SizedBox(height: 2),
-              Text('${startWeight.toStringAsFixed(1)} kg', style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.textSecondary(context))),
+              Text('${startWeight.toStringAsFixed(1)} kg', style: AppTypography.display(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.textSecondary(context))),
             ],
           ),
         ],
@@ -206,7 +206,7 @@ class BiometricsWeightView extends StatelessWidget {
               children: [
                 Icon(trendIcon, size: 14, color: trendColor),
                 const SizedBox(width: 3),
-                Text('${delta >= 0 ? '+' : ''}${delta.toStringAsFixed(1)} kg', style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.w700, color: trendColor)),
+                Text('${delta >= 0 ? '+' : ''}${delta.toStringAsFixed(1)} kg', style: AppTypography.display(fontSize: 12, fontWeight: FontWeight.w700, color: trendColor)),
               ],
             ),
           ),
@@ -217,7 +217,7 @@ class BiometricsWeightView extends StatelessWidget {
             decoration: BoxDecoration(color: AppColors.surfaceSubtle(context), borderRadius: BorderRadius.circular(8), border: Border.all(color: AppColors.border(context))),
             child: Text(
               '${l10n.movingAverage7dLabel}: ${state.movingAverage7d.toStringAsFixed(1)} kg',
-              style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.textSecondary(context)),
+              style: AppTypography.body(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.textSecondary(context)),
             ),
           ),
         ],
@@ -235,7 +235,7 @@ class BiometricsWeightView extends StatelessWidget {
           lineColor: AppColors.primary,
           gradientColor: AppColors.primary,
           gridColor: AppColors.border(context),
-          labelStyle: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w500, color: AppColors.textSecondary(context)),
+          labelStyle: AppTypography.body(fontSize: 10, fontWeight: FontWeight.w500, color: AppColors.textSecondary(context)),
           emptyPlaceholderText: l10n.noWeightLogsInRange,
         ),
       ),

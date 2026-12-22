@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/features/food_entry/food_entry.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
@@ -165,11 +165,11 @@ class _FoodEntryViewState extends State<FoodEntryView> {
           children: [
             Icon(icon, color: primary ? AppColors.primary : AppColors.textPrimary(context), size: 24),
             const SizedBox(height: 10),
-            Text(title, style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.w700), maxLines: 1),
+            Text(title, style: AppTypography.display(fontSize: 13, fontWeight: FontWeight.w700), maxLines: 1),
             const SizedBox(height: 4),
             Text(
               subtitle,
-              style: GoogleFonts.inter(fontSize: 11, color: AppColors.textSecondary(context)),
+              style: AppTypography.body(fontSize: 11, color: AppColors.textSecondary(context)),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -183,11 +183,11 @@ class _FoodEntryViewState extends State<FoodEntryView> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(title, style: GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.w700)),
+        Text(title, style: AppTypography.display(fontSize: 14, fontWeight: FontWeight.w700)),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
           decoration: BoxDecoration(color: AppColors.surface(context), borderRadius: BorderRadius.circular(10)),
-          child: Text(count, style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w600)),
+          child: Text(count, style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.w600)),
         ),
       ],
     );
@@ -199,7 +199,7 @@ class _FoodEntryViewState extends State<FoodEntryView> {
         padding: const EdgeInsets.symmetric(vertical: 24),
         child: Text(
           l10n.noMealsToday,
-          style: GoogleFonts.inter(fontSize: 12, color: AppColors.textMuted(context)),
+          style: AppTypography.body(fontSize: 12, color: AppColors.textMuted(context)),
           textAlign: TextAlign.center,
         ),
       ),
@@ -212,10 +212,10 @@ class _FoodEntryViewState extends State<FoodEntryView> {
       child: VeCard(
         child: ListTile(
           contentPadding: EdgeInsets.zero,
-          title: Text(meal.name, style: GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.w700)),
+          title: Text(meal.name, style: AppTypography.display(fontSize: 14, fontWeight: FontWeight.w700)),
           subtitle: Text(
             '${meal.calories.toStringAsFixed(0)} kcal • P: ${meal.protein.toStringAsFixed(0)}g C: ${meal.carbs.toStringAsFixed(0)}g G: ${meal.fat.toStringAsFixed(0)}g',
-            style: GoogleFonts.inter(fontSize: 11, color: AppColors.textSecondary(context)),
+            style: AppTypography.body(fontSize: 11, color: AppColors.textSecondary(context)),
           ),
           trailing: IconButton(
             icon: const Icon(Icons.delete_outline, size: 18),

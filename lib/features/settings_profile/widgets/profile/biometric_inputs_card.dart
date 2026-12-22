@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 import 'package:food_tracker/core/ui/components/ve_card.dart';
@@ -108,7 +108,7 @@ class _BiometricInputsCardState extends State<BiometricInputsCard> {
               const SizedBox(width: 8),
               Text(
                 l10n.biometricDataHeader,
-                style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.0, color: AppColors.textSecondary(context)),
+                style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.0, color: AppColors.textSecondary(context)),
               ),
             ],
           ),
@@ -121,7 +121,7 @@ class _BiometricInputsCardState extends State<BiometricInputsCard> {
             controller: _nameController,
             onChanged: (_) => _notifyChanges(),
             textCapitalization: TextCapitalization.words,
-            style: GoogleFonts.inter(fontSize: 14, color: AppColors.textPrimary(context)),
+            style: AppTypography.body(fontSize: 14, color: AppColors.textPrimary(context)),
             decoration: InputDecoration(
               hintText: l10n.exampleCarlos,
               prefixIcon: const Icon(Icons.person_outline, size: 20),
@@ -229,7 +229,7 @@ class _BiometricInputsCardState extends State<BiometricInputsCard> {
           child: Text(
             label,
             textAlign: TextAlign.center,
-            style: GoogleFonts.inter(
+            style: AppTypography.body(
               fontSize: 12,
               fontWeight: FontWeight.w500,
               color: AppColors.textSecondary(context),
@@ -244,11 +244,11 @@ class _BiometricInputsCardState extends State<BiometricInputsCard> {
           keyboardType: keyboardType,
           inputFormatters: formatters,
           onChanged: (_) => _notifyChanges(),
-          style: GoogleFonts.inter(fontSize: 14, color: AppColors.textPrimary(context)),
+          style: AppTypography.body(fontSize: 14, color: AppColors.textPrimary(context)),
           decoration: InputDecoration(
             hintText: hintText,
             suffixText: suffixText,
-            suffixStyle: GoogleFonts.inter(
+            suffixStyle: AppTypography.body(
               fontSize: 11,
               color: AppColors.textMuted(context),
             ),
@@ -260,7 +260,7 @@ class _BiometricInputsCardState extends State<BiometricInputsCard> {
   }
 
   Widget _buildFieldLabel(BuildContext context, String label, {TextAlign textAlign = TextAlign.start}) =>
-      Text(label, textAlign: textAlign, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w500, color: AppColors.textSecondary(context)));
+      Text(label, textAlign: textAlign, style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w500, color: AppColors.textSecondary(context)));
 
   Widget _buildGenderOption({
     required String label,
@@ -282,7 +282,7 @@ class _BiometricInputsCardState extends State<BiometricInputsCard> {
           children: [
             Icon(icon, size: 18, color: isSelected ? AppColors.primary : AppColors.textSecondary(context)),
             const SizedBox(width: 6),
-            Text(label, style: GoogleFonts.inter(fontSize: 13, fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400, color: isSelected ? AppColors.textPrimary(context) : AppColors.textSecondary(context))),
+            Text(label, style: AppTypography.body(fontSize: 13, fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400, color: isSelected ? AppColors.textPrimary(context) : AppColors.textSecondary(context))),
           ],
         ),
       ),

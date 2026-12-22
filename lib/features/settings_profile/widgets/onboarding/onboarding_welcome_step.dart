@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 import 'package:food_tracker/core/ui/components/ve_card.dart';
@@ -57,7 +57,7 @@ class _OnboardingWelcomeStepState extends State<OnboardingWelcomeStep> {
           Text(
             l10n.welcomeTitle,
             textAlign: TextAlign.center,
-            style: GoogleFonts.outfit(
+            style: AppTypography.display(
               fontSize: 26,
               fontWeight: FontWeight.w800,
               color: AppColors.textPrimary(context),
@@ -68,7 +68,7 @@ class _OnboardingWelcomeStepState extends State<OnboardingWelcomeStep> {
           Text(
             l10n.welcomeTagline,
             textAlign: TextAlign.center,
-            style: GoogleFonts.inter(
+            style: AppTypography.body(
               fontSize: 14,
               height: 1.4,
               color: AppColors.textSecondary(context),
@@ -82,7 +82,7 @@ class _OnboardingWelcomeStepState extends State<OnboardingWelcomeStep> {
               children: [
                 Text(
                   l10n.whatIsYourName,
-                  style: GoogleFonts.inter(
+                  style: AppTypography.body(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 1.0,
@@ -94,7 +94,7 @@ class _OnboardingWelcomeStepState extends State<OnboardingWelcomeStep> {
                   controller: _nameController,
                   onChanged: widget.onNameChanged,
                   textCapitalization: TextCapitalization.words,
-                  style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w600),
+                  style: AppTypography.body(fontSize: 16, fontWeight: FontWeight.w600),
                   decoration: InputDecoration(
                     hintText: l10n.nameHint,
                     prefixIcon: const Icon(Icons.person_outline, size: 20),
@@ -174,7 +174,7 @@ class _OnboardingWelcomeStepState extends State<OnboardingWelcomeStep> {
               children: [
                 Text(
                   title,
-                  style: GoogleFonts.outfit(
+                  style: AppTypography.display(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                     color: AppColors.textPrimary(context),
@@ -182,7 +182,7 @@ class _OnboardingWelcomeStepState extends State<OnboardingWelcomeStep> {
                 ),
                 Text(
                   description,
-                  style: GoogleFonts.inter(
+                  style: AppTypography.body(
                     fontSize: 11,
                     color: AppColors.textSecondary(context),
                   ),

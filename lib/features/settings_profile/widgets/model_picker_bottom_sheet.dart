@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/core/models/gemini_model_info.dart';
 import 'package:food_tracker/core/services/ai/gemini_model_service.dart';
@@ -113,7 +113,7 @@ class _ModelPickerBottomSheetState extends State<ModelPickerBottomSheet> {
               Expanded(
                 child: Text(
                   l10n.selectGeminiModelTitle,
-                  style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.textPrimary(context)),
+                  style: AppTypography.display(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.textPrimary(context)),
                 ),
               ),
               IconButton(icon: const Icon(Icons.close, size: 20), onPressed: () => Navigator.of(context).pop()),
@@ -125,7 +125,7 @@ class _ModelPickerBottomSheetState extends State<ModelPickerBottomSheet> {
           child: TextField(
             controller: _searchController,
             onChanged: (val) => setState(() => _searchQuery = val.trim().toLowerCase()),
-            style: GoogleFonts.inter(fontSize: 14, color: AppColors.textPrimary(context)),
+            style: AppTypography.body(fontSize: 14, color: AppColors.textPrimary(context)),
             decoration: InputDecoration(
               hintText: l10n.searchByNameOrIdHint,
               prefixIcon: const Icon(Icons.search, size: 20),
@@ -168,7 +168,7 @@ class _ModelPickerBottomSheetState extends State<ModelPickerBottomSheet> {
               ? Center(
                   child: Text(
                     l10n.noMatchingModelsFound,
-                    style: GoogleFonts.inter(fontSize: 13, color: AppColors.textSecondary(context)),
+                    style: AppTypography.body(fontSize: 13, color: AppColors.textSecondary(context)),
                   ),
                 )
               : ListView.separated(
@@ -216,32 +216,32 @@ class _ModelPickerBottomSheetState extends State<ModelPickerBottomSheet> {
                                       Expanded(
                                         child: Text(
                                           model.displayName,
-                                          style: GoogleFonts.outfit(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.textPrimary(context)),
+                                          style: AppTypography.display(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.textPrimary(context)),
                                         ),
                                       ),
                                       Container(
                                         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                                         decoration: BoxDecoration(color: badgeCol.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(4), border: Border.all(color: badgeCol.withValues(alpha: 0.3), width: 0.5)),
-                                        child: Text(badge, style: GoogleFonts.inter(fontSize: 9, fontWeight: FontWeight.w700, color: badgeCol)),
+                                        child: Text(badge, style: AppTypography.body(fontSize: 9, fontWeight: FontWeight.w700, color: badgeCol)),
                                       ),
                                     ],
                                   ),
                                   const SizedBox(height: 3),
-                                  Text('ID: ${model.name}', style: GoogleFonts.robotoMono(fontSize: 11, color: AppColors.textSecondary(context))),
+                                  Text('ID: ${model.name}', style: AppTypography.mono(fontSize: 11, color: AppColors.textSecondary(context))),
                                   if (model.hasUsefulDescription) ...[
                                     const SizedBox(height: 5),
-                                    Text(model.description, maxLines: 2, overflow: TextOverflow.ellipsis, style: GoogleFonts.inter(fontSize: 11, color: AppColors.textMuted(context), height: 1.3)),
+                                    Text(model.description, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppTypography.body(fontSize: 11, color: AppColors.textMuted(context), height: 1.3)),
                                   ],
                                   const SizedBox(height: 6),
                                   Row(
                                     children: [
                                       const Icon(Icons.input, size: 12, color: AppColors.primary),
                                       const SizedBox(width: 4),
-                                      Text('~2.1k / ${_formatTokens(inputLimit)}', style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.primary)),
+                                      Text('~2.1k / ${_formatTokens(inputLimit)}', style: AppTypography.body(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.primary)),
                                       const SizedBox(width: 12),
                                       Icon(Icons.output, size: 12, color: AppColors.textMuted(context)),
                                       const SizedBox(width: 4),
-                                      Text(l10n.outputTokensCount(_formatTokens(model.outputTokenLimit)), style: GoogleFonts.inter(fontSize: 10, color: AppColors.textMuted(context))),
+                                      Text(l10n.outputTokensCount(_formatTokens(model.outputTokenLimit)), style: AppTypography.body(fontSize: 10, color: AppColors.textMuted(context))),
                                     ],
                                   ),
                                   const SizedBox(height: 4),
@@ -276,7 +276,7 @@ class _ModelPickerBottomSheetState extends State<ModelPickerBottomSheet> {
       onSelected: (_) => setState(() => _selectedFilter = filterKey),
       selectedColor: AppColors.primary,
       backgroundColor: AppColors.surfaceSubtle(context),
-      labelStyle: GoogleFonts.inter(fontSize: 12, fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500, color: isSelected ? Colors.white : AppColors.textSecondary(context)),
+      labelStyle: AppTypography.body(fontSize: 12, fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500, color: isSelected ? Colors.white : AppColors.textSecondary(context)),
       side: BorderSide(color: isSelected ? AppColors.primary : AppColors.border(context)),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       showCheckmark: false,

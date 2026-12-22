@@ -52,8 +52,12 @@ Documentos relacionados: [Visión general](../project_overview.md) · [Arquitect
 
 ### Tipografía
 
-- **Títulos y cifras:** `GoogleFonts.outfit` en `displayLarge` y `displayMedium` (peso `bold`) y `titleLarge`/`titleMedium` (peso `w600`), con `textPrimary`.
-- **Cuerpo y controles:** `GoogleFonts.inter` en `bodyLarge` (`textPrimary`), `bodyMedium` (`textSecondary`), `bodySmall` (`textMuted`), etiquetas de chips a 12 px y snackbars a 13 px.
+- **Familia principal (local-first):** `Allo` (SIL OFL-1.1), empaquetada en `lib/assets/fonts/` en 5 pesos estáticos OTF (`400` Regular, `500` Medium, `600` SemiBold, `700` Bold, `800` ExtraBold) y registrada en `LicenseRegistry` desde `lib/assets/fonts/OFL.txt`. No requiere descargas en tiempo de ejecución.
+- **Helpers centralizados:** `lib/core/services/theme/app_typography.dart` (`AppTypography`).
+  - **Títulos y cifras (`AppTypography.display`):** `displayLarge` y `displayMedium` (peso `bold`) y `titleLarge`/`titleMedium` (peso `w600`), con `textPrimary`.
+  - **Cuerpo y controles (`AppTypography.body`):** `bodyLarge` (`textPrimary`), `bodyMedium` (`textSecondary`), `bodySmall` (`textMuted`), etiquetas de chips a 12 px y snackbars a 13 px.
+  - **Contadores tabulares (`AppTypography.numeric`):** `Allo` con `FontFeature.tabularFigures()` para métricas y contadores alineados.
+  - **Monoespaciado (`AppTypography.mono`):** `monospace` del sistema únicamente para identificadores de modelo IA y editor del master prompt.
 - Las cifras métricas animadas usan `VeAnimatedCounter`; los títulos de pantalla son cortos y directos.
 
 ### Espaciado, radios y elevación
@@ -78,8 +82,8 @@ Documentos relacionados: [Visión general](../project_overview.md) · [Arquitect
 - `CardThemeData`: color `surface`, radio 20, borde 1 px y elevación 0.
 - `AppBarTheme`: fondo igual al scaffold, `elevation: 0`, `scrolledUnderElevation: 0`, título alineado a la izquierda e iconos en `textPrimary`.
 - `InputDecorationTheme`: relleno en `surface`, padding horizontal 16 / vertical 14, radio 10 y borde enfocado `#EF4444` de 1.5 px.
-- `SnackBarThemeData`: flotante, fondo `#18181B`, borde de 1 px, radio 12, texto Inter 13 px claro y acción `#EF4444`.
-- `ChipThemeData`: fondo transparente, selección `#26EF4444`, borde de 1 px, radio 8, sin marca de verificación y etiqueta Inter 12 px.
+- `SnackBarThemeData`: flotante, fondo `#18181B`, borde de 1 px, radio 12, texto `Allo` 13 px claro y acción `#EF4444`.
+- `ChipThemeData`: fondo transparente, selección `#26EF4444`, borde de 1 px, radio 8, sin marca de verificación y etiqueta `Allo` 12 px.
 
 ### Movimiento e interacción
 

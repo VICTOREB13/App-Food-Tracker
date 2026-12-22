@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/features/food_entry/food_entry.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
@@ -85,7 +85,7 @@ class _PhotoPruningCardState extends State<PhotoPruningCard> {
               Expanded(
                 child: Text(
                   l10n.photoPruningHeader,
-                  style: GoogleFonts.inter(
+                  style: AppTypography.body(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 1.0,
@@ -99,7 +99,7 @@ class _PhotoPruningCardState extends State<PhotoPruningCard> {
           Text(
             l10n.photoPruningDescription,
             textAlign: TextAlign.justify,
-            style: GoogleFonts.inter(
+            style: AppTypography.body(
               fontSize: 12,
               color: AppColors.textSecondary(context),
               height: 1.4,
@@ -119,7 +119,7 @@ class _PhotoPruningCardState extends State<PhotoPruningCard> {
                     value: opt['days'] as int,
                     child: Text(
                       opt['label'] as String,
-                      style: GoogleFonts.inter(fontSize: 13),
+                      style: AppTypography.body(fontSize: 13),
                     ),
                   ),
                 )
@@ -148,7 +148,7 @@ class _PhotoPruningCardState extends State<PhotoPruningCard> {
                   : const Icon(Icons.delete_sweep_outlined, size: 18),
               label: Text(
                 _isPruning ? l10n.pruningPhotosProgress : l10n.pruneOldPhotosNow,
-                style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 13),
+                style: AppTypography.body(fontWeight: FontWeight.w700, fontSize: 13),
               ),
             ),
           ),

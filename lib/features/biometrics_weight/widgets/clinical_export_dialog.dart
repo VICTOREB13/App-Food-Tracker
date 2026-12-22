@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:path/path.dart' as p;
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/core/services/storage/accessible_storage_resolver.dart';
@@ -87,7 +87,7 @@ class _ClinicalExportDialogState extends State<_ClinicalExportDialog> {
           Expanded(
             child: Text(
               l10n.clinicalReportTitle,
-              style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.textPrimary(context)),
+              style: AppTypography.display(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.textPrimary(context)),
             ),
           ),
         ],
@@ -101,12 +101,12 @@ class _ClinicalExportDialogState extends State<_ClinicalExportDialog> {
             children: [
               Text(
                 l10n.clinicalExportDesc,
-                style: GoogleFonts.inter(fontSize: 12, color: AppColors.textSecondary(context), height: 1.4),
+                style: AppTypography.body(fontSize: 12, color: AppColors.textSecondary(context), height: 1.4),
               ),
               const SizedBox(height: 14),
               Text(
                 l10n.exportFormatLabel,
-                style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textPrimary(context)),
+                style: AppTypography.body(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textPrimary(context)),
               ),
               const SizedBox(height: 8),
               Row(
@@ -119,7 +119,7 @@ class _ClinicalExportDialogState extends State<_ClinicalExportDialog> {
               const SizedBox(height: 14),
               Text(
                 l10n.timeRangeLabel,
-                style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textPrimary(context)),
+                style: AppTypography.body(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textPrimary(context)),
               ),
               const SizedBox(height: 8),
               Column(
@@ -160,7 +160,7 @@ class _ClinicalExportDialogState extends State<_ClinicalExportDialog> {
                           Expanded(
                             child: Text(
                               l10n.exportSuccessTitle,
-                              style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.success),
+                              style: AppTypography.body(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.success),
                             ),
                           ),
                         ],
@@ -168,12 +168,12 @@ class _ClinicalExportDialogState extends State<_ClinicalExportDialog> {
                       const SizedBox(height: 6),
                       Text(
                         l10n.exportSavedInFolder(AccessibleStorageResolver.friendlyExportFolderPath),
-                        style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textPrimary(context)),
+                        style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textPrimary(context)),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         p.basename(_exportedFile!.path),
-                        style: GoogleFonts.inter(fontSize: 11, color: AppColors.textMuted(context)),
+                        style: AppTypography.body(fontSize: 11, color: AppColors.textMuted(context)),
                       ),
                       const SizedBox(height: 10),
                       Row(
@@ -185,7 +185,7 @@ class _ClinicalExportDialogState extends State<_ClinicalExportDialog> {
                                 ClinicalShareService.instance.shareFile(_exportedFile!);
                               },
                               icon: const Icon(Icons.share_outlined, size: 16),
-                              label: Text(l10n.shareReportAction, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600)),
+                              label: Text(l10n.shareReportAction, style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w600)),
                               style: OutlinedButton.styleFrom(
                                 foregroundColor: AppColors.textPrimary(context),
                                 side: BorderSide(color: AppColors.border(context)),
@@ -202,7 +202,7 @@ class _ClinicalExportDialogState extends State<_ClinicalExportDialog> {
                                 ClinicalShareService.instance.openFile(_exportedFile!);
                               },
                               icon: const Icon(Icons.open_in_new_rounded, size: 16),
-                              label: Text(l10n.openReportAction, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600)),
+                              label: Text(l10n.openReportAction, style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w600)),
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: AppColors.success,
                                 foregroundColor: Colors.white,
@@ -224,7 +224,7 @@ class _ClinicalExportDialogState extends State<_ClinicalExportDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: Text(l10n.closeButton, style: GoogleFonts.inter(color: AppColors.textSecondary(context))),
+          child: Text(l10n.closeButton, style: AppTypography.body(color: AppColors.textSecondary(context))),
         ),
         ElevatedButton(
           onPressed: _isExporting ? null : _export,
@@ -235,7 +235,7 @@ class _ClinicalExportDialogState extends State<_ClinicalExportDialog> {
           ),
           child: _isExporting
               ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-              : Text(_selectedFormat == 'CSV' ? l10n.exportCsvButton : l10n.exportPdfButton, style: GoogleFonts.inter(fontWeight: FontWeight.w700)),
+              : Text(_selectedFormat == 'CSV' ? l10n.exportCsvButton : l10n.exportPdfButton, style: AppTypography.body(fontWeight: FontWeight.w700)),
         ),
       ],
     );
@@ -254,7 +254,7 @@ class _ClinicalExportDialogState extends State<_ClinicalExportDialog> {
         }
       },
       selectedColor: AppColors.primary.withValues(alpha: 0.15),
-      labelStyle: GoogleFonts.inter(
+      labelStyle: AppTypography.body(
         fontSize: 12,
         fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
         color: isSelected ? AppColors.primary : AppColors.textSecondary(context),
@@ -275,7 +275,7 @@ class _ClinicalExportDialogState extends State<_ClinicalExportDialog> {
         }
       },
       selectedColor: AppColors.primary.withValues(alpha: 0.15),
-      labelStyle: GoogleFonts.inter(
+      labelStyle: AppTypography.body(
         fontSize: 12,
         fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
         color: isSelected ? AppColors.primary : AppColors.textSecondary(context),

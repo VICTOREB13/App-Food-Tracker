@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/features/food_entry/models/food_search_suggestion.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 
@@ -39,11 +39,11 @@ class FoodSearchSuggestionsList extends StatelessWidget {
               s.brand != null && s.brand!.isNotEmpty ? '${s.name} (${s.brand})' : s.name,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600),
+              style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w600),
             ),
             subtitle: Text(
               '${s.caloriesPer100g.toInt()} kcal (100g base)',
-              style: GoogleFonts.inter(fontSize: 10, color: AppColors.textMuted(context)),
+              style: AppTypography.body(fontSize: 10, color: AppColors.textMuted(context)),
             ),
             trailing: Container(
               padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
@@ -53,7 +53,7 @@ class FoodSearchSuggestionsList extends StatelessWidget {
               ),
               child: Text(
                 s.sourceBadgeLabel,
-                style: GoogleFonts.inter(fontSize: 9, fontWeight: FontWeight.bold, color: AppColors.primary),
+                style: AppTypography.body(fontSize: 9, fontWeight: FontWeight.bold, color: AppColors.primary),
               ),
             ),
             onTap: () => onSelect(s),

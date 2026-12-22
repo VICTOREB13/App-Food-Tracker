@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/features/dashboard/services/recommendations/recommendation_filter_engine.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
@@ -74,7 +74,7 @@ class CategorySelectorBar extends StatelessWidget {
                     ),
                     label: Text(
                       label,
-                      style: GoogleFonts.inter(
+                      style: AppTypography.body(
                         fontSize: 11,
                         fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                         color: isSelected ? Colors.white : AppColors.textPrimary(context),

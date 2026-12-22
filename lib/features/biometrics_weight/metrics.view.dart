@@ -1,6 +1,6 @@
 import 'package:food_tracker/features/settings_profile/settings_profile.controller.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'biometrics_weight.controller.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/features/food_entry/models/meal.dart';
@@ -102,7 +102,7 @@ class _MetricsScreenState extends State<MetricsScreen> {
         icon: const Icon(Icons.monitor_weight_outlined, color: Colors.white),
         label: Text(
           l10n.recordWeight,
-          style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white),
+          style: AppTypography.body(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white),
         ),
       ),
       body: RefreshIndicator(
@@ -178,7 +178,7 @@ class _MetricsScreenState extends State<MetricsScreen> {
         children: [
           Text(
             l10n.periodLabel,
-            style: GoogleFonts.inter(
+            style: AppTypography.body(
               fontSize: 11,
               fontWeight: FontWeight.w700,
               letterSpacing: 0.8,
@@ -196,7 +196,7 @@ class _MetricsScreenState extends State<MetricsScreen> {
                   label: Text(label),
                   selected: isSelected,
                   onSelected: (_) => _onSelectRange(days),
-                  labelStyle: GoogleFonts.inter(
+                  labelStyle: AppTypography.body(
                     fontSize: 12,
                     fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                     color: isSelected

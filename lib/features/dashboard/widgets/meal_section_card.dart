@@ -1,6 +1,6 @@
 import 'dart:io';
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/features/food_entry/models/meal.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
@@ -52,7 +52,7 @@ class MealSectionCard extends StatelessWidget {
               const SizedBox(width: 8),
               Text(
                 localizedMealType,
-                style: GoogleFonts.outfit(
+                style: AppTypography.display(
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
                   color: AppColors.textPrimary(context),
@@ -62,7 +62,7 @@ class MealSectionCard extends StatelessWidget {
               if (meals.isNotEmpty)
                 Text(
                   '${_totalCalories.toStringAsFixed(0)} kcal',
-                  style: GoogleFonts.inter(
+                  style: AppTypography.body(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                     color: AppColors.textSecondary(context),
@@ -84,7 +84,7 @@ class MealSectionCard extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Text(
                 l10n.noMealsForSection,
-                style: GoogleFonts.inter(
+                style: AppTypography.body(
                   fontSize: 12,
                   color: AppColors.textMuted(context),
                 ),
@@ -143,7 +143,7 @@ class MealSectionCard extends StatelessWidget {
                     meal.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.outfit(
+                    style: AppTypography.display(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
                       color: AppColors.textPrimary(context),
@@ -195,7 +195,7 @@ class MealSectionCard extends StatelessWidget {
                             meal.notes!.trim(),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.inter(
+                            style: AppTypography.body(
                               fontSize: 11,
                               fontStyle: FontStyle.italic,
                               color: AppColors.textSecondary(context),

@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 
 /// Row of quick adjustment chips (-1.0, -0.5, +0.5, +1.0 kg) for weight entries.
@@ -35,7 +35,7 @@ class QuickWeightAdjusterRow extends StatelessWidget {
                 alignment: Alignment.center,
                 child: Text(
                   label,
-                  style: GoogleFonts.inter(
+                  style: AppTypography.body(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
                     color: AppColors.textPrimary(context),

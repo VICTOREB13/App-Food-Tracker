@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 
 /// Reusable stat tile for BMR/TDEE and macro badge in metabolic summary cards.
@@ -25,9 +25,9 @@ class MetabolicStatTile extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.textSecondary(context))),
+          Text(label, style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.textSecondary(context))),
           const SizedBox(height: 4),
-          Text(value, style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.textPrimary(context))),
+          Text(value, style: AppTypography.display(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.textPrimary(context))),
         ],
       ),
     );
@@ -60,10 +60,10 @@ class MetabolicMacroBadge extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w600, color: color)),
+          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTypography.body(fontSize: 10, fontWeight: FontWeight.w600, color: color)),
           const SizedBox(height: 4),
-          Text('${grams.toStringAsFixed(0)}g', style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.textPrimary(context))),
-          Text('${calories.toStringAsFixed(0)} kcal', style: GoogleFonts.inter(fontSize: 9.5, color: AppColors.textMuted(context))),
+          Text('${grams.toStringAsFixed(0)}g', style: AppTypography.display(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.textPrimary(context))),
+          Text('${calories.toStringAsFixed(0)} kcal', style: AppTypography.body(fontSize: 9.5, color: AppColors.textMuted(context))),
         ],
       ),
     );

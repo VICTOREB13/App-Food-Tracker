@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import '../biometrics_weight/biometrics_weight.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/features/settings_profile/models/user_profile.dart';
@@ -249,7 +249,7 @@ class _UserProfileViewState extends State<UserProfileView> {
                               const SizedBox(width: 8),
                               Text(
                                 widget.isOnboarding ? l10n.completeOnboardingAndSave : l10n.saveProfileAndSyncGoals,
-                                style: GoogleFonts.outfit(fontSize: 15, fontWeight: FontWeight.w700),
+                                style: AppTypography.display(fontSize: 15, fontWeight: FontWeight.w700),
                               ),
                             ],
                           ),

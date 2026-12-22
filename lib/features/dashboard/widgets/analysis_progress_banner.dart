@@ -1,6 +1,6 @@
 import 'dart:io';
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/features/food_entry/models/meal.dart';
 import 'package:food_tracker/features/food_entry/services/analysis_queue_service.dart';
@@ -119,7 +119,7 @@ class AnalysisProgressBanner extends StatelessWidget {
                                 : isFailed
                                     ? l10n.couldNotAnalyzePhoto
                                     : l10n.analyzingInBackground,
-                            style: GoogleFonts.inter(
+                            style: AppTypography.body(
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
                               color: isCompleted
@@ -135,7 +135,7 @@ class AnalysisProgressBanner extends StatelessWidget {
                         if (isPending)
                           Text(
                             '${(task.progress * 100).toInt()}%',
-                            style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primary),
+                            style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primary),
                           ),
                       ],
                     ),
@@ -149,7 +149,7 @@ class AnalysisProgressBanner extends StatelessWidget {
                                 : isFailed
                                     ? (task.error ?? l10n.mealAnalysisAiError)
                                     : _resolveStageMessage(context, task),
-                            style: GoogleFonts.inter(fontSize: 11, color: AppColors.textSecondary(context)),
+                            style: AppTypography.body(fontSize: 11, color: AppColors.textSecondary(context)),
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -271,7 +271,7 @@ class AnalysisProgressBanner extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             ),
             icon: const Icon(Icons.edit_note_rounded, size: 16),
-            label: Text(l10n.editManually, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600)),
+            label: Text(l10n.editManually, style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w600)),
             onPressed: () => _handleManualEdit(context, task),
           ),
           const SizedBox(width: 8),
@@ -283,7 +283,7 @@ class AnalysisProgressBanner extends StatelessWidget {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
             ),
             icon: const Icon(Icons.refresh_rounded, size: 16),
-            label: Text(l10n.retryAction, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold)),
+            label: Text(l10n.retryAction, style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.bold)),
             onPressed: () => AnalysisQueueService.instance.retryTask(task.id),
           ),
         ],

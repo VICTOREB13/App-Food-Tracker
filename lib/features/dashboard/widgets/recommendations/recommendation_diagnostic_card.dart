@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/core/interfaces/nutritional_recommendation_service_interface.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/core/models/nutritional_recommendation.dart';
@@ -32,7 +32,7 @@ Future<void> showRecommendationDiagnosticDialog(
                 padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
                 child: Row(
                   children: [
-                    Expanded(child: Text(l10n.nutritionalDiagnosticTitle, style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.textPrimary(context)))),
+                    Expanded(child: Text(l10n.nutritionalDiagnosticTitle, style: AppTypography.display(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.textPrimary(context)))),
                     IconButton(icon: const Icon(Icons.close, size: 20), tooltip: l10n.closeButton, onPressed: () => Navigator.of(ctx).pop()),
                   ],
                 ),
@@ -104,7 +104,7 @@ class _RecommendationDiagnosticCardState extends State<RecommendationDiagnosticC
             children: [
               const Icon(Icons.analytics_outlined, color: AppColors.protein, size: 20),
               const SizedBox(width: 8),
-              Expanded(child: Text(l10n.nutritionalRecommendationEngine, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: AppColors.textSecondary(context)))),
+              Expanded(child: Text(l10n.nutritionalRecommendationEngine, style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: AppColors.textSecondary(context)))),
               IconButton(
                 icon: const Icon(Icons.auto_awesome, size: 18, color: AppColors.primary),
                 tooltip: 'Diagnóstico IA', padding: EdgeInsets.zero, constraints: const BoxConstraints(),
@@ -116,7 +116,7 @@ class _RecommendationDiagnosticCardState extends State<RecommendationDiagnosticC
           Wrap(
             spacing: 8, runSpacing: 8, alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Text(l10n.analyzeHistoryLabel, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600)),
+              Text(l10n.analyzeHistoryLabel, style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w600)),
               Wrap(spacing: 6, runSpacing: 6, children: [
                 _buildPeriodChip(7, l10n.sevenDaysLabel), _buildPeriodChip(15, l10n.fifteenDaysLabel), _buildPeriodChip(30, l10n.thirtyDaysLabel),
               ]),
@@ -126,7 +126,7 @@ class _RecommendationDiagnosticCardState extends State<RecommendationDiagnosticC
           if (_isLoading)
             const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))
           else if (_report == null)
-            Text(l10n.insufficientDataForPeriod, style: GoogleFonts.inter(fontSize: 12))
+            Text(l10n.insufficientDataForPeriod, style: AppTypography.body(fontSize: 12))
           else ...[
             _buildMacroGauges(l10n),
             const SizedBox(height: 12),
@@ -136,7 +136,7 @@ class _RecommendationDiagnosticCardState extends State<RecommendationDiagnosticC
             const SizedBox(height: 8),
             _buildInsightTile(title: l10n.energyAndCarbsTitle, content: _report!.carbsDiagnosis, color: AppColors.carbs, icon: Icons.bolt),
             const SizedBox(height: 10),
-            Text(l10n.suggestedSmartSubstitutions, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold)),
+            Text(l10n.suggestedSmartSubstitutions, style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.bold)),
             const SizedBox(height: 6),
             ..._report!.fatReductionSwaps.map(_buildSwapRow),
             const SizedBox(height: 10),
@@ -145,7 +145,7 @@ class _RecommendationDiagnosticCardState extends State<RecommendationDiagnosticC
               child: OutlinedButton.icon(
                 onPressed: () => AiDietPatternSheet.show(context, initialDays: _selectedDays, service: widget.service),
                 icon: const Icon(Icons.auto_awesome, size: 15, color: AppColors.primary),
-                label: Text('Auditoría Profunda con IA (${_selectedDays}d)', style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w700)),
+                label: Text('Auditoría Profunda con IA (${_selectedDays}d)', style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.w700)),
                 style: OutlinedButton.styleFrom(
                   side: BorderSide(color: AppColors.primary.withValues(alpha: 0.4)),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -162,7 +162,7 @@ class _RecommendationDiagnosticCardState extends State<RecommendationDiagnosticC
   Widget _buildPeriodChip(int days, String label) {
     final isSelected = _selectedDays == days;
     return ChoiceChip(
-      label: Text(label, style: GoogleFonts.inter(fontSize: 11, fontWeight: isSelected ? FontWeight.bold : FontWeight.normal)),
+      label: Text(label, style: AppTypography.body(fontSize: 11, fontWeight: isSelected ? FontWeight.bold : FontWeight.normal)),
       selected: isSelected,
       onSelected: (val) {
         if (val && _selectedDays != days) {
@@ -200,9 +200,9 @@ class _RecommendationDiagnosticCardState extends State<RecommendationDiagnosticC
   Widget _buildGaugeItem(String label, String fraction, double ratio, Color color) {
     return Column(
       children: [
-        Text(label, style: GoogleFonts.inter(fontSize: 10, color: AppColors.textSecondary(context))),
+        Text(label, style: AppTypography.body(fontSize: 10, color: AppColors.textSecondary(context))),
         const SizedBox(height: 2),
-        Text(fraction, style: GoogleFonts.outfit(fontSize: 11, fontWeight: FontWeight.bold)),
+        Text(fraction, style: AppTypography.display(fontSize: 11, fontWeight: FontWeight.bold)),
         const SizedBox(height: 4),
         SizedBox(width: 54, child: LinearProgressIndicator(value: ratio.clamp(0.0, 1.0), color: color, backgroundColor: color.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(4))),
       ],
@@ -222,9 +222,9 @@ class _RecommendationDiagnosticCardState extends State<RecommendationDiagnosticC
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: color)),
+                Text(title, style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.bold, color: color)),
                 const SizedBox(height: 2),
-                Text(content, style: GoogleFonts.inter(fontSize: 11, color: AppColors.textPrimary(context), height: 1.3)),
+                Text(content, style: AppTypography.body(fontSize: 11, color: AppColors.textPrimary(context), height: 1.3)),
               ],
             ),
           ),
@@ -244,7 +244,7 @@ class _RecommendationDiagnosticCardState extends State<RecommendationDiagnosticC
           Expanded(
             child: RichText(
               text: TextSpan(
-                style: GoogleFonts.inter(fontSize: 11, color: AppColors.textPrimary(context)),
+                style: AppTypography.body(fontSize: 11, color: AppColors.textPrimary(context)),
                 children: [
                   TextSpan(text: '${swap.originalFood} → ', style: const TextStyle(decoration: TextDecoration.lineThrough, color: Colors.grey)),
                   TextSpan(text: swap.substituteFood, style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.protein)),

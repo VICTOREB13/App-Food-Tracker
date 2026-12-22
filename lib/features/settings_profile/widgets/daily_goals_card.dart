@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/core/models/daily_goals.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
@@ -90,7 +90,7 @@ class _DailyGoalsCardState extends State<DailyGoalsCard> {
               const SizedBox(width: 8),
               Text(
                 l10n.dailyGoalsHeader,
-                style: GoogleFonts.inter(
+                style: AppTypography.body(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 1.0,
@@ -154,7 +154,7 @@ class _DailyGoalsCardState extends State<DailyGoalsCard> {
                 ),
               ),
               icon: const Icon(Icons.save_outlined, size: 16),
-              label: Text(l10n.updateGoalsAction, style: GoogleFonts.inter(fontWeight: FontWeight.w700)),
+              label: Text(l10n.updateGoalsAction, style: AppTypography.body(fontWeight: FontWeight.w700)),
             ),
           ),
         ],

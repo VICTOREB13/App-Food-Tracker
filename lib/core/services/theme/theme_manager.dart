@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'app_typography.dart';
 
 class ThemeManager extends ChangeNotifier {
   static final ThemeManager instance = ThemeManager._();
@@ -103,6 +103,7 @@ class AppTheme {
   static ThemeData get darkTheme {
     return ThemeData(
       brightness: Brightness.dark,
+      fontFamily: AppTypography.family,
       scaffoldBackgroundColor: const Color(0xFF09090B),
       colorScheme: const ColorScheme.dark(
         primary: Color(0xFFEF4444),
@@ -119,7 +120,7 @@ class AppTheme {
         secondarySelectedColor: const Color(0x26EF4444),
         side: const BorderSide(color: Color(0xFF27272A)),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        labelStyle: GoogleFonts.inter(fontSize: 12),
+        labelStyle: AppTypography.body(fontSize: 12),
         showCheckmark: false,
       ),
       cardTheme: CardThemeData(
@@ -162,7 +163,7 @@ class AppTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: const Color(0xFF18181B),
-        contentTextStyle: GoogleFonts.inter(color: const Color(0xFFFAFAFA), fontSize: 13),
+        contentTextStyle: AppTypography.body(color: const Color(0xFFFAFAFA), fontSize: 13),
         actionTextColor: const Color(0xFFEF4444),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
@@ -170,14 +171,10 @@ class AppTheme {
         ),
         behavior: SnackBarBehavior.floating,
       ),
-      textTheme: TextTheme(
-        displayLarge: GoogleFonts.outfit(color: const Color(0xFFFAFAFA), fontWeight: FontWeight.bold),
-        displayMedium: GoogleFonts.outfit(color: const Color(0xFFFAFAFA), fontWeight: FontWeight.bold),
-        titleLarge: GoogleFonts.outfit(color: const Color(0xFFFAFAFA), fontWeight: FontWeight.w600),
-        titleMedium: GoogleFonts.outfit(color: const Color(0xFFFAFAFA), fontWeight: FontWeight.w600),
-        bodyLarge: GoogleFonts.inter(color: const Color(0xFFFAFAFA)),
-        bodyMedium: GoogleFonts.inter(color: const Color(0xFFA1A1AA)),
-        bodySmall: GoogleFonts.inter(color: const Color(0xFF71717A)),
+      textTheme: AppTypography.buildTextTheme(
+        primary: const Color(0xFFFAFAFA),
+        secondary: const Color(0xFFA1A1AA),
+        muted: const Color(0xFF71717A),
       ),
     );
   }
@@ -185,6 +182,7 @@ class AppTheme {
   static ThemeData get lightTheme {
     return ThemeData(
       brightness: Brightness.light,
+      fontFamily: AppTypography.family,
       scaffoldBackgroundColor: const Color(0xFFFAFAFA),
       colorScheme: const ColorScheme.light(
         primary: Color(0xFFEF4444),
@@ -201,7 +199,7 @@ class AppTheme {
         secondarySelectedColor: const Color(0x26EF4444),
         side: const BorderSide(color: Color(0xFFE4E4E7)),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        labelStyle: GoogleFonts.inter(fontSize: 12),
+        labelStyle: AppTypography.body(fontSize: 12),
         showCheckmark: false,
       ),
       cardTheme: CardThemeData(
@@ -244,7 +242,7 @@ class AppTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: const Color(0xFF18181B),
-        contentTextStyle: GoogleFonts.inter(color: const Color(0xFFFAFAFA), fontSize: 13),
+        contentTextStyle: AppTypography.body(color: const Color(0xFFFAFAFA), fontSize: 13),
         actionTextColor: const Color(0xFFEF4444),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
@@ -252,14 +250,10 @@ class AppTheme {
         ),
         behavior: SnackBarBehavior.floating,
       ),
-      textTheme: TextTheme(
-        displayLarge: GoogleFonts.outfit(color: const Color(0xFF09090B), fontWeight: FontWeight.bold),
-        displayMedium: GoogleFonts.outfit(color: const Color(0xFF09090B), fontWeight: FontWeight.bold),
-        titleLarge: GoogleFonts.outfit(color: const Color(0xFF09090B), fontWeight: FontWeight.w600),
-        titleMedium: GoogleFonts.outfit(color: const Color(0xFF09090B), fontWeight: FontWeight.w600),
-        bodyLarge: GoogleFonts.inter(color: const Color(0xFF09090B)),
-        bodyMedium: GoogleFonts.inter(color: const Color(0xFF71717A)),
-        bodySmall: GoogleFonts.inter(color: const Color(0xFFA1A1AA)),
+      textTheme: AppTypography.buildTextTheme(
+        primary: const Color(0xFF09090B),
+        secondary: const Color(0xFF71717A),
+        muted: const Color(0xFFA1A1AA),
       ),
     );
   }

@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 
 class ActivityLevelOptionTile extends StatelessWidget {
@@ -53,7 +53,7 @@ class ActivityLevelOptionTile extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: GoogleFonts.outfit(
+                    style: AppTypography.display(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
                       color: AppColors.textPrimary(context),
@@ -62,7 +62,7 @@ class ActivityLevelOptionTile extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     subtitle,
-                    style: GoogleFonts.inter(
+                    style: AppTypography.body(
                       fontSize: 11,
                       color: AppColors.textSecondary(context),
                     ),

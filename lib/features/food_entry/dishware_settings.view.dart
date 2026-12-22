@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'food_entry.controller.dart';
 import 'package:food_tracker/features/food_entry/models/calibrated_dishware.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
@@ -53,7 +53,7 @@ class _DishwareSettingsScreenState extends State<DishwareSettingsScreen> {
         builder: (ctx, setDlgState) => AlertDialog(
           backgroundColor: AppColors.surface(context),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: AppColors.border(context))),
-          title: Text(existing == null ? l10n.calibrateDishTitle : l10n.editDishTitle, style: GoogleFonts.outfit(fontWeight: FontWeight.w700)),
+          title: Text(existing == null ? l10n.calibrateDishTitle : l10n.editDishTitle, style: AppTypography.display(fontWeight: FontWeight.w700)),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -85,7 +85,7 @@ class _DishwareSettingsScreenState extends State<DishwareSettingsScreen> {
                 const SizedBox(height: 12),
                 CheckboxListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: Text(l10n.useAsDefaultReference, style: GoogleFonts.inter(fontSize: 12)),
+                  title: Text(l10n.useAsDefaultReference, style: AppTypography.body(fontSize: 12)),
                   value: isDefault,
                   onChanged: (val) => setDlgState(() => isDefault = val ?? false),
                 ),
@@ -141,7 +141,7 @@ class _DishwareSettingsScreenState extends State<DishwareSettingsScreen> {
         onPressed: () => _showAddEditDialog(),
         backgroundColor: AppColors.primary,
         icon: const Icon(Icons.add, color: Colors.white),
-        label: Text(l10n.newDishAction, style: GoogleFonts.inter(fontWeight: FontWeight.w700, color: Colors.white)),
+        label: Text(l10n.newDishAction, style: AppTypography.body(fontWeight: FontWeight.w700, color: Colors.white)),
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
@@ -163,7 +163,7 @@ class _DishwareSettingsScreenState extends State<DishwareSettingsScreen> {
                       Expanded(
                         child: Text(
                           l10n.dishwareDescription,
-                          style: GoogleFonts.inter(fontSize: 12, color: AppColors.textSecondary(context), height: 1.3),
+                          style: AppTypography.body(fontSize: 12, color: AppColors.textSecondary(context), height: 1.3),
                         ),
                       ),
                     ],
@@ -177,7 +177,7 @@ class _DishwareSettingsScreenState extends State<DishwareSettingsScreen> {
                       child: Text(
                         l10n.noCalibratedDishware,
                         textAlign: TextAlign.center,
-                        style: GoogleFonts.inter(fontSize: 13, color: AppColors.textMuted(context)),
+                        style: AppTypography.body(fontSize: 13, color: AppColors.textMuted(context)),
                       ),
                     ),
                   )
@@ -210,20 +210,20 @@ class _DishwareSettingsScreenState extends State<DishwareSettingsScreen> {
               Expanded(
                 child: Text(
                   dish.name,
-                  style: GoogleFonts.outfit(fontSize: 15, fontWeight: FontWeight.w700),
+                  style: AppTypography.display(fontSize: 15, fontWeight: FontWeight.w700),
                 ),
               ),
               if (dish.isDefault)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(4)),
-                  child: Text(l10n.defaultReferenceBadge, style: GoogleFonts.inter(fontSize: 9, fontWeight: FontWeight.w800, color: Colors.white)),
+                  child: Text(l10n.defaultReferenceBadge, style: AppTypography.body(fontSize: 9, fontWeight: FontWeight.w800, color: Colors.white)),
                 ),
             ],
           ),
           subtitle: Text(
             l10n.dishDimensions(dish.diameterCm.toStringAsFixed(1), dish.depthCm.toStringAsFixed(1)),
-            style: GoogleFonts.inter(fontSize: 12, color: AppColors.textSecondary(context)),
+            style: AppTypography.body(fontSize: 12, color: AppColors.textSecondary(context)),
           ),
           trailing: PopupMenuButton<String>(
             icon: const Icon(Icons.more_vert, size: 20),

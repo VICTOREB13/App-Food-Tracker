@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/features/pantry_inventory/models/pantry_item.dart';
 import 'package:food_tracker/core/database/database_service.dart';
@@ -89,7 +89,7 @@ class _PantryItemEditorDialogState extends State<PantryItemEditorDialog> {
     return AlertDialog(
       backgroundColor: AppColors.surface(context),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: AppColors.border(context))),
-      title: Text(isEditing ? l10n.editProductTitle : l10n.addProductToPantryTitle, style: GoogleFonts.outfit(fontWeight: FontWeight.w700, fontSize: 18)),
+      title: Text(isEditing ? l10n.editProductTitle : l10n.addProductToPantryTitle, style: AppTypography.display(fontWeight: FontWeight.w700, fontSize: 18)),
       content: SizedBox(
         width: double.maxFinite,
         child: SingleChildScrollView(
@@ -109,7 +109,7 @@ class _PantryItemEditorDialogState extends State<PantryItemEditorDialog> {
                 ],
               ),
             const SizedBox(height: 4),
-            Text(l10n.nutrientsPerReferenceServing, style: GoogleFonts.inter(fontSize: 10, color: AppColors.textSecondary(context))),
+            Text(l10n.nutrientsPerReferenceServing, style: AppTypography.body(fontSize: 10, color: AppColors.textSecondary(context))),
             const SizedBox(height: 8),
             Row(
               children: [
@@ -131,12 +131,12 @@ class _PantryItemEditorDialogState extends State<PantryItemEditorDialog> {
       ),
     ),
       actions: [
-        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(l10n.cancel, style: GoogleFonts.inter(color: AppColors.textSecondary(context)))),
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(l10n.cancel, style: AppTypography.body(color: AppColors.textSecondary(context)))),
         ElevatedButton(
           key: const Key('pantry_save_button'),
           onPressed: _handleSave,
           style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))),
-          child: Text(isEditing ? l10n.saveChangesAction : l10n.addAction, style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
+          child: Text(isEditing ? l10n.saveChangesAction : l10n.addAction, style: AppTypography.body(fontWeight: FontWeight.bold)),
         ),
       ],
     );

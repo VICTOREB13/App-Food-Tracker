@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/features/food_entry/models/food_item.dart';
 import 'package:food_tracker/features/food_entry/models/food_search_suggestion.dart';
@@ -174,7 +174,7 @@ class _FoodItemEditorDialogState extends State<_FoodItemEditorDialog> {
     return AlertDialog(
       backgroundColor: AppColors.surface(context),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: AppColors.border(context))),
-      title: Text(isEditing ? l10n.editIngredientTitle : l10n.addIngredientTitle, style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.textPrimary(context))),
+      title: Text(isEditing ? l10n.editIngredientTitle : l10n.addIngredientTitle, style: AppTypography.display(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.textPrimary(context))),
       content: SingleChildScrollView(
         child: SizedBox(
           width: 320,
@@ -183,10 +183,10 @@ class _FoodItemEditorDialogState extends State<_FoodItemEditorDialog> {
             children: [
               TextField(
                 controller: _nameController,
-                style: GoogleFonts.inter(fontSize: 14, color: AppColors.textPrimary(context)),
+                style: AppTypography.body(fontSize: 14, color: AppColors.textPrimary(context)),
                 decoration: InputDecoration(
                   labelText: l10n.foodNameLabel,
-                  labelStyle: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textSecondary(context)),
+                  labelStyle: AppTypography.body(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textSecondary(context)),
                   suffixIcon: const Icon(Icons.search, size: 18, color: AppColors.primary),
                   contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                 ),
@@ -197,7 +197,7 @@ class _FoodItemEditorDialogState extends State<_FoodItemEditorDialog> {
               ),
               if (_hasAutoEstimated && _suggestions.isEmpty) ...[
                 const SizedBox(height: 4),
-                Align(alignment: Alignment.centerLeft, child: Text(l10n.nutritionalSuggestionApplied, style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.success))),
+                Align(alignment: Alignment.centerLeft, child: Text(l10n.nutritionalSuggestionApplied, style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.success))),
               ],
               const SizedBox(height: 10),
               Row(
@@ -206,7 +206,7 @@ class _FoodItemEditorDialogState extends State<_FoodItemEditorDialog> {
                     child: TextField(
                       controller: _gramsController,
                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      style: GoogleFonts.inter(fontSize: 14, color: AppColors.textPrimary(context)),
+                      style: AppTypography.body(fontSize: 14, color: AppColors.textPrimary(context)),
                       decoration: InputDecoration(labelText: l10n.gramsLabel, suffixText: 'g', contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12)),
                     ),
                   ),
@@ -215,7 +215,7 @@ class _FoodItemEditorDialogState extends State<_FoodItemEditorDialog> {
                     child: TextField(
                       controller: _caloriesController,
                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      style: GoogleFonts.inter(fontSize: 14, color: AppColors.textPrimary(context)),
+                      style: AppTypography.body(fontSize: 14, color: AppColors.textPrimary(context)),
                       decoration: InputDecoration(labelText: l10n.calories, suffixText: 'kcal', contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12)),
                     ),
                   ),
@@ -236,11 +236,11 @@ class _FoodItemEditorDialogState extends State<_FoodItemEditorDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(l10n.cancel, style: GoogleFonts.inter(color: AppColors.textSecondary(context)))),
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(l10n.cancel, style: AppTypography.body(color: AppColors.textSecondary(context)))),
         ElevatedButton(
           onPressed: _onSave,
           style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))),
-          child: Text(l10n.save, style: GoogleFonts.inter(fontWeight: FontWeight.w700)),
+          child: Text(l10n.save, style: AppTypography.body(fontWeight: FontWeight.w700)),
         ),
       ],
     );
@@ -255,17 +255,17 @@ class _FoodItemEditorDialogState extends State<_FoodItemEditorDialog> {
           children: [
             Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
             const SizedBox(width: 6),
-            Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: color))),
+            Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTypography.body(fontSize: 13, fontWeight: FontWeight.w600, color: color))),
           ],
         ),
         const SizedBox(height: 6),
         TextField(
           controller: ctrl,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textPrimary(context)),
+          style: AppTypography.body(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textPrimary(context)),
           decoration: InputDecoration(
             suffixText: 'g',
-            suffixStyle: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w500, color: AppColors.textMuted(context)),
+            suffixStyle: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w500, color: AppColors.textMuted(context)),
             contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
           ),
         ),

@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/core/models/daily_goals.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
@@ -40,7 +40,7 @@ class DailyCalorieSummaryCard extends StatelessWidget {
             children: [
               Text(
                 l10n.dailySummary.toUpperCase(),
-                style: GoogleFonts.inter(
+                style: AppTypography.body(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 1.0,
@@ -55,7 +55,7 @@ class DailyCalorieSummaryCard extends StatelessWidget {
                 ),
                 child: Text(
                   '${(calorieProgress * 100).toInt()}%',
-                  style: GoogleFonts.inter(
+                  style: AppTypography.body(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                     color: AppColors.primary,
@@ -84,7 +84,7 @@ class DailyCalorieSummaryCard extends StatelessWidget {
                       children: [
                         Text(
                           currentCalories.toStringAsFixed(0),
-                          style: GoogleFonts.outfit(
+                          style: AppTypography.display(
                             fontSize: 34,
                             fontWeight: FontWeight.w800,
                             color: AppColors.textPrimary(context),
@@ -94,7 +94,7 @@ class DailyCalorieSummaryCard extends StatelessWidget {
                         const SizedBox(width: 6),
                         Text(
                           '/ ${goals.calories.toStringAsFixed(0)} kcal',
-                          style: GoogleFonts.inter(
+                          style: AppTypography.body(
                             fontSize: 14,
                             fontWeight: FontWeight.w500,
                             color: AppColors.textSecondary(context),
@@ -107,7 +107,7 @@ class DailyCalorieSummaryCard extends StatelessWidget {
                       remaining >= 0
                           ? l10n.remainingCalories(remaining.toStringAsFixed(0))
                           : l10n.overCalories((-remaining).toStringAsFixed(0)),
-                      style: GoogleFonts.inter(
+                      style: AppTypography.body(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
                         color: remaining >= 0 ? AppColors.protein : AppColors.primary,
