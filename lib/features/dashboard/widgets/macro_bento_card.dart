@@ -47,7 +47,7 @@ class MacroBentoCard extends StatelessWidget {
                 ),
                 child: Text(
                   '${(progress * 100).toInt()}%',
-                  style: AppTypography.body(
+                  style: AppTypography.numeric(
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
                     color: color,
@@ -73,7 +73,7 @@ class MacroBentoCard extends StatelessWidget {
           const SizedBox(height: 2),
           Text(
             '${current.toStringAsFixed(0)}/${goal.toStringAsFixed(0)}g',
-            style: AppTypography.display(
+            style: AppTypography.numeric(
               fontSize: 14,
               fontWeight: FontWeight.w700,
               color: AppColors.textPrimary(context),

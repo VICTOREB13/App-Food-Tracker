@@ -94,7 +94,7 @@ class AppColors {
   static const Color success = Color(0xFF10B981);
   static const Color portion = Color(0xFF8B5CF6);
 
-  static const double cardRadius = 20.0;
+  static const double cardRadius = 22.0;
   static const double pillRadius = 32.0;
   static const double iconRadius = 14.0;
 }

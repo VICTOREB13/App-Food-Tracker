@@ -48,7 +48,7 @@ class CaloriesHeroRing extends StatelessWidget {
               const SizedBox(height: 2),
               Text(
                 '${(progress * 100).toInt()}%',
-                style: AppTypography.display(
+                style: AppTypography.numeric(
                   fontSize: 13,
                   fontWeight: FontWeight.w800,
                   color: AppColors.textPrimary(context),
