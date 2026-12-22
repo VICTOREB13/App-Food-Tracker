@@ -177,4 +177,30 @@ void main() {
       expect(controller.targetHours, equals(20.0));
     });
   });
+
+  group('Fasting Boundary Thresholds & Log Schema', () {
+    test('resolves exact protocol and ketosis phase boundary values', () {
+      final boundary = FastingProtocol.fromHours(12.0);
+      expect(boundary, equals(FastingProtocol.custom));
+      expect(FastingProtocol.fromHours(20.0).eatHours, equals(4));
+      expect(FastingProtocol.fromHours(13.0).eatHours, equals(11));
+
+      expect(KetosisPhase.fromElapsed(const Duration(minutes: 239)), equals(KetosisPhase.anabolic));
+      expect(KetosisPhase.fromElapsed(const Duration(minutes: 240)), equals(KetosisPhase.glycogenDepletion));
+      expect(KetosisPhase.fromElapsed(const Duration(minutes: 719)), equals(KetosisPhase.glycogenDepletion));
+      expect(KetosisPhase.fromElapsed(const Duration(minutes: 720)), equals(KetosisPhase.ketosis));
+      expect(KetosisPhase.fromElapsed(const Duration(minutes: 1080)), equals(KetosisPhase.deepKetosis));
+    });
+
+    test('clamps invalid log targets and decodes active flags', () {
+      final low = FastingLog.fromMap(const {'target_hours': -5, 'is_active': 1});
+      expect(low.targetHours, equals(1.0));
+      expect(low.isActive, isTrue);
+      final high = FastingLog.fromMap(const {'target_hours': 500});
+      expect(high.targetHours, equals(168.0));
+      final inactive = FastingLog.fromMap(const {'is_active': 0, 'target_hours': 16.0});
+      expect(inactive.isActive, isFalse);
+      expect(inactive.targetHours, equals(16.0));
+    });
+  });
 }

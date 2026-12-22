@@ -10,7 +10,9 @@ void main() {
         MaterialApp(
           home: Scaffold(
             body: JsonFilePickerDialog(
-              onRestoreFile: (file) async => {'meals': 5, 'pantry': 2, 'weights': 1},
+              onRestoreFile: (file) async {
+                return <String, int>{'meals': 5, 'pantry': 2, 'weights': 1};
+              },
             ),
           ),
         ),

@@ -273,4 +273,24 @@ void main() {
       expect(controller.totalCalories, 1000.0);
     });
   });
+
+  group('Dashboard Edge Invariants', () {
+    test('nutrition totals clamp and unknown meal types bucket into Snack', () {
+      const edge = MacroBreakdown(protein: 300, proteinTarget: 150, carbs: 10, carbsTarget: 0);
+      expect(edge.proteinProgress, equals(1.0));
+      expect(edge.carbsProgress, equals(0.0));
+      expect(edge.proteinRemaining, equals(-150.0));
+      const budget = DailyCaloricBudget(consumedCalories: 2000, targetCalories: 2000);
+      expect(budget.isOverBudget, isFalse);
+      expect(budget.remainingCalories, equals(0.0));
+      expect(budget.progressRatio, equals(1.0));
+      final state = DashboardState(selectedDate: DateTime(2026, 11, 15), meals: [
+        Meal(id: 'u1', name: 'Tostada', mealType: 'Merienda', date: DateTime(2026, 11, 15), calories: 150),
+      ]);
+      expect(state.mealsByType['Snack']!.length, equals(1));
+      expect(state.mealsByType['Desayuno'], isEmpty);
+      final cleared = state.copyWith(currentWeight: 80.0).copyWith(currentWeight: null);
+      expect(cleared.currentWeight, isNull);
+    });
+  });
 }

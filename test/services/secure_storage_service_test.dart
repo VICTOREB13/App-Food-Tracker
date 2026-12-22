@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:food_tracker/core/models/daily_goals.dart';
@@ -19,7 +20,7 @@ class FakeFlutterSecureStorage extends Fake implements FlutterSecureStorage {
     WindowsOptions? wOptions,
   }) async {
     if (shouldThrow) throw Exception('Simulated storage failure');
-    if (shouldHang) await Future.delayed(const Duration(milliseconds: 100));
+    if (shouldHang) return Completer<String?>().future;
     return _data[key];
   }
 

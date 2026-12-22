@@ -219,4 +219,23 @@ void main() {
       expect(scaled.calories, closeTo(260.0, 0.01));
     });
   });
+
+  group('FoodEntry Domain Invariants & Sanitizer Guards', () {
+    test('clamps extreme nutrition values and guards immutable templates', () {
+      final item = FoodItem(name: '  Platano  ', estimatedGrams: 999999, calories: -10, sodium: 999999);
+      expect(item.name, equals('Platano'));
+      expect(item.estimatedGrams, equals(50000.0));
+      expect(item.calories, equals(0.0));
+      expect(item.sodium, equals(50000.0));
+
+      final zeroPortion = FoodNutritionCalculator.scaleItemPortion(item, 0);
+      expect(zeroPortion.estimatedGrams, equals(0.0));
+      expect(FoodNutritionCalculator.calculateMacroPercentage(10, 0, isFat: true), equals(0.0));
+
+      final immutable = MealTemplate(name: 'Base', items: [item]);
+      expect(() => immutable.items.add(item), throwsA(isA<UnsupportedError>()));
+      final invalidMeal = Meal.fromSqliteMap(const {'name': 'Sopa', 'meal_type': 'Invalida'});
+      expect(invalidMeal.mealType, equals('Almuerzo'));
+    });
+  });
 }

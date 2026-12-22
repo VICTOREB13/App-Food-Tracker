@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -192,8 +193,7 @@ void main() {
 
       // Timeout scenario
       final timeoutClient = MockClient((request) async {
-        await Future.delayed(const Duration(milliseconds: 50));
-        return http.Response(fullApiResponse, 200);
+        throw TimeoutException('Simulated Gemini API timeout');
       });
       controller.setGeminiModelServiceForTesting(
         GeminiModelService(client: timeoutClient),

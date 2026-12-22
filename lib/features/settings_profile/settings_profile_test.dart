@@ -215,4 +215,54 @@ void main() {
       expect(await fakeSecure.getStorageMode(), equals(StorageMode.private));
     });
   });
+
+  group('SettingsProfile Schema Boundaries & State Invariants', () {
+    test('UserProfile sanitizer clamps invalid boundaries and normalizes labels', () {
+      final invalid = UserProfile(
+        age: 5,
+        gender: 'desconocido',
+        height: 10,
+        weight: 5,
+        activityLevel: 'unknown',
+        bodyGoal: 'unknown',
+        estimatedSteps: -10,
+        bmr: 100,
+        tdee: 100,
+        targetCalories: 100,
+        targetProtein: 1,
+        targetCarbs: 1,
+        targetFat: 1,
+      );
+      expect(invalid.age, equals(10));
+      expect(invalid.height, equals(50.0));
+      expect(invalid.weight, equals(20.0));
+      expect(invalid.estimatedSteps, equals(0));
+      expect(invalid.bmr, equals(500.0));
+      expect(invalid.tdee, equals(500.0));
+      expect(invalid.targetCalories, equals(500.0));
+      expect(invalid.targetProtein, equals(10.0));
+      expect(invalid.targetCarbs, equals(10.0));
+      expect(invalid.targetFat, equals(10.0));
+      expect(invalid.gender, equals('male'));
+      expect(invalid.activityLevel, equals('sedentary'));
+      expect(invalid.bodyGoal, equals('maintenance'));
+
+      final upper = invalid.copyWith(age: 200, height: 999.0, weight: 999.0);
+      expect(upper.age, equals(120));
+      expect(upper.height, equals(300.0));
+      expect(upper.weight, equals(500.0));
+    });
+
+    test('state invariants treat blank keys as absent and clear nullable fields', () {
+      const edge = SettingsProfileState(geminiApiKey: '   ', usdaApiKey: '');
+      expect(edge.hasApiKey, isFalse);
+      expect(edge.hasUsdaApiKey, isFalse);
+      expect(edge.isDarkMode, isTrue);
+
+      final cleared = edge.copyWith(geminiApiKey: null, themeMode: ThemeMode.light);
+      expect(cleared.geminiApiKey, isNull);
+      expect(cleared.isDarkMode, isFalse);
+      expect(edge.copyWith(), equals(edge));
+    });
+  });
 }

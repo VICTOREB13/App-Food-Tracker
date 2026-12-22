@@ -267,4 +267,32 @@ void main() {
       expect(controller.selectedWeightDays, equals(7));
     });
   });
+
+  group('Biometrics Boundary & Invariant Guards', () {
+    test('BmiCategory boundary cutoffs and invalid height return guarded values', () {
+      expect(BmiCategory.fromBmi(18.5), equals(BmiCategory.normal));
+      expect(BmiCategory.fromBmi(25.0), equals(BmiCategory.overweight));
+      expect(BmiCategory.fromBmi(30.0), equals(BmiCategory.obeseClass1));
+      expect(BmiCategory.fromBmi(40.0), equals(BmiCategory.obeseClass3));
+      final invalid = BiometricsCalculator.calculateBmi(weightKg: 70.0, heightCm: 0.0);
+      expect(invalid, equals(0.0));
+      final boundary = WeightFilterRange.fromDays(999);
+      expect(boundary, equals(WeightFilterRange.thirtyDays));
+    });
+
+    test('weightDelta invariant sorts logs and near-zero delta stays stable', () {
+      final now = DateTime.now();
+      final edge = BiometricsWeightState(logs: [
+        WeightLog(weight: 72.0, date: now),
+        WeightLog(weight: 70.0, date: now.subtract(const Duration(days: 3))),
+      ]);
+      expect(edge.weightDelta, equals(2.0));
+      expect(edge.trendDirection, equals(WeightTrendDirection.increasing));
+      final stable = BiometricsWeightState(logs: [
+        WeightLog(weight: 70.0, date: now.subtract(const Duration(days: 1))),
+        WeightLog(weight: 70.04, date: now),
+      ]);
+      expect(stable.trendDirection, equals(WeightTrendDirection.stable));
+    });
+  });
 }

@@ -207,4 +207,37 @@ void main() {
       expect(normalized['meals'].first['name'], equals('Yogurt Griego'));
     });
   });
+
+  group('Backup Schema Boundaries & Invariants', () {
+    test('rejects invalid backup shapes and keeps schema version default', () {
+      expect(() => BackupNormalizer.decodeAndNormalize('42'), throwsFormatException);
+      expect(() => BackupNormalizer.decodeAndNormalize('[1, 2]'), throwsFormatException);
+
+      final schema = BackupNormalizer.decodeAndNormalize('{"comidas": []}');
+      expect(schema['schema_version'], equals(2));
+      expect(schema['meals'], isEmpty);
+
+      final invalid = BackupMetadata.fromMap(const {'size_bytes': -1024});
+      expect(invalid.sizeBytes, equals(-1024));
+      expect(invalid.fileSizeKb, equals('-1.0'));
+    });
+
+    test('repair invariants preserve immutable progress state on nullable clears', () {
+      final edge = BackupMetadata.fromMap(const {});
+      expect(edge.fileSizeKb, equals('0.0'));
+      expect(edge.hasUserProfile, isFalse);
+
+      final repaired = DataBackupController.repairTruncatedJson('{"a":1,"b":');
+      expect(json.decode(repaired), equals({'a': 1}));
+
+      final immutable = BackupProgress.initial.copyWith(
+        status: BackupStatus.inspecting,
+        selectedFile: File('preview.json'),
+      );
+      final cleared = immutable.copyWith(selectedFile: null);
+      expect(cleared.selectedFile, isNull);
+      expect(cleared.status, equals(BackupStatus.inspecting));
+      expect(immutable.selectedFile?.path, equals('preview.json'));
+    });
+  });
 }
