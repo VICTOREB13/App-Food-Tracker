@@ -1,10 +1,11 @@
-import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:food_tracker/features/food_entry/models/food_item.dart';
 import 'package:food_tracker/features/food_entry/models/meal_analysis_result.dart';
 import 'package:food_tracker/core/interfaces/vision_model_provider_interface.dart';
+import 'package:food_tracker/core/services/ai/ai_cache_telemetry.dart';
+import 'package:food_tracker/core/services/ai/ai_error_mapper.dart';
+import 'package:food_tracker/core/services/ai/ai_response_cache.dart';
 import 'package:food_tracker/core/services/ai/gemini_model_service.dart';
 import 'package:food_tracker/core/services/ai/gemini_resilience_helper.dart';
 import 'package:food_tracker/core/services/ai/gemini_rest_client.dart';
@@ -19,118 +20,128 @@ class GeminiVisionService implements IVisionModelProvider {
   final GeminiRestClient _restClient;
   final DecisionGateService _decisionGate;
   final GeminiCacheService _cacheService;
+  final AiResponseCache _responseCache;
+  final AiCacheTelemetry _telemetry;
+  final ImageProcessingService _imageProcessor;
 
-  static const String defaultModel = 'gemini-3.8-flash';
-  static const String clinicalModel = 'gemini-3.1-pro-preview';
-  static const String fallbackModel = 'gemini-3.6-flash';
-  static const Duration defaultTimeout = Duration(seconds: 90);
-  static const Duration clinicalTimeout = Duration(seconds: 120);
-
+  static const String defaultModel = 'gemini-3.8-flash', clinicalModel = 'gemini-3.1-pro-preview', fallbackModel = 'gemini-3.6-flash';
+  static const Duration defaultTimeout = Duration(seconds: 90), clinicalTimeout = Duration(seconds: 120);
   static const String defaultThinkingLevel = GeminiModelService.defaultThinkingLevel;
-  static String? resolveThinkingLevel(String modelName) =>
-      GeminiModelService.resolveThinkingLevel(modelName);
-
-  static Map<String, dynamic> buildCallConfig({
-    required String modelName, int? customThinkingBudget, String? customThinkingLevel,
-  }) => GeminiModelService.buildCallConfig(
-    modelName: modelName, customThinkingBudget: customThinkingBudget, customThinkingLevel: customThinkingLevel,
-  );
-
-  static const String baseSystemInstruction = GeminiResilienceHelper.baseSystemInstruction;
-  static const String systemInstruction = baseSystemInstruction;
-
+  static const String baseSystemInstruction = GeminiResilienceHelper.baseSystemInstruction, systemInstruction = baseSystemInstruction;
+  static String? resolveThinkingLevel(String modelName) => GeminiModelService.resolveThinkingLevel(modelName);
+  static Duration resolveTimeout(String modelName) => GeminiModelService.supportsThinking(modelName) ? clinicalTimeout : defaultTimeout;
+  static String userFriendlyErrorMessage(dynamic error) => AiErrorMapper.userFriendlyErrorMessage(error);
+  static Map<String, dynamic> buildCallConfig({required String modelName, int? customThinkingBudget, String? customThinkingLevel}) =>
+      GeminiModelService.buildCallConfig(modelName: modelName, customThinkingBudget: customThinkingBudget, customThinkingLevel: customThinkingLevel);
   static String buildSystemInstruction([String? masterPrompt, String? pantryContext, String language = 'es']) =>
       GeminiResilienceHelper.buildSystemPrompt(masterPrompt: masterPrompt, pantryContext: pantryContext, language: language);
 
   GeminiVisionService({
-    required this.apiKey,
-    this.modelName = defaultModel,
-    this.masterPrompt,
-    GeminiRestClient? restClient,
-    DecisionGateService? decisionGate,
-    GeminiCacheService? cacheService,
+    required this.apiKey, this.modelName = defaultModel, this.masterPrompt,
+    GeminiRestClient? restClient, DecisionGateService? decisionGate, GeminiCacheService? cacheService,
+    AiResponseCache? responseCache, AiCacheTelemetry? telemetry, ImageProcessingService? imageProcessor,
   })  : _restClient = restClient ?? GeminiRestClient.instance,
         _decisionGate = decisionGate ?? DecisionGateService.instance,
-        _cacheService = cacheService ?? GeminiCacheService.instance;
-
-  static Duration resolveTimeout(String modelName) =>
-      GeminiModelService.supportsThinking(modelName) ? clinicalTimeout : defaultTimeout;
-
-  static String userFriendlyErrorMessage(dynamic error) {
-    if (error == null) return 'Ocurrió un error al analizar la comida. Por favor, inténtalo nuevamente.';
-    final s = error.toString().toLowerCase();
-    if (error is String && (s.startsWith('se perdió') || s.startsWith('tu api key') || s.startsWith('has alcanzado') || s.startsWith('la ia no') || s.startsWith('ocurrió') || s.startsWith('el tiempo'))) return error;
-    if (error is TimeoutException || s.contains('timeout')) return 'El tiempo de espera de análisis se agotó. Se perdió la conexión a internet temporalmente. Por favor, reintenta o usa registro manual.';
-    if (error is SocketException || s.contains('socket') || s.contains('clientexception') || s.contains('unreachable') || s.contains('lookup')) return 'Se perdió la conexión a internet. Por favor, verifica tu red e inténtalo de nuevo.';
-    if (s.contains('api key') || s.contains('permission_denied') || s.contains('401') || s.contains('403')) return 'Tu API Key de Gemini no es válida o no tiene permisos suficientes. Verifícala en Ajustes.';
-    if (s.contains('429') || s.contains('resource_exhausted') || s.contains('quota') || s.contains('rate limit')) return 'Has alcanzado el límite de solicitudes de Gemini. Por favor, espera unos segundos e inténtalo de nuevo.';
-    if (s.contains('safety') || s.contains('blocked') || s.contains('vacía') || s.contains('empty') || s.contains('no logr')) return 'La IA no logró identificar alimentos en la foto. Intenta con una toma más cercana o mejor iluminación.';
-    return 'Ocurrió un error al analizar la comida. Por favor, inténtalo nuevamente.';
-  }
+        _cacheService = cacheService ?? GeminiCacheService.instance,
+        _responseCache = responseCache ?? AiResponseCache.instance,
+        _telemetry = telemetry ?? AiCacheTelemetry.instance,
+        _imageProcessor = imageProcessor ?? ImageProcessingService.instance;
 
   Future<MealAnalysisResult> analyzeMealImage(
     Uint8List imageBytes, {
     String? userContext, String? overrideModel, String? overrideMasterPrompt,
-    double? dishwareDiameterCm, double? dishDepthCm, String? dishShape,
-    String? pantryContext, DecisionGateResult? precomputedDecision,
-    String? thinkingLevel, int? maxOutputTokens, String language = 'es',
+    double? dishwareDiameterCm, double? dishDepthCm, String? dishShape, String? pantryContext,
+    DecisionGateResult? precomputedDecision, String? thinkingLevel, int? maxOutputTokens, String language = 'es',
   }) => analyzeMealPhoto(
-    rawImageBytes: imageBytes, userContext: userContext, overrideModel: overrideModel,
-    overrideMasterPrompt: overrideMasterPrompt, dishwareDiameterCm: dishwareDiameterCm,
-    dishDepthCm: dishDepthCm, dishShape: dishShape, pantryContext: pantryContext,
-    precomputedDecision: precomputedDecision, thinkingLevel: thinkingLevel,
-    maxOutputTokens: maxOutputTokens, language: language,
+    rawImageBytes: imageBytes, userContext: userContext, overrideModel: overrideModel, overrideMasterPrompt: overrideMasterPrompt,
+    dishwareDiameterCm: dishwareDiameterCm, dishDepthCm: dishDepthCm, dishShape: dishShape, pantryContext: pantryContext,
+    precomputedDecision: precomputedDecision, thinkingLevel: thinkingLevel, maxOutputTokens: maxOutputTokens, language: language,
   );
+  String _effectiveModel(String? override) => (override != null && override.trim().isNotEmpty) ? override.trim() : modelName;
+  Future<String?> _readManualThinking([String? explicit]) async {
+    if (explicit != null && explicit.trim().isNotEmpty && explicit.toUpperCase().trim() != 'AUTO') return explicit.toUpperCase().trim();
+    final stored = (await SecureStorageService.instance.getThinkingLevel())?.toUpperCase().trim();
+    return (stored != null && stored.isNotEmpty && stored != 'AUTO') ? stored : null;
+  }
+  Future<int> _resolveMaxOutputTokens([int? overrideTokens]) async =>
+      (overrideTokens != null && overrideTokens > 0) ? overrideTokens : await SecureStorageService.instance.getMaxOutputTokens() ?? 16384;
+  Future<Uint8List> _prepareImageBytes(Uint8List rawBytes) => _imageProcessor.compressAndResizeAsync(rawBytes, targetMaxDimension: 768, quality: 85);
+  List<Map<String, dynamic>> _buildMediaParts(String prompt, List<Uint8List> media, String mimeType) =>
+      [{'text': prompt}, ...media.map((bytes) => {'inlineData': {'mimeType': mimeType, 'data': base64Encode(bytes)}})];
 
-  Future<String> _resolveEffectiveThinking(String recommended, [String? explicit]) async {
-    if (explicit != null && explicit.trim().isNotEmpty) {
-      final normExplicit = explicit.toUpperCase().trim();
-      if (normExplicit != 'AUTO') return normExplicit;
+  Future<MealAnalysisResult> _dispatch({
+    required String operation, required String? overrideModel, required String? effectiveMasterPrompt,
+    required String? pantryContext, required String language, required List<Map<String, dynamic>> parts,
+    required String thinkingLevel, int? maxOutputTokens, String? mediaResolution, String? cacheKey,
+  }) async {
+    final initialModel = _effectiveModel(overrideModel);
+    if (cacheKey != null) {
+      final cached = _responseCache.get<MealAnalysisResult>(cacheKey);
+      if (cached != null) {
+        _telemetry.recordLocalCacheHit(model: initialModel, operation: operation);
+        return cached;
+      }
+      _telemetry.recordLocalCacheMiss();
     }
-    final userSetting = await SecureStorageService.instance.getThinkingLevel();
-    final normalized = userSetting?.toUpperCase().trim() ?? 'AUTO';
-    return normalized == 'AUTO' ? recommended : normalized;
+    final isEn = language.toLowerCase().startsWith('en');
+    final cachedName = await _cacheService.getOrCreateCachedContext(
+      model: initialModel, systemInstruction: isEn ? GeminiResilienceHelper.baseSystemInstructionEn : GeminiResilienceHelper.baseSystemInstruction,
+      masterPrompt: effectiveMasterPrompt ?? '', pantryContext: pantryContext, language: language,
+    );
+    final fullInstruction = buildSystemInstruction(effectiveMasterPrompt, pantryContext, language);
+    final result = await _executeGenerativeContent(
+      operation: operation, parts: parts, systemInstruction: fullInstruction, initialModel: initialModel,
+      thinkingLevel: thinkingLevel, maxOutputTokens: await _resolveMaxOutputTokens(maxOutputTokens),
+      cachedContent: cachedName, mediaResolution: mediaResolution,
+    );
+    if (cacheKey != null) _responseCache.put<MealAnalysisResult>(cacheKey, result);
+    return result;
   }
 
-  Future<int> _resolveMaxOutputTokens([int? overrideTokens]) async {
-    if (overrideTokens != null && overrideTokens > 0) return overrideTokens;
-    return await SecureStorageService.instance.getMaxOutputTokens() ?? 16384;
+  Future<MealAnalysisResult> _analyzeVisual({
+    required String operation, required List<Uint8List> rawFrames, required String prompt,
+    String? userNotes, String? overrideModel, String? overrideMasterPrompt,
+    double? dishwareDiameterCm, double? dishDepthCm, String? dishShape, String? pantryContext,
+    DecisionGateResult? precomputedDecision, String? thinkingLevel, int? maxOutputTokens, String language = 'es',
+  }) async {
+    final frames = await Future.wait(rawFrames.map(_prepareImageBytes));
+    final initialModel = _effectiveModel(overrideModel);
+    final effectivePrompt = overrideMasterPrompt ?? masterPrompt;
+    final thinking = await _readManualThinking(thinkingLevel) ??
+        (precomputedDecision ?? await _decisionGate.evaluatePhoto(photoBytes: frames.first, userNotes: userNotes))
+            .recommendedThinkingLevel;
+    final cacheKey = AiResponseCache.buildMealKey(
+      operation: operation, model: initialModel, language: language, thinkingLevel: thinking,
+      masterPrompt: effectivePrompt, pantryContext: pantryContext, userContext: userNotes,
+      dishwareDiameterCm: dishwareDiameterCm, dishDepthCm: dishDepthCm, dishShape: dishShape,
+      mediaPayloads: frames,
+    );
+    return _dispatch(
+      operation: operation, overrideModel: overrideModel, effectiveMasterPrompt: effectivePrompt,
+      pantryContext: pantryContext, language: language, parts: _buildMediaParts(prompt, frames, 'image/jpeg'),
+      thinkingLevel: thinking, maxOutputTokens: maxOutputTokens,
+      mediaResolution: 'MEDIA_RESOLUTION_MEDIUM', cacheKey: cacheKey,
+    );
   }
 
   @override
   Future<MealAnalysisResult> analyzeMealPhoto({
     required Uint8List rawImageBytes,
     String? userContext, String? overrideModel, String? overrideMasterPrompt,
-    double? dishwareDiameterCm, double? dishDepthCm, String? dishShape,
-    String? pantryContext, DecisionGateResult? precomputedDecision,
-    String? thinkingLevel, int? maxOutputTokens, String language = 'es',
+    double? dishwareDiameterCm, double? dishDepthCm, String? dishShape, String? pantryContext,
+    DecisionGateResult? precomputedDecision, String? thinkingLevel, int? maxOutputTokens, String language = 'es',
   }) async {
     try {
-      final imageToSend = await _prepareImageBytes(rawImageBytes);
-      final initialModel = (overrideModel != null && overrideModel.trim().isNotEmpty) ? overrideModel.trim() : modelName;
-      final decision = precomputedDecision ?? await _decisionGate.evaluatePhoto(photoBytes: imageToSend, userNotes: userContext);
-      final effectivePrompt = overrideMasterPrompt ?? masterPrompt;
-      final cachedName = await _cacheService.getOrCreateCachedContext(
-        model: initialModel, masterPrompt: effectivePrompt ?? '', pantryContext: pantryContext,
+      final prompt = GeminiResilienceHelper.buildUserPrompt(
+        userContext: userContext, dishwareDiameterCm: dishwareDiameterCm, dishDepthCm: dishDepthCm, dishShape: dishShape, language: language,
       );
-      final instruction = buildSystemInstruction(effectivePrompt, pantryContext, language);
-      final userPrompt = GeminiResilienceHelper.buildUserPrompt(
-        userContext: userContext, dishwareDiameterCm: dishwareDiameterCm,
-        dishDepthCm: dishDepthCm, dishShape: dishShape, language: language,
+      return await _analyzeVisual(
+        operation: 'meal_photo', rawFrames: [rawImageBytes], prompt: prompt, userNotes: userContext,
+        overrideModel: overrideModel, overrideMasterPrompt: overrideMasterPrompt, dishwareDiameterCm: dishwareDiameterCm,
+        dishDepthCm: dishDepthCm, dishShape: dishShape, pantryContext: pantryContext, precomputedDecision: precomputedDecision,
+        thinkingLevel: thinkingLevel, maxOutputTokens: maxOutputTokens, language: language,
       );
-      final parts = <Map<String, dynamic>>[
-        {'text': userPrompt},
-        {'inlineData': {'mimeType': 'image/jpeg', 'data': base64Encode(imageToSend)}},
-      ];
-      final thinking = await _resolveEffectiveThinking(decision.recommendedThinkingLevel, thinkingLevel);
-      final tokens = await _resolveMaxOutputTokens(maxOutputTokens);
-      return await _executeGenerativeContent(
-        parts: parts, systemInstruction: instruction, initialModel: initialModel,
-        thinkingLevel: thinking, maxOutputTokens: tokens, cachedContent: cachedName,
-      );
-    } catch (e) {
-      throw Exception(userFriendlyErrorMessage(e));
-    }
+    } catch (e) { throw Exception(userFriendlyErrorMessage(e)); }
   }
 
   @override
@@ -138,29 +149,23 @@ class GeminiVisionService implements IVisionModelProvider {
     required Uint8List rawImageBytes, required List<FoodItem> currentItems,
     required String oldIngredient, required String newIngredient,
     String? userNotes, double? dishwareDiameterCm, double? dishDepthCm, String? dishShape,
-    String? pantryContext, String? overrideModel, String? thinkingLevel,
-    int? maxOutputTokens, String language = 'es',
+    String? pantryContext, String? overrideModel, String? thinkingLevel, int? maxOutputTokens, String language = 'es',
   }) async {
     try {
-      final imageToSend = await _prepareImageBytes(rawImageBytes);
-      final initialModel = (overrideModel != null && overrideModel.trim().isNotEmpty) ? overrideModel.trim() : modelName;
-      final instruction = buildSystemInstruction(masterPrompt, pantryContext, language);
+      final image = await _prepareImageBytes(rawImageBytes);
       final summary = currentItems.map((i) => '${i.name} (${i.estimatedGrams.toStringAsFixed(0)}g)').toList();
-      final userPrompt = GeminiResilienceHelper.buildSubstitutionUserPrompt(
+      final prompt = GeminiResilienceHelper.buildSubstitutionUserPrompt(
         currentItemsSummary: summary, oldIngredient: oldIngredient, newIngredient: newIngredient,
         userNotes: userNotes, dishwareDiameterCm: dishwareDiameterCm, dishDepthCm: dishDepthCm,
         dishShape: dishShape, language: language,
       );
-      final thinking = await _resolveEffectiveThinking('MEDIUM', thinkingLevel);
-      final tokens = await _resolveMaxOutputTokens(maxOutputTokens);
-      return await _executeGenerativeContent(
-        parts: [{'text': userPrompt}, {'inlineData': {'mimeType': 'image/jpeg', 'data': base64Encode(imageToSend)}}],
-        systemInstruction: instruction, initialModel: initialModel,
-        thinkingLevel: thinking, maxOutputTokens: tokens,
+      return await _dispatch(
+        operation: 'ingredient_substitution', overrideModel: overrideModel, effectiveMasterPrompt: masterPrompt,
+        pantryContext: pantryContext, language: language, parts: _buildMediaParts(prompt, [image], 'image/jpeg'),
+        thinkingLevel: await _readManualThinking(thinkingLevel) ?? 'MEDIUM',
+        maxOutputTokens: maxOutputTokens, mediaResolution: 'MEDIA_RESOLUTION_MEDIUM',
       );
-    } catch (e) {
-      throw Exception(userFriendlyErrorMessage(e));
-    }
+    } catch (e) { throw Exception(userFriendlyErrorMessage(e)); }
   }
 
   @override
@@ -170,18 +175,13 @@ class GeminiVisionService implements IVisionModelProvider {
     String? thinkingLevel, int? maxOutputTokens, String language = 'es',
   }) async {
     try {
-      final initialModel = (overrideModel != null && overrideModel.trim().isNotEmpty) ? overrideModel.trim() : modelName;
       final prompt = GeminiResilienceHelper.buildSpeechUserPrompt(userNotes: userNotes, language: language);
-      final thinking = await _resolveEffectiveThinking('MEDIUM', thinkingLevel);
-      final tokens = await _resolveMaxOutputTokens(maxOutputTokens);
-      return await _executeGenerativeContent(
-        parts: [{'text': prompt}, {'inlineData': {'mimeType': mimeType, 'data': base64Encode(audioBytes)}}],
-        systemInstruction: buildSystemInstruction(masterPrompt, pantryContext, language),
-        initialModel: initialModel, thinkingLevel: thinking, maxOutputTokens: tokens,
+      return await _dispatch(
+        operation: 'speech_meal', overrideModel: overrideModel, effectiveMasterPrompt: masterPrompt,
+        pantryContext: pantryContext, language: language, parts: _buildMediaParts(prompt, [audioBytes], mimeType),
+        thinkingLevel: await _readManualThinking(thinkingLevel) ?? 'MEDIUM', maxOutputTokens: maxOutputTokens,
       );
-    } catch (e) {
-      throw Exception(userFriendlyErrorMessage(e));
-    }
+    } catch (e) { throw Exception(userFriendlyErrorMessage(e)); }
   }
 
   /// Direct text inference without multimodal fake audio payloads.
@@ -190,99 +190,82 @@ class GeminiVisionService implements IVisionModelProvider {
     String? thinkingLevel, int? maxOutputTokens, String language = 'es',
   }) async {
     try {
-      final initialModel = (overrideModel != null && overrideModel.trim().isNotEmpty) ? overrideModel.trim() : modelName;
+      final initialModel = _effectiveModel(overrideModel);
+      final thinking = await _readManualThinking(thinkingLevel) ?? 'MEDIUM';
       final prompt = GeminiResilienceHelper.buildSpeechUserPrompt(userNotes: textPrompt, language: language);
-      final thinking = await _resolveEffectiveThinking('MEDIUM', thinkingLevel);
-      final tokens = await _resolveMaxOutputTokens(maxOutputTokens);
-      return await _executeGenerativeContent(
-        parts: [{'text': prompt}],
-        systemInstruction: buildSystemInstruction(masterPrompt, pantryContext, language),
-        initialModel: initialModel, thinkingLevel: thinking, maxOutputTokens: tokens,
+      final cacheKey = AiResponseCache.buildMealKey(
+        operation: 'meal_text', model: initialModel, language: language, thinkingLevel: thinking,
+        masterPrompt: masterPrompt, pantryContext: pantryContext, userContext: textPrompt,
       );
-    } catch (e) {
-      throw Exception(userFriendlyErrorMessage(e));
-    }
+      return await _dispatch(
+        operation: 'meal_text', overrideModel: overrideModel, effectiveMasterPrompt: masterPrompt,
+        pantryContext: pantryContext, language: language, parts: [{'text': prompt}],
+        thinkingLevel: thinking, maxOutputTokens: maxOutputTokens, cacheKey: cacheKey,
+      );
+    } catch (e) { throw Exception(userFriendlyErrorMessage(e)); }
   }
 
   @override
   Future<MealAnalysisResult> analyzeVideoFramesMeal({
     required List<Uint8List> frameBytesList, String? userNotes,
-    double? dishwareDiameterCm, double? dishDepthCm, String? dishShape,
-    String? pantryContext, String? overrideModel, DecisionGateResult? precomputedDecision,
+    double? dishwareDiameterCm, double? dishDepthCm, String? dishShape, String? pantryContext,
+    String? overrideModel, DecisionGateResult? precomputedDecision,
     String? thinkingLevel, int? maxOutputTokens, String language = 'es',
   }) async {
     if (frameBytesList.isEmpty) throw ArgumentError('frameBytesList must not be empty');
     try {
-      final initialModel = (overrideModel != null && overrideModel.trim().isNotEmpty) ? overrideModel.trim() : modelName;
-      final preparedFrames = await Future.wait(frameBytesList.take(3).map(_prepareImageBytes));
-      final decision = precomputedDecision ?? await _decisionGate.evaluatePhoto(photoBytes: preparedFrames.first, userNotes: userNotes);
-      final cachedName = await _cacheService.getOrCreateCachedContext(model: initialModel, masterPrompt: masterPrompt ?? '', pantryContext: pantryContext);
+      final frames = frameBytesList.take(3).toList();
       final prompt = GeminiResilienceHelper.buildVideoFramesUserPrompt(
-        framesCount: preparedFrames.length, userNotes: userNotes, dishwareDiameterCm: dishwareDiameterCm,
+        framesCount: frames.length, userNotes: userNotes, dishwareDiameterCm: dishwareDiameterCm,
         dishDepthCm: dishDepthCm, dishShape: dishShape, language: language,
       );
-      final parts = <Map<String, dynamic>>[
-        {'text': prompt},
-        ...preparedFrames.map((prep) => {'inlineData': {'mimeType': 'image/jpeg', 'data': base64Encode(prep)}}),
-      ];
-      final thinking = await _resolveEffectiveThinking(decision.recommendedThinkingLevel, thinkingLevel);
-      final tokens = await _resolveMaxOutputTokens(maxOutputTokens);
-      return await _executeGenerativeContent(
-        parts: parts, systemInstruction: buildSystemInstruction(masterPrompt, pantryContext, language),
-        initialModel: initialModel, thinkingLevel: thinking, maxOutputTokens: tokens, cachedContent: cachedName,
+      return await _analyzeVisual(
+        operation: 'video_frames', rawFrames: frames, prompt: prompt, userNotes: userNotes,
+        overrideModel: overrideModel, dishwareDiameterCm: dishwareDiameterCm,
+        dishDepthCm: dishDepthCm, dishShape: dishShape, pantryContext: pantryContext,
+        precomputedDecision: precomputedDecision, thinkingLevel: thinkingLevel,
+        maxOutputTokens: maxOutputTokens, language: language,
       );
-    } catch (e) {
-      throw Exception(userFriendlyErrorMessage(e));
-    }
+    } catch (e) { throw Exception(userFriendlyErrorMessage(e)); }
   }
 
-  Future<Uint8List> _prepareImageBytes(Uint8List rawBytes) =>
-      ImageProcessingService.instance.compressAndResizeAsync(rawBytes, targetMaxDimension: 768, quality: 85);
-
   Future<MealAnalysisResult> _executeGenerativeContent({
-    required List<Map<String, dynamic>> parts, required String systemInstruction,
-    required String initialModel, String? thinkingLevel, int maxOutputTokens = 16384, String? cachedContent,
+    required String operation, required List<Map<String, dynamic>> parts, required String systemInstruction,
+    required String initialModel, String? thinkingLevel, int maxOutputTokens = 16384,
+    String? cachedContent, String? mediaResolution,
   }) async {
-    final contents = [{'role': 'user', 'parts': parts}];
-    final schema = GeminiResilienceHelper.mealAnalysisSchema.toMap();
-
+    final contents = [{'role': 'user', 'parts': parts}], schema = GeminiResilienceHelper.mealAnalysisSchema.toMap();
     return await GeminiResilienceHelper.executeWithRetry<MealAnalysisResult>(
       primaryModel: initialModel, secondaryModel: GeminiVisionService.fallbackModel,
       action: (attempt, currentModel) async {
-        final timeout = resolveTimeout(currentModel);
-        final isSwitched = currentModel != initialModel;
+        final timeout = resolveTimeout(currentModel), isSwitched = currentModel != initialModel;
         final effectiveCached = isSwitched ? null : cachedContent;
         final systemMap = (effectiveCached != null && effectiveCached.isNotEmpty) ? null : {'parts': [{'text': systemInstruction}]};
         final genConfig = GeminiRestClient.buildGenerationConfig(
           model: currentModel, thinkingLevel: thinkingLevel, temperature: 1.0, maxOutputTokens: maxOutputTokens,
-          responseMimeType: 'application/json', responseSchema: schema,
+          responseMimeType: 'application/json', responseSchema: schema, mediaResolution: mediaResolution,
         );
         final buffer = StringBuffer();
         try {
           final stream = _restClient.streamGenerateContent(
             apiKey: apiKey, model: currentModel, contents: contents, systemInstruction: systemMap,
-            generationConfig: genConfig, cachedContent: effectiveCached, timeout: timeout,
+            generationConfig: genConfig, cachedContent: effectiveCached, timeout: timeout, operation: operation,
           );
-          await for (final chunk in stream.timeout(timeout)) {
-            if (chunk.isNotEmpty) buffer.write(chunk);
-          }
+          await for (final chunk in stream.timeout(timeout)) { if (chunk.isNotEmpty) buffer.write(chunk); }
         } catch (streamErr) {
           debugPrint('GeminiVisionService: SSE cut ($streamErr), fallback unary');
-          buffer.clear();
-          buffer.write(await _restClient.generateContent(
+          buffer..clear()..write(await _restClient.generateContent(
             apiKey: apiKey, model: currentModel, contents: contents, systemInstruction: systemMap,
-            generationConfig: genConfig, cachedContent: effectiveCached, timeout: timeout,
+            generationConfig: genConfig, cachedContent: effectiveCached, timeout: timeout, operation: operation,
           ));
         }
         final text = buffer.toString().trim();
         if (text.isEmpty) throw Exception('Gemini devolvió una respuesta vacía');
-        final effectiveThinking = GeminiRestClient.resolveEffectiveThinkingLevel(currentModel, thinkingLevel) ?? thinkingLevel;
         final result = MealAnalysisResult.fromJsonString(
-          text, modelUsed: currentModel, isFallback: isSwitched, thinkingLevel: effectiveThinking,
+          text, modelUsed: currentModel, isFallback: isSwitched,
+          thinkingLevel: GeminiRestClient.resolveEffectiveThinkingLevel(currentModel, thinkingLevel) ?? thinkingLevel,
         );
-        if (result.items.isEmpty && result.totalCalories == 0) {
-          throw FormatException('No se pudieron extraer alimentos del análisis estructurado: $text');
-        }
+        if (result.items.isEmpty && result.totalCalories == 0) throw FormatException('No se pudieron extraer alimentos del análisis estructurado: $text');
         return result;
       },
     );

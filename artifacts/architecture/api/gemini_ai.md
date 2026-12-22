@@ -2,7 +2,7 @@
 title: "Gemini REST API y Decision Gate"
 tipo: api_spec
 estado: activo
-fecha: 2026-12-21
+fecha: 2026-12-22
 tags: [api_spec, gemini, decision-gate, vision, streaming, cache, prompts]
 ---
 
@@ -23,7 +23,7 @@ Documentos relacionados: [Índice de API](../api_spec.md) · [Arquitectura](../a
 
 ### Niveles de pensamiento
 
-`validThinkingLevels = {AUTO, OFF, MINIMAL, LOW, MEDIUM, HIGH, XHIGH}`. `resolveEffectiveThinkingLevel` omite `thinkingConfig` cuando el nivel es `OFF`; en modelos Lite solo admite niveles explícitos distintos de `AUTO` y limita `XHIGH` a `HIGH`; los modelos de razonamiento (`gemini-3`, `gemini-4`, `pro`, `thinking`) usan `MEDIUM` por defecto; `XHIGH` solo se envía en la familia `gemini-4` y en el resto se rebaja a `HIGH`; `MINIMAL` se limita a `LOW` en modelos 3.8 y `pro`. `buildGenerationConfig` produce `temperature`, `maxOutputTokens` (16384 por defecto en visión), `responseMimeType`, `responseSchema` opcional y `thinkingConfig: { thinkingLevel }`.
+`validThinkingLevels = {AUTO, OFF, MINIMAL, LOW, MEDIUM, HIGH, XHIGH}`. `resolveEffectiveThinkingLevel` omite `thinkingConfig` cuando el nivel es `OFF`; en modelos Lite solo admite niveles explícitos distintos de `AUTO` y limita `XHIGH` a `HIGH`; los modelos de razonamiento (`gemini-3`, `gemini-4`, `pro`, `thinking`) usan `MEDIUM` por defecto; `XHIGH` solo se envía en la familia `gemini-4` y en el resto se rebaja a `HIGH`; `MINIMAL` se limita a `LOW` en modelos 3.8 y `pro`. `GeminiPayloadCodec.buildGenerationConfig` (reexpuesto por `GeminiRestClient.buildGenerationConfig`) produce `temperature` (`1.0` por defecto en flujos de visión, asesor y OCR), `maxOutputTokens` (`16384` por defecto en visión), `responseMimeType`, `responseSchema` opcional, `mediaResolution` opcional (emitido únicamente en familias `gemini-3` y `gemini-4`: `MEDIA_RESOLUTION_MEDIUM` para foto/video/sustitución y `MEDIA_RESOLUTION_HIGH` para OCR de etiquetas) y `thinkingConfig: { thinkingLevel }`.
 
 ### Preguntas del Decision Gate
 
@@ -34,11 +34,19 @@ Documentos relacionados: [Índice de API](../api_spec.md) · [Arquitectura](../a
 3. `dish_complexity` (tipo `choice`): `simple`, `medium`, `complex`, `extreme` con criterios adjuntos.
 4. `meal_category` (tipo `choice`): `breakfast`, `lunch`, `dinner`, `snack`.
 
-Las respuestas se leen del mapa `answers`, de un mapa plano `is_food`/`isFood` o del JSON embebido en el texto de `candidates`. Cualquier fallo (clave ausente, timeout, excepción) devuelve `DecisionGateResult.failOpen()` para no bloquear el registro de comidas. El resultado alimenta `recommendedThinkingLevel` y se reutiliza como `precomputedDecision` en el análisis posterior.
+Las respuestas se leen del mapa `answers` (`DecisionGateResult.fromDecisionsAnswers`), de un mapa plano `is_food`/`isFood` o del JSON embebido en el texto de `candidates`:
 
-### Caché de contexto
+- `is_food` (`noul`): lee en orden `probability`, `noul`, `score` o `value` (`>= 0.5` cuando es numérico; `_parseBool` en otro caso) y captura `confidence` numérico si está presente (o la probabilidad numérica de `is_food`).
+- `image_quality`, `dish_complexity` y `meal_category` (`choice`): prioridad `selected_option`/`selectedOption` → argmax sobre `probabilities` (iniciando en `-double.infinity`) → claves heredadas `choice`/`value`.
+- `score`: `DecisionGateResult.extractScore` extrae valores numéricos para respuestas `type: 'score'`.
 
-`GeminiCacheService` (`lib/core/services/ai/gemini_cache_service.dart`): umbral mínimo de 32768 tokens con estimación `ceil(longitud / 3.8)`; combina `masterPrompt` y `pantryContext`, firma `'${model}_${combinedContext.hashCode}'` y TTL de 60 minutos. Si el contexto no alcanza el umbral o falta la clave API, no crea caché y continúa sin ella.
+Cualquier fallo (clave ausente, timeout > 5000 ms, excepción) devuelve `DecisionGateResult.failOpen()` para no bloquear el registro de comidas. Cuando el usuario define un nivel de pensamiento manual (distinto de `AUTO`), `GeminiVisionService` omite la llamada redundante al Decision Gate y aplica dicho nivel directamente. En modo `AUTO`, el resultado alimenta `recommendedThinkingLevel` y se reutiliza como `precomputedDecision`.
+
+### Caché de contexto, caché local y telemetría
+
+- **Caché remota consciente de modelo (`GeminiCacheService`, `lib/core/services/ai/gemini_cache_service.dart`):** resuelve el umbral mínimo según el modelo (`4096` tokens en `gemini-3*`/`gemini-4*`, `2048` en `gemini-2.5*`, `32768` como respaldo) con estimación `ceil(longitud / 3.8)`. Preserva `systemInstruction` junto al contexto canónico (`masterPrompt + pantryContext`) al invocar `POST /v1beta/cachedContents`, genera firmas deterministas SHA-256 (`sha256String`) con normalización de saltos de línea y elimina de forma asíncrona (`DELETE /{name}`) cualquier caché previa sustituida. Los 5 flujos de `GeminiVisionService` usan este mecanismo manteniendo las reglas clínicas intactas.
+- **Caché local LRU (`AiResponseCache`, `lib/core/services/ai/ai_response_cache.dart`):** `LinkedHashMap` acotada a 32 entradas con TTL (30 min para comidas, 60 min para asesor dietético). Las claves se calculan con SHA-256 puro en Dart (`lib/core/services/ai/sha256_util.dart`) sobre entradas normalizadas y hashes de bytes multimedia, sin almacenar imágenes ni audios en memoria.
+- **Telemetría (`AiCacheTelemetry`, `lib/core/services/ai/ai_cache_telemetry.dart`):** ventana acotada (100 muestras) que registra `usageMetadata` de llamadas remotas (`promptTokenCount`, `cachedContentTokenCount`, `candidatesTokenCount`, `thoughtsTokenCount`, `totalTokenCount`), `usage` de `/v1beta/decisions` y aciertos/fallos de caché local. En streaming SSE solo registra una muestra al finalizar (sin doble conteo en respaldo unario).
 
 ### Esquema JSON del análisis de comida
 
@@ -49,11 +57,11 @@ Las respuestas se leen del mapa `answers`, de un mapa plano `is_food`/`isFood` o
 
 El prompt de sistema base (`baseSystemInstruction`) aplica razonamiento volumétrico causal en ES/EN antes de estimar la masa: referencias de puño, palma, pulgar y dos manos; factores de cocción para arroz/pasta (x2.5–3), merma de carnes (−20 a −25 %) y grasas ocultas (+5 a +10 g). `buildSystemPrompt({masterPrompt, pantryContext, language})` inyecta el prompt maestro y el contexto de despensa; `buildUserPrompt({userContext, dishwareDiameterCm, dishDepthCm, dishShape, language})` añade contexto del usuario, diámetro, profundidad y forma de la vajilla calibrada. `MealAnalysisResult.fromJsonString` tolera claves heredadas en español y JSON truncado.
 
-**Contexto de despensa (`PantryDao.getPantryPromptContext`):** consulta `pantry_items` con límite 40, ordenada por `is_verified_by_user DESC, is_favorite DESC, rowid DESC`, y construye la cadena `Despensa del usuario: ...` con formato `Marca Nombre (kcal/porción, P: ..g, C: ..g, F: ..g, Fib: ..g, Na: ..mg, Az: ..g | keywords)` separado por `; `.
+**Contexto de despensa (`PantryDao.getPantryPromptContext`):** consulta `pantry_items` con límite 40, ordenada de forma determinista por `is_verified_by_user DESC, is_favorite DESC, name COLLATE NOCASE ASC, id ASC` (preservando estabilidad de prefijo para caché), y construye la cadena `Despensa del usuario: ...` con formato `Marca Nombre (kcal/porción, P: ..g, C: ..g, F: ..g, Fib: ..g, Na: ..mg, Az: ..g | keywords)` separado por `; `.
 
 ### Asesor longitudinal de patrones
 
-`DietAdvisorService` (`lib/core/services/ai/diet_advisor_service.dart`) implementa `IDietAdvisorService.getDietPatternInsights({days = 7, forceRefresh = false})`. Mantiene caché en memoria por número de días con TTL de 60 minutos. Con comidas vacías o sin clave API devuelve `DietPatternInsight.fallback(days: days)`. Usa el modelo seleccionado por el usuario o `gemini-3.8-flash`, con `temperature: 0.3`, `maxOutputTokens: 4096`, `responseMimeType: application/json` y timeout de 40 s. El JSON esperado contiene `days_analyzed`, `fat_insight`, `protein_insight`, `fiber_insight`, `sodium_insight`, `visual_hand_menu`, `suggested_swaps` y `general_summary`; los bloques de código o JSON truncado se reparan con `JsonRepairHelper` antes de caer al fallback.
+`DietAdvisorService` (`lib/core/services/ai/diet_advisor_service.dart`) implementa `IDietAdvisorService.getDietPatternInsights({days = 7, forceRefresh = false})`. Usa `AiResponseCache` (TTL de 60 minutos) con huella SHA-256 determinista basada en `days|model|bodyGoal|targetCalories|meals.length|latestMealIso|totalCalRounded`, invalidando automáticamente al agregar o cambiar comidas. Con comidas vacías o sin clave API devuelve `DietPatternInsight.fallback(days: days)`. Envía la persona clínica en `systemInstruction`, usa el modelo seleccionado por el usuario o `gemini-3.8-flash` con `thinkingLevel: 'LOW'`, `temperature: 1.0`, `maxOutputTokens: 4096`, `responseMimeType: 'application/json'`, `responseSchema` y timeout de 40 s. Los bloques de código o JSON truncado se reparan con `JsonRepairHelper` antes de caer al fallback.
 
 ## Endpoints
 
@@ -64,17 +72,20 @@ Cliente: `GeminiRestClient` (`lib/core/services/ai/gemini_rest_client.dart`). Ba
 | `GET https://generativelanguage.googleapis.com/v1beta/models?key=<apiKey>&pageSize=100` | Listado de modelos disponibles con `GeminiModelService` (`lib/core/services/ai/gemini_model_service.dart`). |
 | `POST /models/{model}:generateContent` | Generación unaria. Timeout base 90 s (120 s en modo clínico). Se usa como respaldo de streaming, en el asesor dietético y en el escáner de etiquetas. La respuesta se extrae de `candidates[0].content.parts[].text`. |
 | `POST /models/{model}:streamGenerateContent?alt=sse` | Streaming SSE con cabeceras `Accept: text/event-stream` y `Cache-Control: no-cache`. El cliente procesa líneas `data:`; si el flujo se corta tras recibir fragmentos lanza error para reintentar, y si no llega ningún fragmento cae automáticamente a `generateContent` unario. |
-| `POST /decisions` | Pre-gate de visión con modelo `gemini-decision-1` y timeout de 5000 ms. Cuerpo: `{model, input: [{type: "image", mimeType: "image/jpeg", data: "<base64>"}, {type: "text", text: "Contexto del usuario: \"<notas>\"."}], questions}`. La imagen se compacta a JPEG de hasta 768 px, calidad 85 y 220 KB máximos. |
-| `POST /cachedContents` | Crea caché de contexto con timeout de 15 s. Cuerpo: `{model: "models/<model>", ttl: "<segundos>s", contents: [{role: "user", parts: [{text: "<contexto>"}]}]}`. |
+| `POST /decisions` | Pre-gate de visión con modelo `gemini-decision-2` y timeout de 5000 ms. `GeminiRestClient.postDecision` normaliza siempre `model` (incluyendo si ya viene en `body['model']` con prefijo `models/`). Cuerpo: `{model, input: [{type: "image", mimeType: "image/jpeg", data: "<base64>"}, {type: "text", text: "Contexto del usuario: \"<notas>\"."}], questions}`. La imagen se compacta a JPEG de hasta 768 px, calidad 85 y 350 KB máximos. |
+| `POST /cachedContents` | Crea caché de contexto con timeout de 15 s. Cuerpo: `{model: "models/<model>", ttl: "<segundos>s", systemInstruction: {parts: [{text: "<reglas_base>"}]}, contents: [{role: "user", parts: [{text: "<masterPrompt + pantryContext>"}]}]}`. |
 | `GET /{name}` | Consulta una caché existente por su nombre devuelto (`name`), timeout 10 s. |
 | `DELETE /{name}` | Elimina una caché remota, timeout 10 s (`purgeActiveCache`). |
 
 ### Flujos de inferencia multimodal
 
-- **Foto simple (`analyzeMealPhoto`):** recibe `rawImageBytes`, `userContext`, `overrideModel`, `overrideMasterPrompt`, `dishwareDiameterCm`, `dishDepthCm`, `dishShape`, `pantryContext`, `precomputedDecision`, `thinkingLevel`, `maxOutputTokens` y `language = 'es'`. Aplica orientación EXIF (`bakeOrientation`), omite recompresión en JPEG ya compactos (≤ 768 px) y comprime en isolate a 768 px con calidad 85 (`ImageProcessingService`, `lib/features/food_entry/services/image_processing_service.dart`). Envía las partes de texto antes de la parte `inline_data` JPEG y ejecuta el Decision Gate si no hay `precomputedDecision`.
-- **Sustitución de ingrediente (`reanalyzeWithIngredientSubstitution`):** recibe `rawImageBytes`, `currentItems`, `oldIngredient`, `newIngredient`, `userNotes`, vajilla, despensa, modelo, nivel de pensamiento, tokens y idioma; usa `buildSubstitutionUserPrompt`.
-- **Voz (`analyzeSpeechMeal`):** recibe `audioBytes`, `mimeType`, `userNotes`, `overrideModel`, `pantryContext`, `thinkingLevel`, `maxOutputTokens` y `language`. El puerto declara `mimeType = 'audio/m4a'` por defecto; `GeminiVisionService` usa `audio/mp3` si no se especifica. Usa `buildSpeechUserPrompt`.
-- **Multiángulo (`analyzeVideoFramesMeal`):** recibe `frameBytesList`, `userNotes`, vajilla, despensa, modelo, `precomputedDecision`, nivel de pensamiento, tokens y idioma. `GeminiVisionService` procesa como máximo 3 fotogramas (`frameBytesList.take(3)`), evalúa el Decision Gate sobre el primer fotograma cuando no hay decisión previa y usa `buildVideoFramesUserPrompt({framesCount, userNotes, dishwareDiameterCm, dishDepthCm, dishShape, language})`.
+Todos los flujos ordenan las partes con prefijo invariante antes del contenido volátil y los bloques `inlineData` (incluyendo el escáner OCR de etiquetas en `NutritionLabelScannerService`, que coloca `text` con `brandNote` al final antes de la imagen y usa `temperature: 1.0`, `thinkingLevel: 'LOW'` y `mediaResolution: 'MEDIA_RESOLUTION_HIGH'`).
+
+- **Foto simple (`analyzeMealPhoto`):** recibe `rawImageBytes`, `userContext`, `overrideModel`, `overrideMasterPrompt`, `dishwareDiameterCm`, `dishDepthCm`, `dishShape`, `pantryContext`, `precomputedDecision`, `thinkingLevel`, `maxOutputTokens` y `language = 'es'`. Aplica orientación EXIF (`bakeOrientation`), omite recompresión en JPEG ya compactos (≤ 768 px) y comprime en isolate a 768 px con calidad 85 (`ImageProcessingService`, `lib/features/food_entry/services/image_processing_service.dart`). Envía las partes de texto antes de `inlineData` JPEG, omite Decision Gate cuando hay nivel de pensamiento manual y consulta `AiResponseCache` + `GeminiCacheService` con `mediaResolution: 'MEDIA_RESOLUTION_MEDIUM'`.
+- **Sustitución de ingrediente (`reanalyzeWithIngredientSubstitution`):** recibe `rawImageBytes`, `currentItems`, `oldIngredient`, `newIngredient`, `userNotes`, vajilla, despensa, modelo, nivel de pensamiento, tokens y idioma; usa `buildSubstitutionUserPrompt`, `GeminiCacheService` y `mediaResolution: 'MEDIA_RESOLUTION_MEDIUM'`.
+- **Voz (`analyzeSpeechMeal`):** recibe `audioBytes`, `mimeType`, `userNotes`, `overrideModel`, `pantryContext`, `thinkingLevel`, `maxOutputTokens` y `language`. El puerto declara `mimeType = 'audio/m4a'` por defecto; `GeminiVisionService` usa `audio/mp3` si no se especifica. Usa `buildSpeechUserPrompt` y `GeminiCacheService`.
+- **Texto directo (`analyzeMealText`):** recibe `textPrompt`, `overrideModel`, `pantryContext`, `thinkingLevel`, `maxOutputTokens` y `language`. Usa `buildSpeechUserPrompt`, `GeminiCacheService` y `AiResponseCache`.
+- **Multiángulo (`analyzeVideoFramesMeal`):** recibe `frameBytesList`, `userNotes`, vajilla, despensa, modelo, `precomputedDecision`, nivel de pensamiento, tokens y idioma. `GeminiVisionService` procesa como máximo 3 fotogramas (`frameBytesList.take(3)`), evalúa el Decision Gate sobre el primer fotograma cuando no hay decisión previa ni nivel manual, y usa `buildVideoFramesUserPrompt`, `GeminiCacheService`, `AiResponseCache` y `mediaResolution: 'MEDIA_RESOLUTION_MEDIUM'`.
 - **Reanálisis con prompt libre (`reanalyzeMealWithPrompt`)** y **formateo de errores (`formatUserFriendlyError`)**: expuestos por `IAiVisionPort` y `GeminiAiVisionAdapter`.
 
 **Cola de análisis (`AnalysisQueueService`, `lib/features/food_entry/services/analysis_queue_service.dart`):** encola `AnalysisTask` con estados `queued`, `processing`, `waitingConfirmation`, `completed` y `failed`. El flujo multiángulo se inicia con `pickMultiAngleMealImages` y `enqueueMultiAngleMealAnalysis`; la tarea conserva `extraFrameBytes` y `decisionResult`, y el procesamiento invoca `analyzeVideoFramesMeal` con `frameBytesList: [bytes, ...extraFrameBytes]` y `precomputedDecision: task.decisionResult`. `DashboardFabMenu` expone la acción `Multi-Angle`/`Multi-Angulo`.

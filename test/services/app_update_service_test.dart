@@ -3,9 +3,11 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as path;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:food_tracker/core/models/github_release_model.dart';
 import 'package:food_tracker/core/services/platform/app_update_service.dart';
 import 'package:food_tracker/core/services/platform/app_installer_service.dart';
+import 'package:food_tracker/core/services/platform/releases_cache_store.dart';
 
 /// Lightweight mock HTTP client for deterministic unit testing.
 class MockHttpClient extends http.BaseClient {
@@ -289,6 +291,183 @@ void main() {
       final installer = AppInstallerService();
       final result = await installer.openWebRelease(':::invalid-uri:::');
       expect(result, isFalse);
+    });
+  });
+
+  group('GitHubReleaseModel Cache & Prerelease Tests', () {
+    test('parses prerelease flag and round-trips through fromCacheJson', () {
+      final release = GitHubReleaseModel.fromJson({
+        'tag_name': 'v1.7.0-beta.1',
+        'name': 'Beta 1',
+        'body': '### Added\n- Timeline',
+        'html_url': 'https://github.com/releases/v1.7.0-beta.1',
+        'published_at': '2026-12-22T10:00:00Z',
+        'prerelease': true,
+        'assets': [
+          {
+            'name': 'app.apk',
+            'browser_download_url': 'https://github.com/app.apk',
+            'size': 2048,
+          },
+        ],
+      });
+
+      final restored = GitHubReleaseModel.fromCacheJson(release.toJson());
+      expect(restored.tagName, equals('v1.7.0-beta.1'));
+      expect(restored.title, equals('Beta 1'));
+      expect(restored.isPrerelease, isTrue);
+      expect(restored.apkDownloadUrl, equals('https://github.com/app.apk'));
+      expect(restored.apkSizeBytes, equals(2048));
+      expect(restored.publishedAt.year, equals(2026));
+    });
+
+    test('fromCacheJson falls back publishedAt to epoch on invalid date', () {
+      final restored = GitHubReleaseModel.fromCacheJson({
+        'tag_name': 'v1.0.0',
+        'published_at': 'not-a-date',
+      });
+      expect(restored.publishedAt, equals(DateTime.fromMillisecondsSinceEpoch(0)));
+      expect(restored.isPrerelease, isFalse);
+      expect(restored.title, equals('v1.0.0'));
+    });
+  });
+
+  group('AppUpdateService fetchReleases Cache & Network Tests', () {
+    setUp(() {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      SharedPreferences.setMockInitialValues({});
+    });
+
+    String sampleReleasesJson() => json.encode([
+          {
+            'tag_name': 'v1.7.0',
+            'name': 'Release 1.7.0',
+            'body': '### Added\n- Timeline',
+            'html_url': 'https://github.com/release/1.7.0',
+            'published_at': '2026-12-22T12:00:00Z',
+            'prerelease': false,
+            'assets': [
+              {
+                'name': 'app.apk',
+                'browser_download_url': 'https://github.com/app.apk',
+                'size': 40000000,
+              },
+            ],
+          },
+        ]);
+
+    test('fetches releases on HTTP 200 and writes local cache', () async {
+      final mockClient = MockHttpClient((request) async {
+        expect(request.url.path, endsWith('/releases'));
+        expect(request.url.queryParameters['per_page'], equals('10'));
+        return http.StreamedResponse(
+          Stream.value(utf8.encode(sampleReleasesJson())),
+          200,
+        );
+      });
+
+      final service = AppUpdateService(client: mockClient);
+      final releases = await service.fetchReleases(perPage: 10);
+      final prefs = await SharedPreferences.getInstance();
+
+      expect(releases.length, equals(1));
+      expect(releases.single.tagName, equals('v1.7.0'));
+      expect(prefs.getString(ReleasesCacheStore.cacheKey), isNotEmpty);
+      expect(prefs.getInt(ReleasesCacheStore.cacheTimestampKey), isNotNull);
+    });
+
+    test('returns fresh cached releases without hitting HTTP', () async {
+      final cachedModel = GitHubReleaseModel(
+        tagName: 'v1.6.0',
+        title: 'Cached 1.6.0',
+        releaseNotes: '### Added\n- Cached note',
+        publishedAt: DateTime(2026, 12, 20),
+        htmlUrl: 'https://github.com/release/1.6.0',
+      );
+      SharedPreferences.setMockInitialValues({
+        ReleasesCacheStore.cacheKey: json.encode([cachedModel.toJson()]),
+        ReleasesCacheStore.cacheTimestampKey: DateTime.now().millisecondsSinceEpoch,
+      });
+
+      var calls = 0;
+      final mockClient = MockHttpClient((_) async {
+        calls++;
+        return http.StreamedResponse(Stream.value(utf8.encode('[]')), 200);
+      });
+
+      final service = AppUpdateService(client: mockClient);
+      final releases = await service.fetchReleases();
+
+      expect(calls, equals(0));
+      expect(releases.single.tagName, equals('v1.6.0'));
+    });
+
+    test('forceRefresh bypasses fresh cache and calls HTTP', () async {
+      final cachedModel = GitHubReleaseModel(
+        tagName: 'v1.6.0',
+        title: 'Cached',
+        releaseNotes: '',
+        publishedAt: DateTime(2026, 12, 20),
+        htmlUrl: 'https://github.com/release/1.6.0',
+      );
+      SharedPreferences.setMockInitialValues({
+        ReleasesCacheStore.cacheKey: json.encode([cachedModel.toJson()]),
+        ReleasesCacheStore.cacheTimestampKey: DateTime.now().millisecondsSinceEpoch,
+      });
+
+      var calls = 0;
+      final mockClient = MockHttpClient((_) async {
+        calls++;
+        return http.StreamedResponse(
+          Stream.value(utf8.encode(sampleReleasesJson())),
+          200,
+        );
+      });
+
+      final service = AppUpdateService(client: mockClient);
+      final releases = await service.fetchReleases(forceRefresh: true);
+
+      expect(calls, equals(1));
+      expect(releases.single.tagName, equals('v1.7.0'));
+    });
+
+    test('falls back to stale cache when network fails', () async {
+      final cachedModel = GitHubReleaseModel(
+        tagName: 'v1.6.0',
+        title: 'Stale',
+        releaseNotes: 'Notas guardadas',
+        publishedAt: DateTime(2026, 12, 1),
+        htmlUrl: 'https://github.com/release/1.6.0',
+      );
+      SharedPreferences.setMockInitialValues({
+        ReleasesCacheStore.cacheKey: json.encode([cachedModel.toJson()]),
+        ReleasesCacheStore.cacheTimestampKey:
+            DateTime.now().subtract(const Duration(hours: 2)).millisecondsSinceEpoch,
+      });
+
+      final mockClient = MockHttpClient((_) async {
+        throw const SocketException('Offline');
+      });
+
+      final service = AppUpdateService(client: mockClient);
+      final releases = await service.fetchReleases();
+
+      expect(releases.single.tagName, equals('v1.6.0'));
+    });
+
+    test('returns empty list on HTTP 404 and rethrows HTTP 500 with empty cache', () async {
+      final notFoundClient = MockHttpClient(
+        (_) async => http.StreamedResponse(Stream.value(utf8.encode('{}')), 404),
+      );
+      expect(await AppUpdateService(client: notFoundClient).fetchReleases(), isEmpty);
+
+      final errorClient = MockHttpClient(
+        (_) async => http.StreamedResponse(Stream.value(utf8.encode('err')), 500),
+      );
+      expect(
+        () => AppUpdateService(client: errorClient).fetchReleases(),
+        throwsA(isA<HttpException>()),
+      );
     });
   });
 }

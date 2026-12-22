@@ -3,9 +3,11 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:food_tracker/core/interfaces/app_update_service_interface.dart';
 import 'package:food_tracker/core/models/github_release_model.dart';
+import 'releases_cache_store.dart';
 
 /// Service responsible for checking GitHub Releases for updates and
 /// streaming binary APK downloads to the local cache directory.
@@ -16,28 +18,31 @@ class AppUpdateService implements IAppUpdateService {
   final http.Client _client;
   final String _repository;
   final Future<Directory> Function()? _baseDirectoryProvider;
+  final ReleasesCacheStore _cacheStore;
 
   static const String defaultRepository = 'VICTOREB13/App-Food-Tracker';
   static const String defaultUserAgent = 'VictorEngineer-FoodTracker';
+  static const Duration _requestTimeout = Duration(seconds: 12);
 
   AppUpdateService({
     http.Client? client,
     String repository = defaultRepository,
     Future<Directory> Function()? baseDirectoryProvider,
+    Future<SharedPreferences> Function()? prefsProvider,
   })  : _client = client ?? http.Client(),
         _repository = repository,
-        _baseDirectoryProvider = baseDirectoryProvider;
+        _baseDirectoryProvider = baseDirectoryProvider,
+        _cacheStore = ReleasesCacheStore(prefsProvider: prefsProvider);
+
+  Map<String, String> get _githubHeaders => const {
+        'Accept': 'application/vnd.github.v3+json',
+        'User-Agent': defaultUserAgent,
+      };
 
   @override
   Future<GitHubReleaseModel?> checkLatestRelease() async {
     final uri = Uri.parse('https://api.github.com/repos/$_repository/releases/latest');
-    final response = await _client.get(
-      uri,
-      headers: {
-        'Accept': 'application/vnd.github.v3+json',
-        'User-Agent': defaultUserAgent,
-      },
-    );
+    final response = await _client.get(uri, headers: _githubHeaders);
 
     if (response.statusCode == 200) {
       final dynamic decoded = json.decode(response.body);
@@ -53,6 +58,51 @@ class AppUpdateService implements IAppUpdateService {
         'Error al consultar actualizaciones en GitHub (HTTP ${response.statusCode})',
         uri: uri,
       );
+    }
+  }
+
+  @override
+  Future<List<GitHubReleaseModel>> fetchReleases({
+    int perPage = 15,
+    bool forceRefresh = false,
+  }) async {
+    final cached = await _cacheStore.read();
+    if (!forceRefresh &&
+        cached.isNotEmpty &&
+        _cacheStore.isFresh(cached.cachedAt)) {
+      return cached.releases;
+    }
+
+    final uri = Uri.parse(
+      'https://api.github.com/repos/$_repository/releases?per_page=$perPage',
+    );
+    try {
+      final response = await _client
+          .get(uri, headers: _githubHeaders)
+          .timeout(_requestTimeout);
+
+      if (response.statusCode == 200) {
+        final dynamic decoded = json.decode(response.body);
+        if (decoded is! List) return cached.releases;
+        final releases = <GitHubReleaseModel>[];
+        for (final entry in decoded) {
+          if (entry is Map<String, dynamic>) {
+            releases.add(GitHubReleaseModel.fromJson(entry));
+          }
+        }
+        await _cacheStore.write(releases);
+        return List.unmodifiable(releases);
+      }
+      if (response.statusCode == 404) {
+        return const [];
+      }
+      throw HttpException(
+        'Error al obtener historial de versiones (HTTP ${response.statusCode})',
+        uri: uri,
+      );
+    } catch (_) {
+      if (cached.isNotEmpty) return cached.releases;
+      rethrow;
     }
   }
 

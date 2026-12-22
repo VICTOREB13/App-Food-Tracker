@@ -165,5 +165,31 @@ abstract class AppLocalizationsSettings extends AppLocalizationsProfile {
   String get widgetActionQuickMeal;
   String get widgetActionWater;
   List<String> get weekDaysLetters;
+
+  String get changelogTimelineTitle;
+  String get changelogTimelineSubtitle;
+  String get viewChangelogAction;
+  String get changelogSectionAdded;
+  String get changelogSectionChanged;
+  String get changelogSectionFixed;
+  String get changelogSectionRemoved;
+  String get changelogSectionSecurity;
+  String get changelogSectionOther;
+  String get changelogCurrentBadge;
+  String get changelogNewBadge;
+  String get changelogPrereleaseBadge;
+  String get changelogFilterAll;
+  String get changelogFilterStable;
+  String get changelogEmptyTitle;
+  String get changelogLoadError;
+  String get changelogRetryAction;
+  String get changelogOfflineNotice;
+  String get changelogTechnicalDetails;
+  String get changelogSha256Label;
+  String get changelogCopiedChecksum;
+  String get changelogCopyChecksumTooltip;
+  String get changelogNoNotes;
+  String get changelogInstallAction;
+  String get changelogOpenGitHubAction;
 }
 

@@ -165,5 +165,31 @@ abstract class AppLocalizationsEsSettings extends AppLocalizationsEsProfile {
   @override String get widgetActionQuickMeal => 'RÁPIDA';
   @override String get widgetActionWater => '+250ML';
   @override List<String> get weekDaysLetters => const ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+
+  @override String get changelogTimelineTitle => 'Historial de Versiones';
+  @override String get changelogTimelineSubtitle => 'Cambios y novedades';
+  @override String get viewChangelogAction => 'Ver cambios';
+  @override String get changelogSectionAdded => 'Añadido';
+  @override String get changelogSectionChanged => 'Cambiado';
+  @override String get changelogSectionFixed => 'Corregido';
+  @override String get changelogSectionRemoved => 'Eliminado';
+  @override String get changelogSectionSecurity => 'Seguridad';
+  @override String get changelogSectionOther => 'Notas';
+  @override String get changelogCurrentBadge => 'Instalada';
+  @override String get changelogNewBadge => 'Nueva';
+  @override String get changelogPrereleaseBadge => 'Beta';
+  @override String get changelogFilterAll => 'Todas';
+  @override String get changelogFilterStable => 'Estables';
+  @override String get changelogEmptyTitle => 'Sin versiones';
+  @override String get changelogLoadError => 'No se pudieron cargar las versiones.';
+  @override String get changelogRetryAction => 'Reintentar';
+  @override String get changelogOfflineNotice => 'Mostrando versiones guardadas.';
+  @override String get changelogTechnicalDetails => 'Detalles Técnicos';
+  @override String get changelogSha256Label => 'SHA-256';
+  @override String get changelogCopiedChecksum => 'Checksum copiado';
+  @override String get changelogCopyChecksumTooltip => 'Copiar SHA-256';
+  @override String get changelogNoNotes => 'Sin notas en esta versión.';
+  @override String get changelogInstallAction => 'Instalar';
+  @override String get changelogOpenGitHubAction => 'GitHub';
 }
 

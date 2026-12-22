@@ -103,7 +103,7 @@ void main() {
         expect(request.headers['x-goog-api-key'], equals('AIzaSyValidKey'));
 
         final reqBody = jsonDecode(request.body) as Map<String, dynamic>;
-        expect(reqBody['model'], equals('gemini-decision-1'));
+        expect(reqBody['model'], equals('gemini-decision-2'));
         final input = reqBody['input'] as List<dynamic>;
         expect(input.first['type'], equals('image'));
         expect(input.first['mimeType'], equals('image/jpeg'));
@@ -304,6 +304,34 @@ void main() {
       expect(result.isFood, isTrue);
       expect(result.isPass, isTrue);
       expect(result.reason, contains('excedido'));
+    });
+
+    test('fromDecisionsAnswers parses official probability, selected_option, argmax probabilities, and score', () {
+      final official = DecisionGateResult.fromDecisionsAnswers({
+        'is_food': {'type': 'noul', 'probability': 0.94},
+        'image_quality': {'type': 'choice', 'selected_option': 'HIGH'},
+        'dish_complexity': {
+          'type': 'choice',
+          'probabilities': {'simple': 0.05, 'medium': 0.25, 'complex': 0.65, 'extreme': 0.05},
+        },
+        'meal_category': {
+          'type': 'choice',
+          'probabilities': {'breakfast': 0.1, 'lunch': 0.8, 'dinner': 0.1},
+          'choice': 'dinner',
+        },
+      });
+
+      expect(official.isFood, isTrue);
+      expect(official.confidence, equals(0.94));
+      expect(official.toJson()['confidence'], equals(0.94));
+      expect(official.imageQuality, equals('high'));
+      expect(official.dishComplexity, equals('complex'));
+      expect(official.mealCategory, equals('lunch'));
+      expect(official.recommendedThinkingLevel, equals('HIGH'));
+
+      expect(DecisionGateResult.extractScore({'type': 'score', 'score': 0.78}), equals(0.78));
+      expect(DecisionGateResult.extractScore({'type': 'score', 'value': '4.5'}), equals(4.5));
+      expect(DecisionGateResult.extractScore({'type': 'score'}), isNull);
     });
   });
 }

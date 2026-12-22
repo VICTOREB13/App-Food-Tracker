@@ -16,6 +16,12 @@ abstract interface class IAppUpdateService {
   /// Returns `null` if the repository has no releases or if network is offline.
   Future<GitHubReleaseModel?> checkLatestRelease();
 
+  /// Fetches published releases from GitHub Releases API with local TTL caching.
+  Future<List<GitHubReleaseModel>> fetchReleases({
+    int perPage = 15,
+    bool forceRefresh = false,
+  });
+
   /// Compares semantic versions, returning `true` if [latestTag] is newer than [currentVersion].
   /// Cleans leading 'v'/'V' and metadata suffixes like '+1'.
   bool isUpdateAvailable(String currentVersion, String latestTag);

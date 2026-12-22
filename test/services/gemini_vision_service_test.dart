@@ -1,7 +1,44 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:food_tracker/core/services/ai/ai_cache_telemetry.dart';
+import 'package:food_tracker/core/services/ai/ai_response_cache.dart';
+import 'package:food_tracker/core/services/ai/decision_gate_service.dart';
+import 'package:food_tracker/core/services/ai/gemini_rest_client.dart';
 import 'package:food_tracker/core/services/ai/gemini_vision_service.dart';
+import 'package:food_tracker/features/food_entry/services/image_processing_service.dart';
+
+class _PassThroughImageProcessor extends Fake implements ImageProcessingService {
+  @override
+  Future<Uint8List> compressAndResizeAsync(
+    Uint8List bytes, {
+    int targetMaxDimension = 768,
+    int quality = 85,
+  }) async =>
+      bytes;
+}
+
+class _SpyDecisionGate extends Fake implements DecisionGateService {
+  int callCount = 0;
+
+  @override
+  Future<DecisionGateResult> evaluatePhoto({
+    required Uint8List photoBytes,
+    String? userNotes,
+  }) async {
+    callCount++;
+    return const DecisionGateResult(
+      isFood: true,
+      imageQuality: 'high',
+      dishComplexity: 'simple',
+      mealCategory: 'lunch',
+    );
+  }
+}
 
 void main() {
   group('GeminiVisionService Model, Timeout and System Instruction Tests', () {
@@ -160,6 +197,79 @@ void main() {
         () => service.analyzeVideoFramesMeal(frameBytesList: const []),
         throwsArgumentError,
       );
+    });
+
+    test('manual thinkingLevel skips DecisionGate, sends mediaResolution, and hits AiResponseCache', () async {
+      var httpCalls = 0;
+      Map<String, dynamic>? lastRequestBody;
+      final telemetry = AiCacheTelemetry();
+      final responseCache = AiResponseCache();
+      final spyGate = _SpyDecisionGate();
+
+      final mockClient = MockClient.streaming((request, bodyStream) async {
+        httpCalls++;
+        final bodyBytes = await bodyStream.toBytes();
+        lastRequestBody = jsonDecode(utf8.decode(bodyBytes)) as Map<String, dynamic>;
+        final payload = jsonEncode({
+          'razonamiento_volumetrico': 'Plato de 26cm con pollo',
+          'plato': 'Pollo a la plancha',
+          'items': [
+            {
+              'alimento': 'Pollo a la plancha',
+              'gramos_estimados': 150,
+              'calorias': 240,
+              'proteinas_g': 42,
+              'carbohidratos_g': 0,
+              'grasas_g': 6,
+            }
+          ],
+        });
+        final sse = 'data: ${jsonEncode({
+          'candidates': [
+            {'content': {'parts': [{'text': payload}]}}
+          ],
+          'usageMetadata': {'promptTokenCount': 800, 'cachedContentTokenCount': 400},
+        })}\n\ndata: [DONE]\n\n';
+        return http.StreamedResponse(Stream.fromIterable([utf8.encode(sse)]), 200);
+      });
+
+      final service = GeminiVisionService(
+        apiKey: 'AIzaSyTest',
+        restClient: GeminiRestClient(client: mockClient, telemetry: telemetry),
+        decisionGate: spyGate,
+        responseCache: responseCache,
+        telemetry: telemetry,
+        imageProcessor: _PassThroughImageProcessor(),
+      );
+      final photo = Uint8List.fromList([0xFF, 0xD8, 0xFF, 0xE0, 10, 20]);
+
+      final first = await service.analyzeMealPhoto(
+        rawImageBytes: photo,
+        userContext: 'Sin sal extra',
+        thinkingLevel: 'HIGH',
+        maxOutputTokens: 16384,
+      );
+      final second = await service.analyzeMealPhoto(
+        rawImageBytes: photo,
+        userContext: 'Sin sal extra',
+        thinkingLevel: 'HIGH',
+        maxOutputTokens: 16384,
+      );
+
+      expect(spyGate.callCount, equals(0));
+      expect(httpCalls, equals(1));
+      expect(telemetry.localCacheMisses, equals(1));
+      expect(telemetry.localCacheHits, equals(1));
+      expect(identical(first, second), isTrue);
+
+      final genConfig = lastRequestBody?['generationConfig'] as Map<String, dynamic>;
+      expect(genConfig['temperature'], equals(1.0));
+      expect(genConfig['mediaResolution'], equals('MEDIA_RESOLUTION_MEDIUM'));
+      expect(genConfig['thinkingConfig'], equals({'thinkingLevel': 'HIGH'}));
+
+      final parts = (lastRequestBody?['contents'] as List<dynamic>).first['parts'] as List<dynamic>;
+      expect(parts.first['text'], isA<String>());
+      expect(parts.last['inlineData'], isA<Map<String, dynamic>>());
     });
   });
 }

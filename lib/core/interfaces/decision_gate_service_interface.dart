@@ -9,6 +9,7 @@ class DecisionGateResult {
   final String mealCategory;
   final bool failOpen;
   final String? reason;
+  final double? confidence;
 
   const DecisionGateResult({
     required this.isFood,
@@ -17,9 +18,10 @@ class DecisionGateResult {
     required this.mealCategory,
     this.failOpen = false,
     this.reason,
+    this.confidence,
   });
 
-  /// Deterministic fail-open constructor on network timeout (>2500ms), error, or missing BYOK key.
+  /// Deterministic fail-open constructor on network timeout (>5000ms), error, or missing BYOK key.
   factory DecisionGateResult.failOpen({String? reason}) => DecisionGateResult(
         isFood: true,
         imageQuality: 'high',
@@ -43,15 +45,22 @@ class DecisionGateResult {
   factory DecisionGateResult.fromDecisionsAnswers(Map<String, dynamic> answers) {
     final isFoodAns = answers['is_food'];
     bool isFood = true;
+    double? confidence;
     if (isFoodAns is Map<String, dynamic>) {
-      final noul = isFoodAns['noul'];
-      final val = isFoodAns['value'];
-      if (noul is num) {
-        isFood = noul.toDouble() >= 0.5;
-      } else if (val is num) {
-        isFood = val.toDouble() >= 0.5;
-      } else if (noul != null || val != null) {
-        isFood = _parseBool(noul ?? val);
+      final raw = isFoodAns['probability'] ??
+          isFoodAns['noul'] ??
+          isFoodAns['score'] ??
+          isFoodAns['value'];
+      if (raw is num) {
+        final probability = raw.toDouble();
+        isFood = probability >= 0.5;
+        confidence = probability;
+      } else if (raw != null) {
+        isFood = _parseBool(raw);
+      }
+      final explicitConfidence = isFoodAns['confidence'];
+      if (explicitConfidence is num) {
+        confidence = explicitConfidence.toDouble();
       }
     }
 
@@ -61,7 +70,18 @@ class DecisionGateResult {
       dishComplexity: _extractChoice(answers['dish_complexity'], 'medium'),
       mealCategory: _extractChoice(answers['meal_category'], 'meal'),
       failOpen: false,
+      confidence: confidence,
     );
+  }
+
+  /// Extracts a numeric score from a `type: 'score'` Decisions API answer payload.
+  static double? extractScore(dynamic answer) {
+    if (answer is num) return answer.toDouble();
+    if (answer is! Map<String, dynamic>) return null;
+    final raw = answer['score'] ?? answer['value'] ?? answer['probability'];
+    if (raw is num) return raw.toDouble();
+    if (raw is String) return double.tryParse(raw.trim());
+    return null;
   }
 
   static bool _parseBool(dynamic val) {
@@ -81,16 +101,17 @@ class DecisionGateResult {
 
   static String _extractChoice(dynamic answer, String fallback) {
     if (answer is! Map<String, dynamic>) return fallback;
-    final direct = answer['choice'] ?? answer['value'];
-    if (direct is String && direct.trim().isNotEmpty) {
-      return direct.trim().toLowerCase();
+    final selected = answer['selected_option'] ?? answer['selectedOption'];
+    if (selected is String && selected.trim().isNotEmpty) {
+      return selected.trim().toLowerCase();
     }
     final probs = answer['probabilities'];
     if (probs is Map<String, dynamic> && probs.isNotEmpty) {
       String? bestKey;
-      double bestScore = -1.0;
+      double bestScore = -double.infinity;
       for (final entry in probs.entries) {
-        final score = (entry.value is num) ? (entry.value as num).toDouble() : -1.0;
+        if (entry.value is! num) continue;
+        final score = (entry.value as num).toDouble();
         if (score > bestScore) {
           bestScore = score;
           bestKey = entry.key;
@@ -99,6 +120,10 @@ class DecisionGateResult {
       if (bestKey != null && bestKey.trim().isNotEmpty) {
         return bestKey.trim().toLowerCase();
       }
+    }
+    final direct = answer['choice'] ?? answer['value'];
+    if (direct is String && direct.trim().isNotEmpty) {
+      return direct.trim().toLowerCase();
     }
     return fallback;
   }
@@ -110,6 +135,7 @@ class DecisionGateResult {
         'meal_category': mealCategory,
         'fail_open': failOpen,
         if (reason != null) 'reason': reason,
+        if (confidence != null) 'confidence': confidence,
       };
 
   bool get isPass => isFood && imageQuality != 'low';

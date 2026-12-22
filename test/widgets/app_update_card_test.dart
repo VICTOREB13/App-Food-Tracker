@@ -17,6 +17,13 @@ class _FakeUpdateService implements IAppUpdateService {
   Future<GitHubReleaseModel?> checkLatestRelease() async => releaseToReturn;
 
   @override
+  Future<List<GitHubReleaseModel>> fetchReleases({
+    int perPage = 15,
+    bool forceRefresh = false,
+  }) async =>
+      releaseToReturn != null ? [releaseToReturn!] : const [];
+
+  @override
   bool isUpdateAvailable(String currentVersion, String latestTag) => updateAvailable;
 
   @override
