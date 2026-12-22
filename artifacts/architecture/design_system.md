@@ -1,204 +1,174 @@
 ---
+title: Sistema de Diseño
 tipo: design_system
 proyecto: App_Food_Tracker
 estado: activo
-tags: [proyecto, design-system, ui-ux, design-tokens, living-doc]
+fecha: 2026-12-21
+tags: [proyecto, design-system, tokens, componentes, vsa, accesibilidad]
 ---
 
+# Sistema de Diseño
 
-# 🎨 Especificación de Diseño: Victor Engineer - Food Tracker (v1.4.4)
+Sistema visual de Victor Engineer - Food Tracker para móvil, escritorio y web. Los tokens se definen en `lib/core/services/theme/theme_manager.dart` (`ThemeManager`, `AppColors`, `AppTheme`) y los componentes viven en la arquitectura Vertical Slice: primitivas compartidas en `lib/core/ui/components/` y widgets específicos en `lib/features/<slice>/widgets/`.
 
-Documento maestro de interfaz de usuario (UI), experiencia de usuario (UX), sistema de tokens visuales y animaciones fluidas para la aplicación móvil y de escritorio **Victor Engineer - Food Tracker**.
+Documentos relacionados: [Visión general](../project_overview.md) · [Arquitectura](./architecture.md) · [Especificación de API y datos](./api_spec.md).
 
----
+## Tokens
 
-## 🏛️ 1. Filosofía de Diseño y Principios Rectores
+### Modos y persistencia
 
-1. **Local-First & Cero Latencia:** Toda la navegación, lectura de historial y visualización de macros es inmediata (< 16 ms / 60-120 fps) mediante SQLite en modo WAL. La conectividad solo se usa durante la llamada de visión a Gemini Flash o al consultar la API de códigos de barras.
-2. **Claridad Visual Bento-Grid:** Densidad balanceada con tarjetas squircle (radio uniforme de 20 px), contraste suave y micro-indicadores visuales circulares (anillos de progreso).
-3. **Animaciones con Física Orgánica:** Transiciones elásticas (`Curves.easeOutBack`) inspiradas en microinteracciones táctiles modernas, acompañadas de respuesta háptica (`HapticFeedback.lightImpact`).
-4. **Identidad de Marca Victor Engineer:** Integración de los modos *Obsidian Zinc* (oscuro por defecto) y *Crisp Zinc* (claro), manteniendo el acento carmesí corporativo `#EF4444` complementado con una paleta funcional para macronutrientes.
-5. **Cero Deprecaciones y API Moderna:** Migración absoluta de `.withOpacity(...)` a `.withValues(alpha: ...)`.
+`ThemeManager` es un `ChangeNotifier` singleton con `ThemeMode.dark` como valor inicial. Persiste la preferencia en `SharedPreferences` bajo la clave `preferred_theme_mode` con los valores `dark` (por defecto), `light` y `system`; expone `loadTheme()`, `setThemeMode(mode)` y `toggleTheme()`. `AppColors.isDark(context)` consulta `Theme.of(context).brightness` para resolver todos los colores dependientes del tema.
 
----
+### Paleta base (oscuro / claro)
 
-## 🎨 2. Sistema de Tokens y Fundamentos Visuales
+| Token | Oscuro | Claro | Uso |
+| --- | --- | --- | --- |
+| `AppColors.background(context)` | `#09090B` | `#FAFAFA` | Fondo de scaffold y AppBar |
+| `AppColors.surface(context)` | `#121215` | `#FFFFFF` | Tarjetas, hojas y campos rellenos |
+| `AppColors.surfaceSubtle(context)` | `#18181B` | `#F4F4F5` | Superficies elevadas, snackbars y fondos de contraste |
+| `AppColors.border(context)` | `#27272A` | `#E4E4E7` | Bordes de 1 px y divisores |
+| `AppColors.textPrimary(context)` | `#FAFAFA` | `#09090B` | Títulos y cuerpo principal |
+| `AppColors.textSecondary(context)` | `#A1A1AA` | `#71717A` | Texto de apoyo y etiquetas |
+| `AppColors.textMuted(context)` | `#71717A` | `#A1A1AA` | Metadatos y texto terciario |
 
-### 2.1. Paleta de Colores
+### Colores de marca y semántica nutricional
 
-#### Tema Oscuro — Obsidian Zinc (Predeterminado)
-* **Background Primario:** `#09090B` (Zinc 950 ultraprofundo)
-* **Superficie / Tarjetas (Card Surface):** `#121215` (Zinc 900 personalizado / Elevación 1)
-* **Superficie Elevada (Modals / Dock / Popups):** `#18181B` (Elevación 2)
-* **Bordes y Divisores:** `#27272A` (Zinc 800, 1px con opacidad sutil)
-* **Texto Principal:** `#FAFAFA` (Zinc 50)
-* **Texto Secundario / Muted:** `#A1A1AA` (Zinc 400)
-* **Acento Primario (Victor Engineer):** `#EF4444` (Carmesí Oficial)
-* **Acento Hover / Activo:** `#F87171` (Rojo 400)
+| Constante | Hex | Semántica |
+| --- | --- | --- |
+| `AppColors.primary`, `primaryLight`, `crimson` | `#EF4444` | Acento carmesí de marca, foco y acciones principales |
+| `AppColors.primaryDark` | `#991B1B` | Variante profunda del acento |
+| `AppColors.calories`, `proteinCoral` | `#EF4444` | Calorías y alertas de proteína |
+| `AppColors.caloriesFlame` | `#F97316` | Llama y progreso calórico |
+| `AppColors.protein` | `#10B981` | Macronutriente proteína y éxito |
+| `AppColors.carbs` | `#F59E0B` | Macronutriente carbohidratos |
+| `AppColors.carbsAmber` | `#EAB308` | Matiz ámbar de carbohidratos |
+| `AppColors.fat` | `#0EA5E9` | Macronutriente grasas |
+| `AppColors.fatSapphire` | `#3B82F6` | Matiz zafiro de grasas |
+| `AppColors.water` | `#06B6D4` | Hidratación |
+| `AppColors.success` | `#10B981` | Confirmaciones y estados cumplidos |
+| `AppColors.portion` | `#8B5CF6` | Porciones y vajilla calibrada |
 
-#### Tema Claro — Crisp Zinc
-* **Background Primario:** `#FAFAFA` (Zinc 50)
-* **Superficie / Tarjetas (Card Surface):** `#FFFFFF` (Blanco puro con sombra difusa sutil)
-* **Superficie Elevada:** `#F4F4F5` (Zinc 100)
-* **Bordes y Divisores:** `#E4E4E7` (Zinc 200)
-* **Texto Principal:** `#09090B` (Zinc 950)
-* **Texto Secundario / Muted:** `#71717A` (Zinc 500)
-* **Acento Primario (Victor Engineer):** `#EF4444`
+**Reglas de color:** los colores dependientes del tema se obtienen siempre con helpers de `AppColors`; los colores semánticos de macros se aplican de forma consistente en tarjetas, chips y gráficos; la opacidad se aplica con `.withValues(alpha: ...)` y no con el método obsoleto `.withOpacity(...)`.
 
-#### Paleta Semántica de Macronutrientes y Salud
-* **Calorías / Energía (Flame):** `#F97316` (Naranja fuego) / Contenedor: `#F973161A`
-* **Proteína (Chicken / Muscle):** `#EF4444` (Rojo coral suave) / Contenedor: `#EF44441A`
-* **Carbohidratos (Wheat / Grain):** `#EAB308` (Ámbar dorado) / Contenedor: `#EAB3081A`
-* **Grasas (Avocado / Lipid):** `#3B82F6` (Azul zafiro) / Contenedor: `#3B82F61A`
-* **Hidratación (Agua):** `#06B6D4` (Cian eléctrico)
-* **Meta Cumplida / Estado Positivo:** `#10B981` (Verde esmeralda)
+### Tipografía
 
----
+- **Títulos y cifras:** `GoogleFonts.outfit` en `displayLarge` y `displayMedium` (peso `bold`) y `titleLarge`/`titleMedium` (peso `w600`), con `textPrimary`.
+- **Cuerpo y controles:** `GoogleFonts.inter` en `bodyLarge` (`textPrimary`), `bodyMedium` (`textSecondary`), `bodySmall` (`textMuted`), etiquetas de chips a 12 px y snackbars a 13 px.
+- Las cifras métricas animadas usan `VeAnimatedCounter`; los títulos de pantalla son cortos y directos.
 
-### 2.2. Tipografía y Marca
+### Espaciado, radios y elevación
 
-* **Identidad de Marca & Logotipo (`Satoshi`):**
-  * Tipografía geométrica sans-serif moderna utilizada exclusivamente en el imagotipo y logotipo oficial "Victor Engineer".
-  * Pesos Canónicos: Bold (700) y Black (900) con tracking óptico negativo sutil (-0.02em).
-  * En Flutter se renderiza vectorialmente a través de `VeLogo` (`lib/widgets/common/ve_logo.dart`) mediante curvas Bézier canónicas y trazados SVG embebidos sin dependencias de fuentes externas del sistema operativo.
-* **Display & Métricas Numéricas (`Outfit`):**
-  * Números calóricos principales: `Outfit`, Bold (700), 38–44 sp, `tabularFigures`.
-  * Títulos de sección: `Outfit`, SemiBold (600), 18–22 sp.
-  * Etiquetas de macros: `Outfit`, Medium (500), 14–16 sp.
-* **Cuerpo de Texto y Datos (`Inter`):**
-  * Descripciones de platos, notas, ingredientes: `Inter`, Regular (400), 13–15 sp.
-  * Botones y píldoras de navegación: `Inter`, Medium (500), 12–14 sp.
-  * Badges, fechas y micro-textos: `Inter`, Regular/Medium, 10–11 sp.
+| Token / regla | Valor |
+| --- | --- |
+| Padding de página | 16 px |
+| Separación entre tarjetas y bloques | 12 px |
+| Radio de tarjeta (`AppColors.cardRadius`) | 20 px |
+| Radio de píldora (`AppColors.pillRadius`) | 32 px |
+| Radio de contenedor de icono (`AppColors.iconRadius`) | 14 px |
+| Radio de campo de texto | 10 px |
+| Radio de snackbar | 12 px |
+| Radio de chip | 8 px |
+| Bordes | 1 px con `AppColors.border`; foco de input con `AppColors.primary` a 1.5 px |
+| Elevación | 0 en tarjetas y AppBar; separación por borde y contraste de superficie |
+| Divisores | 1 px, `thickness: 1`, `space: 1` |
 
----
+**Temas Material (`AppTheme.darkTheme` / `AppTheme.lightTheme`):**
 
-### 2.3. Espaciado, Radios y Elevaciones
+- `ColorScheme`: `primary #EF4444`, `secondary #10B981`, `secondaryContainer #26EF4444`, `surface` según tema, `error #EF4444`, `onPrimary` blanco y `onSurface` con `textPrimary`.
+- `CardThemeData`: color `surface`, radio 20, borde 1 px y elevación 0.
+- `AppBarTheme`: fondo igual al scaffold, `elevation: 0`, `scrolledUnderElevation: 0`, título alineado a la izquierda e iconos en `textPrimary`.
+- `InputDecorationTheme`: relleno en `surface`, padding horizontal 16 / vertical 14, radio 10 y borde enfocado `#EF4444` de 1.5 px.
+- `SnackBarThemeData`: flotante, fondo `#18181B`, borde de 1 px, radio 12, texto Inter 13 px claro y acción `#EF4444`.
+- `ChipThemeData`: fondo transparente, selección `#26EF4444`, borde de 1 px, radio 8, sin marca de verificación y etiqueta Inter 12 px.
 
-* **Radio de Tarjetas (Bento Cards):** `20.0 px`.
-* **Radio de Píldoras / Floating Dock:** `32.0 px` (Cápsula continua).
-* **Radio de Icon Containers:** `14.0 px`.
-* **Padding de Pantalla:** Horizontal `16.0 px`, Vertical `12.0 px`.
-* **Separación entre Tarjetas (Grid Gap):** `12.0 px`.
-* **Bordes:** 1px sólido `#27272A` en tema oscuro; `#E4E4E7` en tema claro.
+### Movimiento e interacción
 
----
+- `VeBounceable` aporta escala elástica al presionar (`scaleFactor` 0.96, 110 ms, `Curves.easeInOut`); las acciones táctiles clave disparan `HapticFeedback.lightImpact`.
+- `VeAnimatedCounter` interpola cambios numéricos y `VeLoadingRing` comunica operaciones en curso.
+- Las transiciones usan controladores breves (110 ms en `VeBounceable`, 280 ms en `DashboardFabMenu`) y se mantiene una sola acción protagonista por pantalla.
 
-## 📱 3. Catálogo de Pantallas Maestras (< 300 LoC)
+## Componentes
 
-### 3.1. Dashboard Principal (`DashboardScreen` - 294 LoC)
-- **Header Superior (`VeAppBar`):** Marca `VE FoodTracker`, racha de días, accesos directos a `MetricsScreen`, `UserProfileScreen` y `SettingsScreen`.
-- **Selector Semanal (`WeekCalendarStrip`):** Días del calendario centrados en el día activo con indicadores de cumplimiento calórico.
-- **Tarjeta Hero de Calorías (`CaloriesHeroRing` & `DailyCalorieSummaryCard`):** Anillo de progreso animado con calorías restantes y consumidas.
-- **Bento de Macronutrientes (`MacroBentoCard`):** Desglose equilibrado en tres columnas para Proteínas, Carbohidratos y Grasas.
-- **Feed de Comidas por Categoría (`MealSectionCard`):** Secciones organizadas para Desayuno, Almuerzo, Cena y Snacks.
-- **Speed-Dial FAB (`DashboardFabMenu`):** Menú 2x3 con física elástica `Curves.easeOutBack`.
+### Primitivas compartidas (`lib/core/ui/components/`)
 
-### 3.2. Detalle y Edición de Comida (`MealDetailScreen` - 287 LoC)
-- **Tarjeta de Imagen (`MealImageCard`):** Miniatura del plato o selector de cámara/galería.
-- **Fila de Macros (`MealMacroChipsRow`):** Chips de macronutrientes interactivos.
-- **Formulario de Comida (`MealFormFields`):** Selector de categoría, nombre y notas.
-- **Lista de Ingredientes (`FoodItemsListCard`):** Edición atómica y diálogo `FoodItemEditorDialog`.
+| Archivo | Componente | Rol |
+| --- | --- | --- |
+| `lib/core/ui/components/ve_card.dart` | Superficie de tarjeta | Contenedor base con padding de 16 px, radio 20, borde de 1 px en `AppColors.border` y ripple carmesí cuando recibe `onTap`. |
+| `lib/core/ui/components/ve_app_bar.dart` | Barra superior | Encabezado con título, subtítulo opcional, `VeLogo` opcional, acciones y fondo del scaffold. |
+| `lib/core/ui/components/ve_bounceable.dart` | Envoltorio táctil | Feedback de escala al presionar (`scaleFactor` 0.96, 110 ms, `Curves.easeInOut`). |
+| `lib/core/ui/components/ve_animated_counter.dart` | Contador animado | Presenta cifras de calorías y macros con transición suave. |
+| `lib/core/ui/components/ve_loading_ring.dart` | Anillo de carga | Indicador de progreso y estados de espera de análisis. |
+| `lib/core/ui/components/ve_logo.dart` | Marca | Isotipo SVG de Victor Engineer - Food Tracker con tamaño, radio, sombra y fondo transparente configurables. |
+| `lib/core/ui/components/confirmation_dialog.dart` | Diálogo de confirmación | Confirmaciones destructivas con acción principal y cancelar. |
+| `lib/core/ui/components/macro_indicator_chip.dart` | Chip de macro | Indicador compacto con color semántico de macronutriente. |
+| `lib/core/ui/components/barcode_scanner_dialog.dart` | Escáner de código de barras | Modal de captura y búsqueda de productos. |
+| `lib/core/ui/components/components.dart` | Barril | Exporta las primitivas compartidas. |
 
-### 3.3. Configuración y Ajustes (`SettingsScreen` - 262 LoC)
-- **Gestión de Modelos Gemini (`GeminiModelSelectorCard`):** Selector reactivo con introspección dinámica de la API.
-- **Credenciales USDA (`UsdaApiKeyCard`):** Entrada cifrada de API Key para USDA FoodData Central.
-- **Clave API Gemini (`ApiKeyInputCard`):** Almacenamiento seguro BYOK.
-- **Metas Diarias (`DailyGoalsCard`):** Ajuste de calorías y macronutrientes.
-- **Mantenimiento y Respaldo (`DatabaseMaintenanceCard`, `BackupCard`):** Operaciones de `VACUUM` y respaldo JSON v2.
+### Componentes por slice
 
-### 3.4. Perfil Nutricional & Onboarding (`UserProfileScreen` - 238 LoC)
-- **Entrada Biométrica (`BiometricInputsCard`):** Peso, altura, edad y sexo biológico.
-- **Actividad y Pasos (`ActivityGoalSelectorCard`):** Multiplicadores de estilo de vida y pasos diarios.
-- **Resumen Metabólico (`MetabolicSummaryBentoCard`):** Cálculo instantáneo de TMB y TDEE mediante fórmula Mifflin-St Jeor.
+**Dashboard (`lib/features/dashboard/`)**
 
-### 3.5. Métricas y Analíticas (`MetricsScreen` - 198 LoC)
-- **Tendencia de Peso (`WeightTrendBentoCard`):** Gráfico interactivo a 60 FPS dibujado con `WeightLineChartPainter` (curvas Bézier, gradiente de área y líneas meta).
-- **Adherencia Calórica (`CalorieComplianceBentoCard`):** Gráficos de barras y ratios de cumplimiento.
-- **Distribución de Macros (`MacroDistributionBentoCard`):** Porcentajes relativos vs metas del usuario.
-- **Racha y Consistencia (`StreakComplianceBentoCard`):** Historial semanal de registro continuo.
-- **Registro Rápido de Peso (`QuickWeightEntryDialog`):** Modal con validación numérica y protección anti-NaN.
+- Vistas y control: `dashboard.view.dart`, `dashboard_header.view.dart`, `dashboard_bento_grid.view.dart`, `dashboard.controller.dart`.
+- Widgets: `widgets/calories_hero_ring.dart` (anillo principal de calorías), `widgets/daily_calorie_summary_card.dart`, `widgets/macro_bento_card.dart`, `widgets/meal_section_card.dart`, `widgets/dashboard_fab_menu.dart` (menú `+`: foto con IA, galería, voz, video multiángulo `Multi-Angle`/`Multi-Angulo`, código de barras, registro manual, comida rápida, agua rápida y recomendación «¿Qué comer?»), `widgets/week_calendar_strip.dart`, `widgets/streak_badge.dart`, `widgets/date_selector_bar.dart`, `widgets/fasting_window_bento_card.dart`, `widgets/what_to_eat_banner_card.dart`, `widgets/voice_meal_recording_dialog.dart`, `widgets/quick_meal_dialog.dart`, `widgets/analysis_progress_banner.dart`, `widgets/api_key_prompt_dialog.dart`.
+- Recomendaciones (`widgets/recommendations/`): `what_to_eat_sheet.dart`, `recommendation_sheet_header.dart`, `recommendation_dish_card.dart`, `recommendation_diagnostic_card.dart`, `recommendation_budget_summary.dart`, `category_selector_bar.dart`, `ai_diet_pattern_sheet.dart`.
 
----
+**Registro de comidas (`lib/features/food_entry/`)**
 
-## ⚡ 4. Speed-Dial Flotante y Coreografía de Microinteracciones
+- Vistas y control: `food_entry.view.dart`, `food_entry.controller.dart`, `meal_detail.view.dart`, `dishware_settings.view.dart`.
+- Widgets: `widgets/meal_image_picker.dart`, `widgets/meal_image_card.dart`, `widgets/meal_form_fields.dart`, `widgets/meal_macro_chips_row.dart`, `widgets/meal_micronutrient_chips_row.dart`, `widgets/food_items_list_card.dart`, `widgets/food_item_editor_dialog.dart`, `widgets/meal_detail_actions.dart`, `widgets/meal_save_button.dart`, `widgets/meal_ai_validation_chips.dart`, `widgets/meal_ai_reanalyze_button.dart`, `widgets/meal_analysis_pacing.dart`, `widgets/food_search_suggestions_list.dart`, `widgets/food_image_viewer_dialog.dart`.
 
-1. **Estado Cerrado:** Botón circular con icono `+` y acento carmesí `#EF4444`.
-2. **Apertura:** Rotación de 45° a cruz `✕` en 280 ms con `Curves.fastOutSlowIn`.
-3. **Despliegue del Grid:** Panel squircle con interpolación combinada de escala (`0.85 -> 1.0`) y rebote elástico `Curves.easeOutBack`.
-4. **Acciones 2x3:**
-   - 📸 **Foto IA:** Cámara con guías de encuadre para análisis con Gemini.
-   - 🖼️ **Galería:** Selección de imagen del carrete.
-   - 🏷️ **Código de Barras:** Escáner con búsqueda en cascada USDA + Open Food Facts.
-   - ✍️ **Registro Manual:** Inserción guiada con autocompletado en despensa local.
-   - 💧 **+250ml Agua:** Incremento instantáneo sin modales intermedios.
-   - ⚡ **Comida Rápida:** Diálogo express de calorías estimadas.
+**Biometría y métricas (`lib/features/biometrics_weight/`)**
 
----
+- Vistas y control: `metrics.view.dart`, `biometrics_weight.view.dart`, `biometrics_weight.controller.dart`.
+- Widgets: `widgets/weight_trend_bento_card.dart`, `widgets/weight_line_chart_painter.dart`, `widgets/weight_history_bento_card.dart`, `widgets/weight_chart_render_utils.dart`, `widgets/weekly_digest_card.dart`, `widgets/streak_compliance_bento_card.dart`, `widgets/quick_weight_entry_dialog.dart`, `widgets/quick_weight_adjuster_row.dart`, `widgets/macro_distribution_bento_card.dart`, `widgets/clinical_export_dialog.dart`, `widgets/calorie_compliance_bento_card.dart`.
 
-## 💻 5. Estructura Real del Código en Flutter
+**Ajustes, perfil y onboarding (`lib/features/settings_profile/`)**
 
-```
-lib/
-├── controllers/
-│   ├── meal_controller.dart
-│   └── settings_controller.dart
-├── models/
-│   ├── daily_goals.dart
-│   ├── food_item.dart
-│   ├── gemini_model_info.dart
-│   ├── meal.dart
-│   ├── model_sanitizer.dart
-│   ├── pantry_item.dart
-│   ├── usda_food_item.dart
-│   ├── user_profile.dart
-│   └── weight_log.dart
-├── screens/
-│   ├── dashboard_screen.dart          # 294 LoC
-│   ├── meal_detail_screen.dart        # 287 LoC
-│   ├── metrics_screen.dart            # 198 LoC
-│   ├── settings_screen.dart           # 262 LoC
-│   └── user_profile_screen.dart       # 238 LoC
-├── services/
-│   ├── backup_service.dart
-│   ├── barcode_lookup_service.dart
-│   ├── database_service.dart
-│   ├── gemini_model_service.dart
-│   ├── gemini_vision_service.dart
-│   ├── image_processing_service.dart
-│   ├── metabolic_calculator.dart
-│   ├── open_food_facts_service.dart
-│   ├── secure_storage_service.dart
-│   ├── theme_manager.dart
-│   └── usda_food_data_service.dart
-└── widgets/
-    ├── common/                        # VeAppBar, VeCard, VeLogo, etc.
-    ├── dashboard/                     # CaloriesHeroRing, Bento, FAB Menu, etc.
-    ├── meal_detail/                   # ImageCard, ChipsRow, FormFields, etc.
-    ├── metrics/                       # WeightTrendBento, WeightLineChartPainter, etc.
-    ├── profile/                       # BiometricInputsCard, MetabolicSummary, etc.
-    └── settings/                      # GeminiModelSelector, UsdaApiKeyCard, etc.
-```
+- Vistas y control: `settings_profile.view.dart`, `user_profile.view.dart`, `onboarding.view.dart`, `settings_profile.controller.dart`.
+- Ajustes (`widgets/`): `gemini_model_selector_card.dart`, `model_picker_bottom_sheet.dart`, `usda_api_key_card.dart`, `api_key_input_card.dart`, `daily_goals_card.dart`, `database_maintenance_card.dart`, `backup_card.dart`, `app_update_card.dart`, `in_app_update_dialog.dart`, `json_file_picker_dialog.dart`, `language_selector_card.dart`, `photo_pruning_card.dart`, `storage_mode_card.dart`, `settings_navigation_card.dart`.
+- Onboarding (`widgets/onboarding/`): `onboarding_welcome_step.dart`, `onboarding_goal_step.dart`, `onboarding_biometrics_step.dart`, `onboarding_activity_step.dart`, `onboarding_bottom_nav.dart`.
+- Perfil (`widgets/profile/`): `biometric_inputs_card.dart`, `activity_goal_selector_card.dart`, `metabolic_summary_bento_card.dart`, `metabolic_stat_tile.dart`, `master_prompt_bento_trigger.dart`, `master_prompt_bottom_sheet.dart`, `body_goal_option_tile.dart`, `activity_level_option_tile.dart`.
 
----
+**Despensa (`lib/features/pantry_inventory/`)**
 
-## 📋 6. Checklist de Validación Visual Certificado
+- Vistas y control: `pantry_inventory.view.dart`, `pantry_inventory.controller.dart`.
+- Widgets: `widgets/pantry_item_editor_dialog.dart`, `widgets/pantry_consumption_dialog.dart`.
 
-- [x] Carga de tipografías `Outfit` e `Inter` en `pubspec.yaml` mediante `google_fonts`.
-- [x] Implementación semántica de temas `ThemeManager` (*Obsidian Zinc* y *Crisp Zinc*).
-- [x] Sustitución del 100% de llamadas `.withOpacity` por `.withValues(alpha: ...)`.
-- [x] Renderizado de `CaloriesHeroRing` animado y `MacroBentoCard` de tres columnas.
-- [x] Selector horizontal semanal `WeekCalendarStrip` con centrado automático.
-- [x] `DashboardFabMenu` con física elástica `Curves.easeOutBack`.
-- [x] Trazador vectorial acelerado por hardware `WeightLineChartPainter` a 60 FPS.
-- [x] Descomposición de las 5 pantallas maestras cumpliendo la directriz < 300 LoC.
-- [x] Bento Card de Ayuno Intermitente colapsable `FastingWindowBentoCard` (~44px compact pill, full expansion sin solapamiento).
-- [x] Modal acotado `WhatToEatSheet` con `SafeArea`, cabecera fija con botón de cierre `X` y `maxHeight: 0.85`.
-- [x] Selector nativo SAF `JsonFilePickerDialog` para respaldos JSON con previsualización reactiva.
-- [x] Widgets nativos Android 2x2 y 4x2 con `<FrameLayout>` certificados libres de `InflateException`.
-- [x] Revestimiento táctil elástico `VeBounceable` con escala 0.96 y física de resorte en botones de acción.
-- [x] Interpolación continua de métricas con `VeAnimatedCounter` a 60/120 FPS.
-- [x] Diálogo reactivo `InAppUpdateDialog` con visualización de changelog, barra de progreso continua y canal nativo.
-- [x] Pulido visual ADB: eliminación de flecha atrás en Dashboard (`automaticallyImplyLeading: false`), etiquetas de despensa sin truncamiento, y `RESUMEN SEMANAL` responsivo sin elipsis.
-- [x] Saneamiento modular: 100% de la base de código respetando estrictamente el límite < 300 LoC.
+**Ayuno intermitente (`lib/features/fasting_tracker/`)**
 
+- Vistas y control: `fasting_tracker.view.dart`, `fasting_tracker.controller.dart`; el resumen diario se presenta en el Dashboard mediante `widgets/fasting_window_bento_card.dart`.
 
+**Respaldo (`lib/features/data_backup/`)**
+
+- Vistas y control: `data_backup.view.dart`, `data_backup.controller.dart`; las acciones de entrada y salida se agrupan en `lib/features/settings_profile/widgets/backup_card.dart`.
+
+### Reglas de composición
+
+- **Bento grid:** `dashboard_bento_grid.view.dart` compone tarjetas de radio 20 con borde 1 px y separación de 12 px; cada tarjeta tiene una única idea dominante y una jerarquía de tres niveles como máximo (cifra, etiqueta, detalle).
+- **Pantallas:** cada vista de slice coordina su controlador y delega la presentación en widgets de `widgets/`; las primitivas visuales compartidas solo residen en `lib/core/ui/components/`.
+- **Tema:** los widgets leen colores con `AppColors.*(context)` y nunca duplican literales hexadecimales dependientes del tema.
+- **Estados:** carga con `VeLoadingRing` o `analysis_progress_banner.dart`, vacío con mensaje y acción siguiente, error con una frase clara y acción de reintento.
+
+### Microcopy (lenguaje llano)
+
+- **Palabras prohibidas en la interfaz:** «holístico», «sinergia», «paradigma», «vanguardia», «viaje digital», «desbloquea el potencial», «solución integral», «catalizador», «experiencia transformadora», «empoderamiento», «revolucionario».
+- **Encabezados:** máximo 5 palabras directas. **Subtítulos:** una sola línea.
+- **CTA:** 1–2 palabras físicas y accionables («Guardar», «Eliminar», «Reintentar», «Agregar», «Abrir»).
+- **Errores:** una frase clara sin jerga técnica ni signos de exclamación; indican qué pasó y cómo continuar.
+- **Localización:** todo texto visible pasa por `AppLocalizations` (`lib/l10n/app_localizations.dart`) en español o inglés; no se codifican cadenas de UI en widgets.
+
+### Presupuesto de código y estructura VSA
+
+- Máximo **300 líneas** por archivo en slices VSA (`lib/features/<slice>/`) y vistas/widgets de UI; máximo **500 líneas** en archivos generales.
+- Convención Micro-MVC por slice: `<slice>.view.dart`, `<slice>.controller.dart`, `<slice>.model.dart`, `<slice>.dart` (barril) y pruebas co-localizadas `<slice>_test.dart`.
+- Cuando una vista o widget se aproxima al límite, se extraen subwidgets a `lib/features/<slice>/widgets/`; las primitivas reutilizables entre slices se promueven a `lib/core/ui/components/`.
+- Los widgets de presentación no ejecutan consultas SQL ni llamadas HTTP directas; delegan en controladores y puertos.
+
+### Accesibilidad y adaptabilidad (320–360 dp)
+
+- **Anchos estrechos:** las vistas deben ser operables desde 320 dp y verse completas en 360 dp; usar layouts fluidos y envolver filas de chips con `Wrap` en lugar de alturas fijas.
+- **Objetivos táctiles:** al menos 48 × 48 dp en botones, chips interactivos e iconos de acción, con `VeBounceable` como envoltorio de feedback cuando corresponda.
+- **Texto escalable:** soportar escalado de texto del sistema sin recortar etiquetas ni desbordar tarjetas; permitir salto de línea en títulos y valores.
+- **Contraste:** `textPrimary`, `textSecondary` y `textMuted` se combinan sobre `background`, `surface` o `surfaceSubtle`; el estado nunca depende solo del color (los chips de macros incluyen nombre y valor).
+- **Semántica:** iconos sin texto llevan `tooltip` o `Semantics.label`; los anillos y gráficos (`CaloriesHeroRing`, `WeightLineChartPainter`) exponen una descripción textual del dato.
+- **Zonas seguras:** respetar `SafeArea` en encabezados, hojas modales y menús flotantes; evitar contenido bajo la barra de gestos o el notch.

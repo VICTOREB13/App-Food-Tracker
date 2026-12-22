@@ -1,211 +1,211 @@
 ---
+title: Changelog
 tipo: changelog
-proyecto: App_Food_Tracker
-version: v1
 estado: activo
-fecha: 2026-11-15
-tags: [proyecto, changelog, versiones]
+fecha: 2026-12-21
+tags: [changelog, releases, trazabilidad, food-tracker, flutter]
 ---
 
-# 📜 Registro de Cambios (Changelog) - Victor Engineer Food Tracker
+# Changelog
 
-Todos los cambios notables de este proyecto se documentarán en este archivo.
-El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/) y este proyecto se adhiere a [Semantic Versioning](https://semver.org/lang/es/).
+Todos los cambios notables de **Victor Engineer - Food Tracker** se documentan en este archivo.
 
----
+El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/) y este proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
----
+- Sin cambios pendientes.
 
 ## [1.5.4] - 2026-12-07
 
-### Gemini Decisions `/v1beta/decisions`, AUTO Thinking Fix, Inference Accuracy & Multi-Angle Photo Capture
-- **Gemini Decisions (`POST /v1beta/decisions`) & `AUTO` Thinking Mode**:
-  - Updated `GeminiRestClient.postDecision` to call the real `POST /v1beta/decisions` endpoint with `gemini-decision-1` multimodal `input` + typed `questions` (`is_food`, `image_quality`, `dish_complexity`, `meal_category`) and `DecisionGateResult.fromDecisionsAnswers` parsing (`answers` map), eliminating silent `failOpen()` fallbacks to `MEDIUM`.
-  - Extended `DecisionGateService` timeout to `5000ms` and skipped redundant JPEG re-encoding when input bytes are already compact (`<= 220 KB`).
-  - Normalized `gemini-3.1-pro` -> `gemini-3.1-pro-preview` and clamped `XHIGH` -> `HIGH` on Gemini 3.x models (reserving `XHIGH` for Gemini 4) in `GeminiRestClient` and `GeminiModelService` to prevent non-retriable `HTTP 400 INVALID_ARGUMENT` errors.
-  - Preserved `thinkingLevel` display alongside fallback labels in `MealAiValidationChips._formatTelemetry`.
-- **Meal Inference Accuracy, Image Pipeline & Context Wiring**:
-  - Added EXIF orientation baking (`img.bakeOrientation`) in `ImageProcessingService.compressAndResize` and short-circuited re-encoding for already-compact `<= 768px` JPEGs; switched `pickAndSaveMealImage` to `compressAndResizeAsync`.
-  - Wired `precomputedDecision` reuse in `AnalysisQueueService` -> `GeminiVisionService.analyzeMealPhoto` (preventing duplicate Decision Gate calls) and propagated `dishDepthCm`, `dishShape`, `maxOutputTokens`, `thinkingLevel`, and `language` across photo, text, voice, speech, substitution, and re-analysis entrypoints.
-  - Added `justificacion_visual` to `mealAnalysisSchema.items`, aligned `fallbackModel` to `gemini-3.6-flash`, flagged `isPartial = true` when `JsonRepairHelper.repair` salvages truncated JSON, and removed duplicate unary retries.
-  - Prevented false comma/qualifier splitting of single dishes in `MealDecomposer` (`isPreparationQualifier`) and `MealAnalysisResult`.
-  - Fixed `UsdaFoodItem.toFoodItem()` 100g normalization (`nutrientsPer100g`) and preserved `fiber`/`sodium` across `FoodSearchCoordinator` and `toPantryItem()`; bounded `PantryDao.getPantryPromptContext()` to `LIMIT 40` verified/favorite items with micronutrients.
-- **Multi-Angle Photo Capture (2–3 Angles) & Voice Config Alignment**:
-  - Activated `DashboardFabMenu.onVideoScan` in `DashboardView` as a 2–3 angle multi-photo scan (`pickMultiAngleMealImages`) routed through `AnalysisQueueService.enqueueMultiAngleMealAnalysis` -> `GeminiVisionService.analyzeVideoFramesMeal` (capped at 3 frames, wired with Decision Gate, `thinkingLevel`, `maxOutputTokens`, and EN/ES prompts, zero SQLite schema changes).
-  - Updated `VoiceMealRecordingDialog` to honor saved `selectedModel`, `masterPrompt`, `pantryContext`, `thinkingLevel`, `maxOutputTokens`, `language`, and time-inferred `mealType`.
-- **Planning Cleanup**:
-  - Purged obsolete plans (`implementation_plan_v1_4_6.md`, `prj_app_food_tracker_especificacion_mejoras_motor_inferencia.md`), updated `implementation_plan.md` and `task.md` for `v1.5.4`, and pruned `implementation_plan_v1_6_0.md` (deferring `VeFloatingBottomDock`, Wavelogs audio, and onboarding wheels/pre-permissions to `v1.7.0`).
+### Added
+- **Gemini Decisions (`POST /v1beta/decisions`) y modo de pensamiento `AUTO`:**
+  - `GeminiRestClient.postDecision` invoca el endpoint real `POST /v1beta/decisions` con `input` multimodal de `gemini-decision-1` y `questions` tipadas (`is_food`, `image_quality`, `dish_complexity`, `meal_category`), con parseo mediante `DecisionGateResult.fromDecisionsAnswers` (mapa `answers`), eliminando los fallbacks silenciosos de `failOpen()` a `MEDIUM`.
+  - `MealAiValidationChips._formatTelemetry` conserva la visualización de `thinkingLevel` junto a las etiquetas de fallback.
+  - `mealAnalysisSchema.items` incorpora `justificacion_visual`.
+- **Captura multiángulo de fotos (2–3 ángulos) y alineación de configuración de voz:**
+  - Activado `DashboardFabMenu.onVideoScan` en `DashboardView` como escaneo multifoto de 2–3 ángulos (`pickMultiAngleMealImages`), enrutado por `AnalysisQueueService.enqueueMultiAngleMealAnalysis` hacia `GeminiVisionService.analyzeVideoFramesMeal` (hasta 3 fotogramas, con Decision Gate, `thinkingLevel`, `maxOutputTokens` y prompts EN/ES, sin cambios en el esquema SQLite).
+  - `VoiceMealRecordingDialog` respeta los valores guardados de `selectedModel`, `masterPrompt`, `pantryContext`, `thinkingLevel`, `maxOutputTokens`, `language` y `mealType` inferido por hora.
 
----
+### Changed
+- **Decisión multimodal y precisión de inferencia:**
+  - `DecisionGateService` amplía su timeout a `5000ms` y omite la recodificación JPEG redundante cuando los bytes de entrada ya son compactos (`<= 220 KB`).
+  - `ImageProcessingService.compressAndResize` añade el horneado de orientación EXIF (`img.bakeOrientation`) y cortocircuita la recodificación de JPEG ya compactos (`<= 768px`); `pickAndSaveMealImage` pasa a `compressAndResizeAsync`.
+  - `AnalysisQueueService` reutiliza `precomputedDecision` en `GeminiVisionService.analyzeMealPhoto` (evitando llamadas duplicadas al Decision Gate) y propaga `dishDepthCm`, `dishShape`, `maxOutputTokens`, `thinkingLevel` y `language` en los puntos de entrada de foto, texto, voz, habla, sustitución y reanálisis.
+  - `fallbackModel` se alinea con `gemini-3.6-flash`, se marca `isPartial = true` cuando `JsonRepairHelper.repair` rescata JSON truncado y se eliminan reintentos unarios duplicados.
+  - **Alcance diferido a `v1.7.0`:** se depuraron planes obsoletos y se pospusieron `VeFloatingBottomDock`, el audio de Wavelogs y el onboarding con ruedas y pre-permisos.
+
+### Fixed
+- **Normalización de modelos Gemini 3.x:**
+  - `GeminiRestClient` y `GeminiModelService` normalizan `gemini-3.1-pro` a `gemini-3.1-pro-preview` y limitan `XHIGH` a `HIGH` en modelos Gemini 3.x (reservando `XHIGH` para Gemini 4) para evitar errores no reintentables `HTTP 400 INVALID_ARGUMENT`.
+- **Descomposición de alimentos y datos USDA/despensa:**
+  - `MealDecomposer` (`isPreparationQualifier`) y `MealAnalysisResult` evitan la separación falsa por comas o calificadores en platos individuales.
+  - `UsdaFoodItem.toFoodItem()` normaliza por `100g` (`nutrientsPer100g`); se preservan `fiber`/`sodium` en `FoodSearchCoordinator` y `toPantryItem()`; `PantryDao.getPantryPromptContext()` se acota a `LIMIT 40` elementos verificados/favoritos con micronutrientes.
 
 ## [1.5.3] - 2026-11-17
 
-### AI Inference Resilience, Dynamic Thinking AUTO Mode, Ultra-Dense Bilingual Master Prompt & Longitudinal Diet Pattern Engine
-- **Inference Engine Resilience & Socket Fail-Safe**:
-  - Sanitized Google AI Studio `models/` prefix across `GeminiRestClient`, `GeminiModelService`, and `GeminiResilienceHelper`, fixing broken reasoning model detection and extending timeout budgets to 180s for thinking models.
-  - Dynamically reconfigured generation payloads inside the retry loop: automatically purges `thinkingConfig` and `cachedContent` on fallback to Lite models, eliminating HTTP 400 `INVALID_ARGUMENT` errors.
-  - Added resilient socket and stream disconnect detection (`OS error 10054`, `broken pipe`, `empty response`) with exponential backoff and random jitter.
-- **Dynamic Thinking `AUTO` Mode**:
-  - Added `AUTO` thinking level option in Settings and inference pipeline.
-  - In `AUTO` mode, dynamically derives reasoning effort (`LOW`, `MEDIUM`, `HIGH`, `XHIGH`) directly from `DecisionGateResult` complexity evaluated by `gemini-decision-1`.
-- **Persistent Inference Telemetry & Clean Model Selector**:
-  - Saved enriched analysis payload (`analysis.toMap()`) to SQLite, preserving `model_used`, `is_fallback`, `thinking_level`, and `razonamiento_volumetrico` across navigation transitions in `MealDetailView`.
-  - Added `GeminiModelInfo.hasUsefulDescription` to eliminate triple subtitle/title/id redundancy in the model selector.
-- **Ultra-Dense Bilingual Master Prompt (ES/EN) with Complete Nutrition**:
-  - Compressed base system prompt to an ultra-dense, causal format (< 15 lines) explicitly demanding all nutrients stored by the app: `alimento`, `gramos_estimados`, `calorias`, `proteinas_g`, `carbohidratos_g`, `grasas_g`, `fibra_g`, `sodio_mg`, `azucar_g`, plus `razonamiento_volumetrico`, `plato`, `porcentaje_certeza`, and `margen_error_kcal`.
-  - Added native English counterpart (`baseSystemInstructionEn`) and parameterized language selection (`String language = 'es'`).
-  - Unified metabolic goals and macro distribution in `MetabolicPromptGenerator`, eliminating duplicated protein/carb/fat lines.
-- **Longitudinal Diet Pattern Recommendation Engine ("What Should I Eat Today?")**:
-  - Created `DietPatternInsight` model and `DietAdvisorService` to query SQLite logs over 7, 14, and 30 days, detecting dietary patterns (fats/frying, strength protein deficit, fiber, sodium excess).
-  - Built interactive Dark Bento `AiDietPatternSheet` with period selector, visual hand-portion system (fist, palm, thumb), practical food swaps, and local market snacks (Farmatodo).
-  - Integrated quick-access triggers in `WhatToEatSheet` and `RecommendationDiagnosticCard`.
-  - Independent multi-window caching (`Map<int, ...>`) and resilient JSON syntax recovery via `JsonRepairHelper`.
+### Added
+- **Modo de pensamiento dinámico `AUTO`:**
+  - Nueva opción de nivel de pensamiento `AUTO` en Ajustes y en el pipeline de inferencia.
+  - En modo `AUTO`, el esfuerzo de razonamiento (`LOW`, `MEDIUM`, `HIGH`, `XHIGH`) se deriva dinámicamente de la complejidad de `DecisionGateResult`, evaluada por `gemini-decision-1`.
+- **Motor de recomendaciones por patrones dietéticos longitudinales («¿Qué debería comer hoy?»):**
+  - Nuevos modelos `DietPatternInsight` y `DietAdvisorService` para consultar los registros de SQLite en ventanas de 7, 14 y 30 días y detectar patrones dietéticos (grasas/frituras, déficit proteico para fuerza, fibra, exceso de sodio).
+  - Hoja interactiva Dark Bento `AiDietPatternSheet` con selector de período, sistema visual de porciones con la mano (puño, palma, pulgar), sustituciones prácticas de alimentos y snacks de mercado local (Farmatodo).
+  - Disparadores de acceso rápido integrados en `WhatToEatSheet` y `RecommendationDiagnosticCard`.
+  - Caché independiente por ventana (`Map<int, ...>`) y recuperación resiliente de sintaxis JSON mediante `JsonRepairHelper`.
+- **Master Prompt bilingüe (ES/EN) ultradenso con nutrición completa:**
+  - Prompt de sistema base comprimido a formato causal ultradenso (< 15 líneas) que exige todos los nutrientes almacenados por la app: `alimento`, `gramos_estimados`, `calorias`, `proteinas_g`, `carbohidratos_g`, `grasas_g`, `fibra_g`, `sodio_mg`, `azucar_g`, además de `razonamiento_volumetrico`, `plato`, `porcentaje_certeza` y `margen_error_kcal`.
+  - Contraparte nativa en inglés (`baseSystemInstructionEn`) y selección de idioma parametrizada (`String language = 'es'`).
 
-
----
+### Changed
+- **Resiliencia del motor de inferencia y protección contra cortes de socket:**
+  - Saneamiento del prefijo `models/` de Google AI Studio en `GeminiRestClient`, `GeminiModelService` y `GeminiResilienceHelper`, corrigiendo la detección de modelos de razonamiento y ampliando los timeouts a 180 s para modelos con pensamiento.
+  - Reconfiguración dinámica de los payloads de generación dentro del bucle de reintentos: se purgan automáticamente `thinkingConfig` y `cachedContent` al caer a modelos Lite, eliminando errores `HTTP 400 INVALID_ARGUMENT`.
+  - Detección resiliente de desconexiones de socket y stream (`OS error 10054`, `broken pipe`, `empty response`) con backoff exponencial y jitter aleatorio.
+- **Telemetría persistente de inferencia y selector de modelos limpio:**
+  - Guardado del payload de análisis enriquecido (`analysis.toMap()`) en SQLite, preservando `model_used`, `is_fallback`, `thinking_level` y `razonamiento_volumetrico` entre transiciones de navegación en `MealDetailView`.
+  - `GeminiModelInfo.hasUsefulDescription` elimina la triple redundancia de subtítulo/título/id en el selector de modelos.
+  - `MetabolicPromptGenerator` unifica metas metabólicas y distribución de macros, eliminando líneas duplicadas de proteínas/carbohidratos/grasas.
 
 ## [1.5.2] - 2026-11-16
 
-### Voice Mode, Bento Typography, Image Persistence, Telemetry & Thinking Levels
-- **Voice Mode & Text-Based Meal Analysis**:
-  - Implemented `GeminiVisionService.analyzeMealText` and `GeminiRestClient.generateContent` for direct textual meal inference with structured JSON schema.
-  - Eliminated `dummyAudioBytes` and fake MP3 payloads in `VoiceMealRecordingDialog`, resolving error 400 Bad Request on text descriptions.
-  - Provided dual ingestion path supporting text descriptions and real microphone input.
-- **Bento Typography & Syllable Overflow Prevention**:
-  - Wrapped macro labels in `MacroBentoCard` and `MealDetailView` with `FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(..., maxLines: 1))`.
-  - Prevented awkward hyphenation/word-splitting of "Carbohydrates" / "Carbohidratos" across narrow mobile screen resolutions.
-- **Permanent Image Storage & Link Resilience**:
-  - Routed photo persistence prioritarily to `getApplicationDocumentsDirectory()` (`appDocDir.path/Pictures/FoodTracker/images/`).
-  - Deprecated `Directory.systemTemp` as primary fallback to prevent Android OS cache clearance during background app suspension.
-- **Reactive Dashboard Auto-Refresh**:
-  - Linked `AnalysisQueueService` with `DashboardController.instance.loadDashboardData()` and `FoodEntryController.instance.loadMeals()` on `completed` and `failed` task events.
-  - Auto-refreshes daily calorie summaries, macro gauges, and meal timeline immediately upon AI completion without manual pull-to-refresh.
-- **Master Prompt Dark Bento Redesign**:
-  - Redesigned `MasterPromptBottomSheet` to match the Dark Bento visual hierarchy of the model picker.
-  - Structured into modular Bento cards for Biometrics, Energy Expenditure (BMR/TDEE), Calorie Budget, and Macronutrients with thematic chips, tabs (Bento Summary vs. Editor), and one-tap clipboard copy.
-- **Inference Telemetry & Model Transparency**:
-  - Added `modelUsed`, `isFallback`, and `thinkingLevel` fields to `MealAnalysisResult` and persisted them in `ai_breakdown_json`.
-  - Rendered informative telemetry badges in `MealDetailView` and meal cards (`Gemini 4 Hydrogen · Esfuerzo: Medio` or `Fallback: Gemini 2.5 Flash · Esfuerzo: Bajo`).
-- **User-Configurable Reasoning Effort & Context Budget**:
-  - Added thinking level selector chips (`OFF`, `LOW`, `MEDIUM`, `HIGH`, `XHIGH`) in AI model settings, strictly avoiding "CLINICAL" and using single clear "OFF" action.
-  - Added generation token limit selector (`4k`, `8k`, `16k` max output tokens).
-  - Dynamic reactive context window meter displaying active payload (~2.1k / 1024k tokens = 0.2%).
-  - Guaranteed user's own API key usage for `DecisionGateService` (`gemini-decision-1`).
+### Added
+- **Modo de voz y análisis de comidas por texto:**
+  - `GeminiVisionService.analyzeMealText` y `GeminiRestClient.generateContent` para inferencia textual directa de comidas con esquema JSON estructurado.
+  - Doble vía de ingreso: descripciones de texto y entrada real de micrófono.
+- **Telemetría de inferencia y transparencia de modelo:**
+  - Campos `modelUsed`, `isFallback` y `thinkingLevel` en `MealAnalysisResult`, persistidos en `ai_breakdown_json`.
+  - Insignias informativas de telemetría en `MealDetailView` y tarjetas de comida (`Gemini 4 Hydrogen · Esfuerzo: Medio` o `Fallback: Gemini 2.5 Flash · Esfuerzo: Bajo`).
+- **Esfuerzo de razonamiento y presupuesto de contexto configurables:**
+  - Chips selectores de nivel de pensamiento (`OFF`, `LOW`, `MEDIUM`, `HIGH`, `XHIGH`) en Ajustes de modelo IA, sin usar «CLINICAL» y con una única acción clara «OFF».
+  - Selector de límite de tokens de generación (`4k`, `8k`, `16k` tokens máximos de salida).
+  - Medidor reactivo de ventana de contexto que muestra el payload activo (~2.1k / 1024k tokens = 0.2%).
+  - Uso garantizado de la clave API propia del usuario para `DecisionGateService` (`gemini-decision-1`).
 
----
+### Changed
+- **Rediseño Dark Bento del Master Prompt:**
+  - `MasterPromptBottomSheet` rediseñado conforme a la jerarquía visual Dark Bento del selector de modelos.
+  - Estructurado en tarjetas Bento modulares para biometría, gasto energético (BMR/TDEE), presupuesto calórico y macronutrientes, con chips temáticos, pestañas (Resumen Bento vs. Editor) y copiado al portapapeles en un toque.
+- **Tipografía Bento y prevención de desbordes:**
+  - Etiquetas de macros en `MacroBentoCard` y `MealDetailView` envueltas en `FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(..., maxLines: 1))`.
+  - Se evita la partición torpe de «Carbohydrates» / «Carbohidratos» en pantallas móviles estrechas.
+- **Persistencia permanente de imágenes y resiliencia de enlaces:**
+  - Las fotos se guardan prioritariamente en `getApplicationDocumentsDirectory()` (`appDocDir.path/Pictures/FoodTracker/images/`).
+  - `Directory.systemTemp` deja de ser el respaldo primario para evitar que Android borre la caché durante la suspensión en segundo plano.
+- **Actualización automática reactiva del Dashboard:**
+  - `AnalysisQueueService` notifica a `DashboardController.instance.loadDashboardData()` y `FoodEntryController.instance.loadMeals()` en eventos de tarea `completed` y `failed`.
+  - Los resúmenes calóricos diarios, medidores de macros y línea de tiempo de comidas se refrescan al instante al completar la IA, sin deslizamiento manual.
+
+### Fixed
+- **Análisis de comidas por texto sin payloads falsos:**
+  - Eliminados `dummyAudioBytes` y los MP3 falsos en `VoiceMealRecordingDialog`, resolviendo el error `400 Bad Request` en descripciones de texto.
 
 ## [1.5.1] - 2026-11-15
 
-### Material UI Modernization, Design System Unbundling & Zero-Lint Quality Gate
-- **Material UI & Cupertino UI Modernization (Flutter 3.47+ / 3.50+)**:
-  - Unbundled monolithic `package:flutter/material.dart` by migrating 141 files across `lib/` and `test/` to official standalone `package:material_ui/material_ui.dart`.
-  - Added official dependencies `material_ui: ^1.11.0` and `cupertino_ui: ^1.11.0` to `pubspec.yaml`.
-  - Implemented `MaterialUiCompatibilityBridge` wrapping `MaterialApp` in `lib/main.dart` guaranteeing transparent backward compatibility for third-party widgets (`google_fonts`, `flutter_svg`, `pdf`, `home_widget`).
-  - Updated localization delegates in `lib/l10n/app_localizations.dart` to consume `material_ui` and `cupertino_ui`.
-- **Working Tree & Core Bug Fixes**:
-  - Replaced legacy `google_generative_ai` dependency in `nutrition_label_scanner_service.dart` with native `GeminiRestClient`, unifying image processing to maximum dimension 768 px.
-  - Removed duplicate `'calorias'` key in `lib/features/food_entry/models/meal.dart`.
-  - Fixed `test/services/gemini_rest_client_test.dart` by removing invalid `const` on `http.ClientException`.
-  - Cleaned unused imports across `decision_gate_service.dart`, `decision_gate_service_interface.dart`, `service_locator.dart`, and `meal_analysis_result_test.dart`.
-- **Linter Cleanup without Suppression Hacks**:
-  - Eliminated 28 redundant imports across vertical slices and testing suites (`unnecessary_import`).
-  - Added `const` to `mealAnalysisSchema` in `lib/core/services/ai/gemini_resilience_helper.dart` (`prefer_const_constructors`).
-  - Maintained `analysis_options.yaml` 100% clean with zero `ignore` directives.
-  - Resolved `depend_on_referenced_packages` by moving `flutter_test: sdk: flutter` to `dependencies` for VSA test suites co-located under `lib/features/`.
-  - Strictly enforced `< 300 LoC` limit across 100% of Dart files in `lib/` (0 / 254 files exceeding limit).
-- **CI / CD Deterministic Release**:
-  - Configured `channel: 'stable'` across `.github/workflows/release.yml`, `ci.yml`, and `build_apk.yml` for evergreen Flutter compatibility.
-  - Version bumped to `1.5.1+1` in `pubspec.yaml` and `AppConstants.appVersion = '1.5.1'`.
+### Added
+- **Modernización a Material UI y Cupertino UI (Flutter 3.47+ / 3.50+):**
+  - Migración de 141 archivos de `lib/` y `test/` del monolítico `package:flutter/material.dart` al paquete oficial independiente `package:material_ui/material_ui.dart`.
+  - Nuevas dependencias oficiales `material_ui: ^1.11.0` y `cupertino_ui: ^1.11.0` en `pubspec.yaml`.
+  - `MaterialUiCompatibilityBridge` envuelve `MaterialApp` en `lib/main.dart` para garantizar compatibilidad transparente con widgets de terceros (`google_fonts`, `flutter_svg`, `pdf`, `home_widget`).
+  - Delegados de localización en `lib/l10n/app_localizations.dart` actualizados para consumir `material_ui` y `cupertino_ui`.
 
----
+### Changed
+- **Limpieza de linter y salud del código sin supresiones:**
+  - Eliminados 28 imports redundantes en slices verticales y suites de pruebas (`unnecessary_import`).
+  - Añadido `const` a `mealAnalysisSchema` en `lib/core/services/ai/gemini_resilience_helper.dart` (`prefer_const_constructors`).
+  - `analysis_options.yaml` se mantiene 100% limpio, con cero directivas `ignore`.
+  - Resuelto `depend_on_referenced_packages` moviendo `flutter_test: sdk: flutter` a `dependencies` para las suites VSA co-localizadas en `lib/features/`.
+  - Límite estricto `< 300 LoC` aplicado al 100% de los archivos Dart de `lib/` (0 de 254 archivos exceden el límite).
+- **CI/CD determinista de release:**
+  - Configurado `channel: 'stable'` en `.github/workflows/release.yml`, `ci.yml` y `build_apk.yml` para compatibilidad continua con Flutter.
+  - Versión incrementada a `1.5.1+1` en `pubspec.yaml` y `AppConstants.appVersion = '1.5.1'`.
+- **Escáner de etiquetas nutricionales y pipeline de imagen:**
+  - Sustituida la dependencia legada `google_generative_ai` en `nutrition_label_scanner_service.dart` por el cliente nativo `GeminiRestClient`, unificando el procesamiento de imagen a una dimensión máxima de 768 px.
+
+### Fixed
+- **Correcciones en el árbol de trabajo y núcleo:**
+  - Eliminada la clave duplicada `'calorias'` en `lib/features/food_entry/models/meal.dart`.
+  - Corregida `test/services/gemini_rest_client_test.dart` eliminando el `const` inválido en `http.ClientException`.
+  - Limpieza de imports sin uso en `decision_gate_service.dart`, `decision_gate_service_interface.dart`, `service_locator.dart` y `meal_analysis_result_test.dart`.
 
 ## [1.5.0] - 2026-11-15
 
-### Inference Engine Modernization, Native REST Client & Network Resilience
-- **Native Gemini REST Client (`GeminiRestClient`)**:
-  - Deprecated `google_generative_ai: ^0.4.6` SDK permanently removed from `pubspec.yaml`.
-  - Implemented typed native HTTP client using `http: ^1.3.0` against `https://generativelanguage.googleapis.com/v1beta`.
-  - Implemented SSE streaming with automatic silent fallback to unary `POST generateContent` on socket cuts or cellular NAT drops.
-  - Full support for Gemini 4 family (elements: Hydrogen, Carbon, Argon, Krypton, Oxygen) and active Gemini 3 family (`gemini-3.8-flash`, `gemini-3.1-pro`, `gemini-3.6-flash`, `gemini-3.5-flash-lite`).
-  - Automatic `thinkingConfig` configuration (`thinkingLevel`) and `temperature: 1.0` with thinking.
-- **Multimodal Pre-Gate (`DecisionGateService` with `gemini-decision-1`)**:
-  - Fast discriminative control plane (< 250ms at $0.10 / 1M input tokens) evaluating 4 questions simultaneously (`is_food`, `image_quality`, `dish_complexity`, `meal_category`).
-  - Strict BYOK: Uses solely the user's Keystore/SecureStorage API key (0 hardcoded keys).
-  - Interactive warning banner in `AnalysisProgressBanner` (`[Tomar otra foto]` / `[Analizar de todos modos]`) for non-food or blurry images.
-  - Deterministic fail-open on timeout (> 2500ms) ensuring the user is never blocked.
-- **Context Caching (`GeminiCacheService`)**:
-  - Implemented `/v1beta/cachedContents` caching for Master Prompt + Pantry items with TTL of 1 hour.
-  - Automatic token threshold check with transparent inline prompt fallback if below API minimum.
-- **Image Tiling & Token Efficiency**:
-  - Image compression unified to maximum dimension `<= 768 px` (JPEG 85%) in `ImageProcessingService`.
-  - Exactly 1 tile = 258 tokens in Gemini, reducing token usage by 75% and upload payload by > 90%.
-- **Deterministic Totals & Partial Result Flag**:
-  - Removed `"totales"` object from `mealAnalysisSchema`; all totals are calculated deterministically in Dart from `items[]`.
-  - Added `isPartial: true` flag in `MealAnalysisResult` when `JsonRepairHelper` intervenes, rendering warning chips in UI.
-- **Quality Gate & Architecture Health**:
-  - Fixed all broken relative imports in `lib/core/models/` and `lib/features/`.
-  - Restored `analysis_options.yaml` without ignoring deprecations.
-  - 100% of the 254 Dart files in `lib/` strictly comply with `< 300 LoC`.
-  - All unit test suites passing (`bun test`), SDD contract parity verified (`bun run lint:contracts`).
+### Added
+- **Cliente REST nativo de Gemini (`GeminiRestClient`):**
+  - Cliente HTTP nativo tipado con `http: ^1.3.0` contra `https://generativelanguage.googleapis.com/v1beta`.
+  - Streaming SSE con fallback silencioso automático a `POST generateContent` unario ante cortes de socket o caídas NAT celulares.
+  - Soporte completo de la familia Gemini 4 (elementos: Hydrogen, Carbon, Argon, Krypton, Oxygen) y de la familia Gemini 3 activa (`gemini-3.8-flash`, `gemini-3.1-pro`, `gemini-3.6-flash`, `gemini-3.5-flash-lite`).
+  - Configuración automática de `thinkingConfig` (`thinkingLevel`) y `temperature: 1.0` con pensamiento.
+- **Pre-compuerta multimodal (`DecisionGateService` con `gemini-decision-1`):**
+  - Plano de control discriminativo rápido (< 250 ms a $0.10 / 1M tokens de entrada) que evalúa 4 preguntas simultáneas (`is_food`, `image_quality`, `dish_complexity`, `meal_category`).
+  - BYOK estricto: usa únicamente la clave API del usuario en Keystore/SecureStorage (0 claves embebidas).
+  - Banner de advertencia interactivo en `AnalysisProgressBanner` (`[Tomar otra foto]` / `[Analizar de todos modos]`) para imágenes no alimentarias o borrosas.
+  - Fail-open determinista ante timeout (> 2500 ms) para no bloquear nunca al usuario.
+- **Caché de contexto (`GeminiCacheService`):**
+  - Caché `/v1beta/cachedContents` para Master Prompt + elementos de despensa con TTL de 1 hora.
+  - Verificación automática del umbral de tokens con fallback transparente a prompt en línea si no se alcanza el mínimo de la API.
+- **Mosaicos de imagen y eficiencia de tokens:**
+  - Compresión unificada a dimensión máxima `<= 768 px` (JPEG 85%) en `ImageProcessingService`.
+  - Exactamente 1 mosaico = 258 tokens en Gemini, reduciendo el uso de tokens un 75% y el payload de subida en más de 90%.
+- **Totales deterministas y bandera de resultado parcial:**
+  - Eliminado el objeto `"totales"` de `mealAnalysisSchema`; todos los totales se calculan determinísticamente en Dart a partir de `items[]`.
+  - Nueva bandera `isPartial: true` en `MealAnalysisResult` cuando interviene `JsonRepairHelper`, con chips de advertencia en la UI.
 
----
+### Changed
+- **Salud arquitectónica y calidad:**
+  - Corregidos todos los imports relativos rotos en `lib/core/models/` y `lib/features/`.
+  - Restaurado `analysis_options.yaml` sin ignorar deprecaciones.
+  - 100% de los 254 archivos Dart de `lib/` cumplen estrictamente `< 300 LoC`.
+  - Suites de pruebas unitarias en verde (`bun test`) y paridad de contratos SDD verificada (`bun run lint:contracts`).
+
+### Removed
+- **SDK legado retirado:** `google_generative_ai: ^0.4.6` eliminado definitivamente de `pubspec.yaml`.
 
 ## [1.4.6] - 2026-11-15
 
-### Architectural Overhaul: Modular Monolith, VSA, Micro-MVC & Pragmatic Hexagonal
-- **Eradication of Legacy Horizontal Layers**:
-  - Complete elimination of horizontal folders `lib/screens/`, `lib/controllers/`, `lib/widgets/`, `lib/models/`, and `lib/services/`.
-  - Canonical 3-tier directory topology established: `lib/core/`, `lib/features/`, and `lib/l10n/`.
-- **Vertical Slice Architecture (VSA) & Micro-MVC**:
-  - 7 fully self-contained slices implemented in `lib/features/`: `biometrics_weight`, `dashboard`, `data_backup`, `fasting_tracker`, `food_entry`, `pantry_inventory`, and `settings_profile`.
-  - Internal Micro-MVC structure per slice: `<slice>.view.dart`, `<slice>.controller.dart`, `<slice>.model.dart`, slice-specific widgets, and co-located `<slice>.test.dart` suites.
-- **Pragmatic Hexagonal Architecture (Ports & Adapters)**:
-  - 5 Abstract Ports in `lib/core/ports/`: `DatabasePort`, `AiVisionPort`, `NutritionCatalogPort`, `SecureStoragePort`, `AppWidgetSyncPort`.
-  - 5 Concrete Adapters in `lib/core/adapters/`: `SqfliteDatabaseAdapter`, `GeminiAiVisionAdapter`, `NutritionCatalogAdapter`, `EncryptedStorageAdapter`, `HomeWidgetSyncAdapter`.
-  - Registered and managed through `lib/core/di/service_locator.dart`.
-- **Infrastructure & Domain Services Relocation**:
-  - Relocated SQLite database service and 7 DAOs into `lib/core/database/`.
-  - Categorized low-level engines into `lib/core/services/` (`ai/`, `nutrition/`, `platform/`, `storage/`, `export/`, `theme/`).
-  - Co-located domain-specific logic into `lib/features/<slice>/services/`.
-- **Strict Codebase Health & Quality Gate**:
-  - 100% of the 250 Dart files in `lib/` strictly comply with `< 300 LoC`.
-  - Zero broken imports across all 250 files and unit tests.
-  - SDD Contract Parity verified with 0 missing contracts and 0 orphaned endpoints.
-
----
+### Changed
+- **Reestructuración arquitectónica: monolito modular, VSA, Micro-MVC y hexagonal pragmático:**
+  - Eliminación completa de las carpetas horizontales legadas `lib/screens/`, `lib/controllers/`, `lib/widgets/`, `lib/models/` y `lib/services/`.
+  - Topología canónica de 3 niveles establecida: `lib/core/`, `lib/features/` y `lib/l10n/`.
+- **Vertical Slice Architecture (VSA) y Micro-MVC:**
+  - 7 slices autocontenidos en `lib/features/`: `biometrics_weight`, `dashboard`, `data_backup`, `fasting_tracker`, `food_entry`, `pantry_inventory` y `settings_profile`.
+  - Estructura Micro-MVC interna por slice: `<slice>.view.dart`, `<slice>.controller.dart`, `<slice>.model.dart`, widgets propios del slice y suites `<slice>.test.dart` co-localizadas.
+- **Arquitectura hexagonal pragmática (puertos y adaptadores):**
+  - 5 puertos abstractos en `lib/core/ports/`: `DatabasePort`, `AiVisionPort`, `NutritionCatalogPort`, `SecureStoragePort` y `AppWidgetSyncPort`.
+  - 5 adaptadores concretos en `lib/core/adapters/`: `SqfliteDatabaseAdapter`, `GeminiAiVisionAdapter`, `NutritionCatalogAdapter`, `EncryptedStorageAdapter` y `HomeWidgetSyncAdapter`.
+  - Registro y gestión centralizados en `lib/core/di/service_locator.dart`.
+- **Reubicación de infraestructura y servicios de dominio:**
+  - Servicio de base de datos SQLite y 7 DAOs reubicados en `lib/core/database/`.
+  - Motores de bajo nivel categorizados en `lib/core/services/` (`ai/`, `nutrition/`, `platform/`, `storage/`, `export/`, `theme/`).
+  - Lógica específica de dominio co-localizada en `lib/features/<slice>/services/`.
+- **Salud del código y paridad de contratos:**
+  - 100% de los 250 archivos Dart de `lib/` cumplen estrictamente `< 300 LoC`.
+  - Cero imports rotos en los 250 archivos y en las pruebas unitarias.
+  - Paridad de contratos SDD verificada con 0 contratos faltantes y 0 endpoints huérfanos.
 
 ## [1.4.5] - 2026-10-31
 
-### Architecture & Localization Standardization
-- **Archify Architecture Model v3.2 & Visual Diff**:
-  - Actualización del diagrama de arquitectura Archify a la versión 1.4.5 con verificación showcase (0 errores de composición y diagnóstico).
-  - Modelado de nuevos componentes: `ClinicalExport` (PDF/Excel), `Recommendations` (déficit y catálogos), `In-App Updater` y `GitHub Releases OTA`.
-  - Generación de comparativa visual nativa de diff arquitectónico (`architecture_diagram_diff.html`).
-- **Normalización de Artefactos V9 (Harness³)**:
-  - Política de Artefactos Vivos perpetuos en `artifacts/architecture/`: eliminación de versión y fecha volátiles en frontmatters.
-  - Sincronización estricta de contratos SDD en `api_spec.md` con 100% de paridad (`bun run lint:contracts`).
-  - Validación automatizada canónica de 9 artefactos y 7 heurísticas FIFO (`bun run validate`).
-- **Exclusión de Metodología de Git**:
-  - Blindaje y exclusión de `.agents/`, `AGENTS.md` y tooling interno del repositorio Git via `.gitignore`.
-  - Preservación íntegra de artefactos vivos y sincronización continua con Obsidian Vault.
+### Added
+- **Componentes de producto modelados en la arquitectura:**
+  - Exportación clínica (`ClinicalExport`, PDF/Excel), recomendaciones nutricionales (`Recommendations`, déficit y catálogos), actualizador in-app (`In-App Updater`) y actualizaciones OTA vía GitHub Releases.
 
----
+### Changed
+- **Estandarización de arquitectura y contratos:**
+  - Contratos SDD de `api_spec.md` sincronizados con 100% de paridad (`bun run lint:contracts`).
+  - Validación automatizada de los artefactos de arquitectura (`bun run validate`).
 
 ## [1.4.4] - 2026-10-17
 
-
-### Fix: Logotipo Oficial Victor Engineer
-- **Identidad de Marca & Isotipo Canónico**:
-  - Refactorización de `VeLogo` (`lib/widgets/common/ve_logo.dart`) integrando el Isotipo oficial SVG canónico.
+### Fixed
+- **Logotipo oficial Victor Engineer e isotipo canónico:**
+  - Refactorización de `VeLogo` (`lib/widgets/common/ve_logo.dart`) con el isotipo oficial SVG canónico.
   - Corrección de contraste: isotipo blanco sobre contenedor carmesí `AppColors.primary` y soporte de modo sin fondo (`isTransparent: true`) con isotipo carmesí para evitar que el logo desaparezca sobre fondos rojos.
-  - Actualización del asset vectorial `lib/assets/images/icon.svg` con el Isotipo oficial canónico.
-  - Generación de icono de aplicación maestro `app_icon.png` con fondo carbón `#131210` e isotipo `#EF4444`, y sincronización de mipmaps de Android (`ic_launcher.png`).
-- **Migración Cromática**:
-  - Actualización de los tokens de color primario corporativo de `0xFFDC2626` al carmesí oficial `#EF4444` (`primary`, `primaryLight`, `crimson`, `calories`, `secondaryContainer`, `colorScheme.primary`) en `lib/services/theme_manager.dart` y en `colors.xml` nativos de Android.
+  - Asset vectorial `lib/assets/images/icon.svg` actualizado con el isotipo oficial canónico.
+  - Icono de aplicación maestro `app_icon.png` con fondo carbón `#131210` e isotipo `#EF4444`, con sincronización de mipmaps de Android (`ic_launcher.png`).
 
----
+### Changed
+- **Migración cromática al carmesí corporativo:**
+  - Tokens de color primario actualizados de `0xFFDC2626` al carmesí oficial `#EF4444` (`primary`, `primaryLight`, `crimson`, `calories`, `secondaryContainer`, `colorScheme.primary`) en `lib/services/theme_manager.dart` y en `colors.xml` nativos de Android.
 
 ## [1.4.3] - 2026-10-10
 
@@ -231,8 +231,6 @@ La versión v1.4.3 introduce la arquitectura de localización Data-Driven para l
 - **Actualización de Versión de la Aplicación:**
   - Incrementado a `1.4.3` en `AppConstants.appVersion` (`lib/core/constants/app_constants.dart`).
   - Incrementado a `1.4.3+1` en `pubspec.yaml`.
-
----
 
 ## [1.4.2] - 2026-10-10
 
@@ -266,8 +264,6 @@ La versión v1.4.2 eleva la experiencia del usuario y la integración con el sis
   - Actualizado a `1.4.2` en `AppConstants.appVersion` (`lib/core/constants/app_constants.dart`).
   - Actualizado a `1.4.2+1` en `pubspec.yaml`.
 
----
-
 ## [1.4.1] - 2026-10-09
 
 La versión v1.4.1 culmina el saneamiento exhaustivo de internacionalización (i18n/l10n) en toda la aplicación, eliminando por completo cualquier texto hardcodeado en pantallas y widgets visuales. Introduce una arquitectura limpia y modular de localización organizada por subdirectorios de idioma (`lib/l10n/es/`, `lib/l10n/en/`) e interfaces abstractas por dominio de negocio (`lib/l10n/domains/`), garantizando que la incorporación futura de nuevos idiomas sea inmediata y desacoplada. Asimismo, se erradica el patrón de fallbacks defensivos hardcodeados en Dart (`?? 'español'`), consumiendo directamente propiedades no-nulables tipadas, y se ejecuta una depuración total de archivos residuales y scripts del repositorio.
@@ -298,8 +294,6 @@ La versión v1.4.1 culmina el saneamiento exhaustivo de internacionalización (i
 - **Purga Total de Archivos Residuales de Auditoría:**
   - Eliminación de la totalidad de archivos de volcado y scripts de escaneo auxiliares (`prior_attempt.txt`, `audit_findings.json`, `audit_readable.txt`, `screens_audit.txt`, `widgets_audit.txt`, `all_text_widgets.txt`, `scan_strings.py`, `scan_text_widgets.py`, `inspect_findings.py`, `detailed_audit.py`, `check_extra.py`, `update_arb.py`, `generate_dart_l10n.py`, `semantic_l10n_generator.py`).
   - Limpieza completa del árbol de trabajo en Git.
-
----
 
 ## [1.4.0] - 2026-10-08
 
@@ -337,8 +331,6 @@ La versión v1.4.0 introduce un sistema completo de notificaciones locales asín
   - Actualización a `1.4.0` en `AppConstants.appVersion` (`lib/core/constants/app_constants.dart`).
   - Actualización a `1.4.0+1` en `pubspec.yaml`.
 
----
-
 ## [1.3.4] - 2026-10-08
 
 La versión v1.3.4 amplía la ventana de salida a 16k tokens (`maxOutputTokens: 16384`) para eliminar truncamientos por pensamiento latente (`finishReason: MAX_TOKENS`), estandariza `thinkingLevel: "MEDIUM"` para modelos Gemini 3 y Pro omitiendo estrictamente la configuración de pensamiento en modelos Lite (`gemini-3.5-flash-lite`) para erradicar errores `HTTP 400 INVALID_ARGUMENT`, armoniza los micronutrientes (`fibra_g`, `sodio_mg`, `azucar_g`) en la instrucción de sistema, Few-Shot y esquema preservando intactas las reglas volumétricas clínicas, e implementa pacing fluido en memoria a 60 FPS en el dashboard durante el análisis sin contención de escritura en SQLite.
@@ -363,8 +355,6 @@ La versión v1.3.4 amplía la ventana de salida a 16k tokens (`maxOutputTokens: 
 - **Incremento de Versión de la Aplicación:**
   - Actualización a `1.3.4` en `AppConstants.appVersion` (`lib/core/constants/app_constants.dart`).
   - Actualización a `1.3.4+1` en `pubspec.yaml`.
-
----
 
 ## [1.3.3] - 2026-10-07
 
@@ -407,8 +397,6 @@ La versión v1.3.3 consolida la inferencia en streaming de Gemini Vision mediant
 - **Bug de Ocultamiento de Comidas Previas al Subir Otra Comida:**
   - Erradicación de la sobreescritura de visualización en el dashboard: las comidas fallidas se mantienen accesibles e interactivas junto a las nuevas comidas encoladas.
 
----
-
 ## [1.3.2] - 2026-10-06
 
 La versión v1.3.2 neutraliza los fallos esporádicos en llamadas de análisis de comida con Gemini migrando a un flujo de streaming continuo (`generateContentStream`) que mantiene activo el socket TCP/TLS contra desconexiones por inactividad de gateways NAT móviles durante fases de razonamiento latente (45–80s), amplía el cupo de salida a 8192 tokens en `GenerationConfig`, añade soporte para la familia Gemini 3 en `supportsThinking`, moderniza el fallback a `gemini-2.5-flash` con backoff escalonado (`[2s, 5s, 10s]`), introduce descargas resumibles de actualizaciones con cabeceras `Range: bytes=` y `HTTP 206 Partial Content`, sanitiza los mensajes de error de descarga erradicando URLs firmadas extensas, y resuelve inconsistencias de contraste y condiciones de frontera en la interfaz.
@@ -443,8 +431,6 @@ La versión v1.3.2 neutraliza los fallos esporádicos en llamadas de análisis d
 - **Eliminación de Versiones Hardcodeadas:**
   - Sustitución de `'1.3.0'` por `AppConstants.appVersion` en `DashboardScreen` y `AppUpdateCard`.
 
----
-
 ## [1.3.1] - 2026-10-06
 
 La versión v1.3.1 optimiza la precisión del motor multimodal de Gemini Vision mediante razonamiento físico causal invertido (geometría 3D y cubicaje volumétrico antes de predecir gramos), moderniza el catálogo de modelos adoptando Gemini 3 (`gemini-3.8-flash` y `gemini-3.1-pro`), extiende la resiliencia de timeouts (hasta 120s) con pacing progresivo y realista del anillo de carga, corrige la persistencia atómica de imágenes al modificar el tipo de comida, y refactoriza la internacionalización a `AppLocalizations` erradicando condicionales `isSpanish`.
@@ -464,8 +450,6 @@ La versión v1.3.1 optimiza la precisión del motor multimodal de Gemini Vision 
   - Reemplazo del 100% de los condicionales ternarios `isSpanish` por recursos tipados en `AppLocalizations`.
   - Claves completas en `app_es.arb` y `app_en.arb` con soporte nativo para ampliación a futuros idiomas.
   - Inicialización bilingüe de formato de fechas en `lib/main.dart`.
-
----
 
 ## [1.3.0] - 2026-10-05
 
@@ -510,8 +494,6 @@ La versión v1.3.0 introduce un sistema integral de Auto-Actualización In-App c
   - Visualización completa sin elipsis del título `"RESUMEN SEMANAL"` y reestructuración adaptativa en `WeeklyDigestCard` con `Flexible` y espaciado elástico para pantallas compactas.
   - Erradicación de excepciones de renderizado `RenderFlex overflow` en dispositivos de densidad extrema.
 
----
-
 ## [1.2.5] - 2026-10-04
 
 La versión v1.2.5 soluciona el fallo de respaldos con cadenas de texto incompletas o corruptas mediante un motor de auto-reparación resiliente en `BackupNormalizer`, rediseña ergonómicamente la tarjeta Bento de Ayuno Intermitente eliminando colisiones visuales entre texto y botones, y ejecuta una depuración integral del directorio raíz del repositorio.
@@ -527,8 +509,6 @@ La versión v1.2.5 soluciona el fallo de respaldos con cadenas de texto incomple
 
 ### Removed
 - **Depuración Integral del Directorio Raíz:** Eliminación de imágenes temporales de capturas (`Actual.png`, `Deseado.png`, `Screenshot_*.jpg`), archivos de respaldo residuales y carpetas de pruebas locales (`test_apks/`), reduciendo el tamaño del repositorio y preservando exclusivamente los artefactos esenciales del proyecto.
-
----
 
 ## [1.2.4] - 2026-10-04
 
@@ -552,8 +532,6 @@ La versión v1.2.4 introduce el selector de archivos nativo del sistema operativ
 - **Corrección de Desbordamiento en Resumen Semanal de Métricas:** Eliminado el desbordamiento horizontal del badge "1/7 días con registro" en `WeeklyDigestCard` mediante `Flexible` y alineación adaptativa.
 - **Corrección de Solapamiento en Diagnóstico de Recomendaciones:** Desacoplado el scroll de sugerencias en `RecommendationDiagnosticCard` para prevenir RenderFlex overflow y permitir lectura completa sobre el botón de cierre.
 
----
-
 ## [1.2.3] - 2026-10-04
 
 La versión v1.2.3 soluciona de raíz el fallo fatal `Failed to create an instance of class androidx.work.impl.WorkDatabase` diagnosticado en tiempo real mediante ADB y logcat en Android 16.
@@ -563,8 +541,6 @@ La versión v1.2.3 soluciona de raíz el fallo fatal `Failed to create an instan
 - **Reglas ProGuard / R8 Antifallo (`android/app/proguard-rules.pro`):** Creación de reglas explícitas para preservar clases y constructores reflectivos de `androidx.work.**`, `androidx.room.RoomDatabase`, `WorkDatabase_Impl`, `androidx.startup.**` y `es.antonborri.home_widget.**`.
 - **Desactivación de Minificación Agresiva en Release (`build.gradle`):** Configuración de `minifyEnabled false` y `shrinkResources false` en el tipo de build release con inclusión de `proguard-rules.pro` para garantizar que la reflexión de dependencias nativas permanezca intacta.
 - **Preservación de ProGuard en Pipelines CI/CD:** Sincronización de `proguard-rules.pro` y registro del namespace XML `xmlns:tools` en los workflows de GitHub Actions (`release.yml` y `build_apk.yml`).
-
----
 
 ## [1.2.2] - 2026-10-04
 
@@ -582,13 +558,7 @@ La versión v1.2.2 resuelve definitivamente el crash fatal de inicio en Android 
 - **Blindaje de Widgets Nativos (`HomeWidgetService`):** Timeouts de 2 segundos, `Future.wait` para sincronización paralela y verificación activa de deep links (`foodtracker://`).
 - **Alineación de Permisos Multimedia:** `android:maxSdkVersion="32"` en `READ_EXTERNAL_STORAGE` para cumplimiento estricto con Android 14+/16.
 
-### Quality Gate & Certificación
-- **442 Pruebas Automatizadas (100% PASS):** Verificado independientemente en GitHub Actions CI Run `37230587252`.
-- **0 Errores de Análisis Estático:** `flutter analyze` sin advertencias ni errores.
-- **Auditoría de Victoria PASS:** Certificación trifásica independiente (Timeline, Integridad, Ejecución) con veredicto **VICTORY CONFIRMED**.
-- **Modularidad Estricta < 300 LoC:** Todos los archivos modificados cumplen holgadamente (rango 17–250 LoC).
-
----
+**Certificación de calidad:** 442 pruebas automatizadas en verde (100% PASS), verificadas de forma independiente en GitHub Actions CI Run `37230587252`; 0 errores de análisis estático (`flutter analyze`); auditoría de victoria independiente PASS (certificación trifásica: Timeline, Integridad, Ejecución) con veredicto **VICTORY CONFIRMED**; todos los archivos modificados cumplen `< 300 LoC` (rango 17–250 LoC).
 
 ## [1.2.1] - 2026-10-04
 
@@ -608,36 +578,28 @@ La versión v1.2.1 soluciona de forma crítica problemas de entorno nativo en An
 - **Timeouts Defensivos y Actualización Paralela en Home Widgets:** Inclusión de timeouts de 2 segundos en `HomeWidgetService.saveSummaryData` y `updateWidgets`, con concurrencia vía `Future.wait` y purga de controladores en `dispose()`.
 - **Saneamiento y Rigor de Pruebas Unitarias de Widgets y Deep Links:** Eliminación de pruebas pasivas con validación real de despacho y filtrado de enlaces profundos (`handleDeepLink`), junto con verificación de preservación del dashboard ante almacenamiento vacío con base de datos preexistente.
 
----
-
 ## [1.2.0] - 2026-10-04
 
 La versión v1.2.0 introduce el Motor Inteligente de Recomendaciones Nutricionales, la experiencia interactiva "¿Qué debería comer hoy?", el sistema de exportación física e importación de archivos `.json`, y la compatibilidad integral de actualización y retrocompatibilidad con Android 16 (páginas de 16KB).
 
-### Highlights
+### Added
 - **Motor de Recomendaciones Nutricionales Inteligente (`NutritionalRecommendationService`):** Análisis longitudinal de 7, 15 y 30 días del balance de macronutrientes, con diagnósticos específicos de superávit de grasas y déficit de proteínas, sustituciones inteligentes y platos sugeridos.
 - **¿Qué Debería Comer Hoy? (`WhatToEatSheet`):** Cálculo en tiempo real del presupuesto calórico y de macronutrientes restante del día, consejos adaptados al contexto y sugerencias de platos balanceados con registro en 1 toque.
 - **Exportación e Importación Física de Archivos `.json`:** Reemplazo definitivo del portapapeles por exportación a archivos físicos en Descargas/Documentos, explorador in-app de respaldos con previsualización de entidades y restauración atómica.
 - **Identificador Canónico Unificado (`applicationId`):** Consolidación de `namespace` y `applicationId` canónico como `com.victorengineer.foodtracker` en Gradle, manifiesto y pipelines CI/CD.
 - **Soporte Nativo Android 16 (16KB Page Size) y Anti-ANR:** Configuración de `packagingOptions.jniLibs.useLegacyPackaging = true` en Gradle, depuración de bibliotecas nativas, y timeouts defensivos en el arranque de servicios asíncronos en `main.dart` para evitar bloqueos en el splash screen.
-
-### Features & Capacidades de Producto
 - **Tarjeta Bento de Diagnóstico Nutricional (`RecommendationDiagnosticCard`):** Selector de período (7, 15, 30 días), comparativa gráfica de consumo real vs metas calóricas/macros, y acordeones de sugerencias de reemplazo de grasas y aumento proteico.
 - **Banner de Recomendaciones en Dashboard (`WhatToEatBannerCard`):** Acceso directo y prominente desde la pantalla principal para consultar qué comer y revisar el diagnóstico nutricional.
 - **Explorador y Selector de Respaldos (`JsonFilePickerDialog`):** Detección automática de archivos `.json` en el dispositivo, inspección previa del contenido (comidas, peso, despensa, perfil) y restauración segura con confirmación.
 - **Timeouts Defensivos de Arranque en `main.dart`:** Inicialización desacoplada con salvaguardas de tiempo en `DatabaseService`, `AnalysisQueueService`, `ThemeManager`, `SettingsController` y `HomeWidgetService`.
 
-### Quality Gate & Certificación
-- **100% Suites Automatizadas PASS:** Pruebas unitarias de servicios de recomendación y respaldo físico, pruebas de widgets UI para las nuevas pantallas y 0 errores de linter.
-- **Estricto Límite Modular:** Todos los archivos creados y modificados se mantienen estrictamente por debajo de 300 LoC.
-
----
+**Certificación de calidad:** 100% de las suites automatizadas en PASS (pruebas unitarias de servicios de recomendación y respaldo físico, pruebas de widgets UI para las nuevas pantallas y 0 errores de linter); todos los archivos creados y modificados se mantienen estrictamente por debajo de 300 LoC.
 
 ## [1.1.1] - 2026-10-04
 
 La versión v1.1.1 formaliza una actualización integral de modernización de dependencias, higiene del compilador de Android y migración a almacenamiento seguro v11. Se actualizan componentes críticos a sus versiones estables más recientes, se erradican advertencias de Gradle/KGP y duplicados de SDK, y se optimiza la resiliencia en la inicialización de hardware criptográfico.
 
-### Highlights
+### Changed
 - **Modernización Integral del Ecosistema de Dependencias:** Actualización mayor a `flutter_secure_storage: ^11.2.0`, `get_it: ^9.0.0`, `home_widget: ^0.10.0`, `sqflite: ^2.4.4`, `sqlite3_flutter_libs: ^0.5.42`, `google_fonts: ^9.0.0` y `flutter_lints: ^5.0.0`.
 - **Aligeramiento de APK y Supresión de Warnings KGP:** Eliminación del paquete redundante `mobile_scanner`, reduciendo el footprint del binario y suprimiendo advertencias del Kotlin Gradle Plugin.
 - **Migración a Secure Storage v11 (`resetOnError`):** Adopción de `AndroidOptions(resetOnError: true)` en sustitución de la directiva obsoleta `encryptedSharedPreferences`, garantizando recuperación automática ante desincronización de llaves en Keystore.
@@ -648,37 +610,29 @@ La versión v1.1.1 formaliza una actualización integral de modernización de de
 - **Deprecación de Paquete Sintético en Localización:** Remoción de la directiva deprecada `synthetic-package: false` en `l10n.yaml` conforme a Flutter 3.x.
 - **Resolución de Recursos R en AppWidgets:** Namespace explícito `com.victorengineer.foodtracker` asegurado de forma determinista para la generación de la clase `R`.
 
-### Quality Gate & Certificación
-- **Zero Warnings en Pipeline:** Quality Gate estricto, análisis estático y suites automatizadas ejecutadas con 100% PASS.
-
----
+**Certificación de calidad:** quality gate estricto con cero advertencias en pipeline; análisis estático y suites automatizadas ejecutadas con 100% PASS.
 
 ## [1.1.0] - 2026-10-04
 
 La versión v1.1.0 consolida la generación omnicanal de precisión volumétrica y nutricional con widgets nativos en Android (2x2 y 4x2 en modos claro/zinc), búsqueda federada de alimentos en tiempo real (USDA y Open Food Facts), migración de base de datos a SQLite v3 con soporte integral de micronutrientes, gestión clínica de ayuno intermitente y exportación tabular conforme al estándar RFC 4180 con UTF-8 BOM.
 
-### Highlights
+### Added
 - **Widgets Nativos Android 2x2 y 4x2:** Visualización reactiva en tiempo real del progreso calórico y macronutrientes en launcher, con deep links interactivos (`foodtracker://scan_food`, `foodtracker://scan_barcode`) y soporte temático claro/zinc.
 - **Búsqueda en Vivo de Alimentos por API:** Coordinador híbrido en tiempo real que integra el catálogo local offline con Open Food Facts y USDA FoodData Central con escalado volumétrico automático en `FoodItemEditorDialog` y `QuickMealDialog`.
 - **Migración a SQLite v3 & Micronutrientes:** Incorporación de fibra, sodio y azúcar en el esquema relacional, acompañados de tablas para vajilla calibrada (`calibrated_dishware`), plantillas de comida (`meal_templates`) y registros de ayuno (`fasting_logs`).
 - **Controlador y Bento de Ayuno Intermitente:** Temporizador circular interactivo en Dashboard con visualización de fases metabólicas, cálculo de adherencia clínica y persistencia reactiva en `FastingController`.
-
-### Features & Capacidades de Producto
 - **Resumen Nutricional Semanal (`WeeklyDigestCard`):** Tarjeta analítica en `MetricsScreen` con desglose promediado de calorías, micronutrientes y consistencia semanal.
 - **Escáner OCR de Tablas Nutricionales (`NutritionLabelScannerService`):** Digitalización directa de tablas de información nutrimental desde fotos de empaques para alimentar la despensa.
 - **Multimodalidad Omnicanal por Voz y Video:** Soporte para registro dietético mediante dictado en lenguaje natural (`analyzeSpeechMeal`) y muestreo volumétrico multi-fotograma (`analyzeVideoFramesMeal`).
 - **Selector Dinámico de Idioma en Caliente:** Conmutación instantánea entre Español e Inglés en `SettingsScreen` sin reiniciar el estado de la aplicación.
 
-### Arquitectura, Resiliencia y Rendimiento
+### Changed
 - **Cola Asíncrona Zero-Freeze y Preservación de Fotos:** Encolado inmediato en paso 0 (`AnalysisQueueService`) con compresión en Isolate secundario y salvaguarda física de capturas ante caídas de red o cuota.
 - **Resiliencia Defensiva en Gemini API:** Reintentos con retroceso exponencial, jitter y conmutación automática de modelo (`gemini-2.5-flash` $\rightarrow$ `gemini-1.5-flash`).
 - **Escala Métrica de Vajilla Calibrada:** Inyección de dimensiones de plato del comensal y contexto de despensa en el prompt de inferencia visual.
 - **Exportación Clínica RFC 4180:** Generación de reportes tabulares CSV con marca UTF-8 BOM (`\uFEFF`) inmunes a corrupción de caracteres en Microsoft Excel.
 
-### Quality Gate & Certificación
-- **69 Suites Automatizadas (100% PASS):** Verificación integral de modelos, migración transaccional v3, linter estricto y cero regresiones certificadas por Systems-Auditor.
-
----
+**Certificación de calidad:** 69 suites automatizadas (100% PASS) con verificación integral de modelos, migración transaccional v3, linter estricto y cero regresiones certificadas en auditoría independiente.
 
 ## [1.0.4] - 2026-09-13
 
@@ -709,8 +663,6 @@ La versión v1.1.0 consolida la generación omnicanal de precisión volumétrica
   - `test/l10n/app_localizations_test.dart` (validación de diccionarios español e inglés y nuevas claves de acción).
   - `test/widgets/nutri_tracker_app_test.dart` (validación de inicio en español, inglés y fallback ante locales no soportados).
 
----
-
 ## [1.0.3] - 2026-09-13
 
 ### Fixed
@@ -724,8 +676,6 @@ La versión v1.1.0 consolida la generación omnicanal de precisión volumétrica
 - **Consultas Paginadas por Rango de Fecha en SQLite (H-09):** Implementación de `DatabaseService.getMealsByRange(start, end)` indexado por `idx_meals_date` y actualización de `MetricsScreen._loadData` para consultar únicamente el intervalo relevante en lugar de cargar el historial completo en RAM.
 - **Timeout Defensivo en Llamadas de Red a Gemini Vision (H-14):** Inclusión de `timeout(const Duration(seconds: 35))` en `GeminiVisionService.analyzeMealImage` para evitar que la interfaz o la cola de análisis queden en espera infinita ante latencias anómalas de red o congelamientos de socket.
 
----
-
 ## [1.0.2] - 2026-09-12
 
 ### Fixed
@@ -736,8 +686,6 @@ La versión v1.1.0 consolida la generación omnicanal de precisión volumétrica
 - **Cola Asíncrona en SQLite (`AnalysisQueueService`):** Procesamiento en segundo plano sin congelar UI al capturar fotos.
 - **Anillo de Carga Animado (`VeLoadingRing`):** Widget con feedback progresivo en dashboard y detalle de comida.
 
----
-
 ## [1.0.1] - 2026-09-10
 
 ### Fixed
@@ -746,8 +694,6 @@ La versión v1.1.0 consolida la generación omnicanal de precisión volumétrica
 
 ### Added
 - **Sincronización Bidireccional de Peso:** Actualización reactiva de BMR/TDEE al registrar pesajes y visualización limpia de porciones en gramos.
-
----
 
 ## [1.0.0] - 2026-09-10
 
@@ -759,8 +705,6 @@ La versión v1.1.0 consolida la generación omnicanal de precisión volumétrica
 ### Security
 - **Firma Permanente Inmutable de Android:** Inyección de `release.keystore` RSA 2048 en pipelines de CI/CD para actualizaciones continuas.
 
----
-
 ## [0.4.0-alpha] - 2026-09-10
 
 ### Added
@@ -769,8 +713,6 @@ La versión v1.1.0 consolida la generación omnicanal de precisión volumétrica
 
 ### Fixed
 - **Persistencia de Lista Vacía y Claves Multilingües:** Reseteo seguro de `aiBreakdownJson` y soporte de claves en español (`ingredientes`, `alimentos`) en respuestas de IA.
-
----
 
 ## [0.3.0-alpha] - 2026-09-09
 
@@ -781,8 +723,6 @@ La versión v1.1.0 consolida la generación omnicanal de precisión volumétrica
 ### Fixed
 - **Upsert en Base de Datos y Retiro de Windows:** Implementación de `upsertMeal` en SQLite y retiro definitivo de targets no móviles en workflows.
 
----
-
 ## [0.2.0-alpha] - 2026-09-07
 
 ### Added
@@ -791,8 +731,6 @@ La versión v1.1.0 consolida la generación omnicanal de precisión volumétrica
 
 ### Fixed
 - **Deprecaciones de Color & Estabilidad de CI:** Migración completa a `.withValues(alpha: ...)` y scripts de inicialización Gradle para `compileSdk 34`.
-
----
 
 ## [0.1.0-alpha] - 2026-09-06
 
