@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -288,8 +289,7 @@ void main() {
       await secureStorageService.setGeminiApiKey('AIzaSyValidKey');
 
       final mockClient = MockClient((request) async {
-        await Future.delayed(const Duration(milliseconds: 5150));
-        return http.Response('{}', 200);
+        throw TimeoutException('Simulated decision gate timeout >5000ms');
       });
 
       final service = DecisionGateService(

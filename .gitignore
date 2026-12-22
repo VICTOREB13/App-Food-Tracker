@@ -1,3 +1,10 @@
+# ==========================================
+# Ephemeral Multi-Agent Workspace (Harness VE-CORE)
+# ==========================================
+# Sandbox para intercambio de memoria entre subagentes, contadores y friction logs
+**/_workspace/*
+!**/_workspace/.gitkeep
+
 # Flutter & Dart
 .dart_tool/
 .flutter-plugins
@@ -42,6 +49,8 @@ local.properties
 # Environment & Credentials
 .env
 .env.*
+.env*
+!.env.example
 *.key
 *.pem
 *.keystore
@@ -58,7 +67,6 @@ Diseño/
 
 # Antigravity CLI & Metodologia Interna
 /_workspace/
-/.archify/
 /.agents/
 /scripts/
 /src/
@@ -66,18 +74,28 @@ Diseño/
 AGENTS.md
 Master Prompt.md
 package.json
+bun.lock
 bunfig.toml
 .github/workflows/harness-ci.yml
 x18n.config.ts
 
 # Node / Bun
 /node_modules/
+node_modules/
 
-# Archify temporary receipts
-*.delivery.json
-*.finalize.json
-*.finalize-summary.json
-*.browser-check.json
-*.receipt.json
+# VE-CORE v2 Build, Test & Tool Outputs
+dist/
+.next/
+out/
+playwright-report/
+test-results/
+*.tsbuildinfo
+*.tmp
+*.log
 
+# Go
+bin/
+vendor/
 
+# Rust
+target/

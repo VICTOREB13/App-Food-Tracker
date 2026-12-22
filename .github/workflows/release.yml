@@ -421,11 +421,11 @@ jobs:
           major = clean_ver.split(".")[0]
 
           candidates = [
-              f"artifacts/planning/changelog_v{major}.md",
-              "artifacts/planning/changelog_v1.md",
-              "artifacts/planning/changelog.md"
+              "artifacts/CHANGELOG.md",
+              f"artifacts/CHANGELOG_v{major}.md",
+              "artifacts/CHANGELOG_v1.md",
           ]
-          changelog_path = next((c for c in candidates if os.path.exists(c)), "artifacts/planning/changelog_v1.md")
+          changelog_path = next((c for c in candidates if os.path.exists(c)), "artifacts/CHANGELOG.md")
           changelog = Path(changelog_path)
           content = changelog.read_text(encoding="utf-8") if changelog.exists() else ""
 

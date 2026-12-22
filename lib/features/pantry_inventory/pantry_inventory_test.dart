@@ -131,6 +131,20 @@ void main() {
       expect(lowStockItem.hasLowStock, isTrue);
       expect(normalStockItem.hasLowStock, isFalse);
     });
+
+    test('sanitizer and low-stock boundary values classify correctly', () {
+      expect(PantryCategory.fromString('  granos  '), equals(PantryCategory.grains));
+      expect(PantryCategory.fromString(''), equals(PantryCategory.all));
+      final boundary = PantryItem(name: 'Avena', packageWeight: 500.0, stockQuantity: 100.0);
+      expect(boundary.hasLowStock, isTrue);
+      expect(boundary.copyWith(stockQuantity: 100.1).hasLowStock, isFalse);
+      final clamped = PantryItem(name: '', servingSize: -5, stockQuantity: -10, packageWeight: 0);
+      expect(clamped.name, equals('Alimento despensa'));
+      expect(clamped.servingSize, equals(0.1));
+      expect(clamped.stockQuantity, equals(0.0));
+      expect(clamped.packageWeight, equals(0.1));
+      expect(PantryItem(name: 'Sal').hasLowStock, isFalse);
+    });
   });
 
   group('PantryInventoryState Sentinel & Immutability', () {
@@ -260,6 +274,16 @@ void main() {
 
       final prompt = await controller.getPromptContext();
       expect(prompt, contains('Yogurt Griego'));
+    });
+
+    test('stock consumption invariants clamp edge values at zero', () async {
+      final item = PantryItem(id: 'pantry-edge', name: 'Harina', packageWeight: 500.0, stockQuantity: 100.0);
+      await controller.saveItem(item);
+      final edge = await controller.consumeStock('pantry-edge', 250.0);
+      expect(edge?.stockQuantity, equals(0.0));
+      final clamped = await controller.updateStock('pantry-edge', -40.0);
+      expect(clamped?.stockQuantity, equals(0.0));
+      expect(await controller.updateStock('missing-id', 10.0), isNull);
     });
   });
 }

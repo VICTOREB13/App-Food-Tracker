@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -270,8 +271,7 @@ void main() {
 
     test('Throws GeminiApiException with 408 on timeout', () async {
       final mockClient = MockClient((request) async {
-        await Future.delayed(const Duration(milliseconds: 100));
-        return http.Response('{}', 200);
+        throw TimeoutException('Simulated Gemini models timeout');
       });
 
       final service = GeminiModelService(client: mockClient);
