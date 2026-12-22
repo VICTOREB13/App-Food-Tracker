@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/features/food_entry/food_entry.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/core/models/daily_goals.dart';
@@ -78,7 +78,7 @@ class MacroDistributionBentoCard extends StatelessWidget {
                   children: [
                     Text(
                       l10n.macroDistributionHeader,
-                      style: GoogleFonts.inter(
+                      style: AppTypography.body(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
                         letterSpacing: 1.0,
@@ -88,7 +88,7 @@ class MacroDistributionBentoCard extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       l10n.dailyAverage,
-                      style: GoogleFonts.inter(
+                      style: AppTypography.body(
                         fontSize: 11,
                         fontWeight: FontWeight.w500,
                         color: AppColors.textMuted(context),
@@ -210,7 +210,7 @@ class MacroDistributionBentoCard extends StatelessWidget {
               const SizedBox(width: 5),
               Text(
                 label,
-                style: GoogleFonts.inter(
+                style: AppTypography.body(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
                   color: AppColors.textSecondary(context),
@@ -226,7 +226,7 @@ class MacroDistributionBentoCard extends StatelessWidget {
             children: [
               Text(
                 grams.toStringAsFixed(0),
-                style: GoogleFonts.outfit(
+                style: AppTypography.display(
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
                   color: AppColors.textPrimary(context),
@@ -235,7 +235,7 @@ class MacroDistributionBentoCard extends StatelessWidget {
               const SizedBox(width: 2),
               Text(
                 'g',
-                style: GoogleFonts.inter(
+                style: AppTypography.body(
                   fontSize: 10,
                   fontWeight: FontWeight.w500,
                   color: AppColors.textSecondary(context),
@@ -245,7 +245,7 @@ class MacroDistributionBentoCard extends StatelessWidget {
           ),
           Text(
             AppLocalizations.of(context).macroGoalTarget(goalPercent.toStringAsFixed(0), targetGrams.toStringAsFixed(0)),
-            style: GoogleFonts.inter(
+            style: AppTypography.body(
               fontSize: 10,
               color: AppColors.textMuted(context),
             ),

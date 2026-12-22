@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/features/food_entry/food_entry.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/core/models/daily_goals.dart';
@@ -88,7 +88,7 @@ class CalorieComplianceBentoCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   l10n.calories.toUpperCase(),
-                  style: GoogleFonts.inter(
+                  style: AppTypography.body(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 0.8,
@@ -107,7 +107,7 @@ class CalorieComplianceBentoCard extends StatelessWidget {
             ),
             child: Text(
               statusText,
-              style: GoogleFonts.inter(
+              style: AppTypography.body(
                 fontSize: 10,
                 fontWeight: FontWeight.w700,
                 color: statusColor,
@@ -123,7 +123,7 @@ class CalorieComplianceBentoCard extends StatelessWidget {
             children: [
               Text(
                 avgCalories.toStringAsFixed(0),
-                style: GoogleFonts.outfit(
+                style: AppTypography.display(
                   fontSize: 26,
                   fontWeight: FontWeight.w800,
                   color: AppColors.textPrimary(context),
@@ -133,7 +133,7 @@ class CalorieComplianceBentoCard extends StatelessWidget {
               const SizedBox(width: 4),
               Text(
                 l10n.kcalPerDay,
-                style: GoogleFonts.inter(
+                style: AppTypography.body(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
                   color: AppColors.textSecondary(context),
@@ -144,7 +144,7 @@ class CalorieComplianceBentoCard extends StatelessWidget {
           const SizedBox(height: 2),
           Text(
             l10n.targetCaloriesCompliance(targetCalories.toStringAsFixed(0), compliancePercent.toString()),
-            style: GoogleFonts.inter(
+            style: AppTypography.body(
               fontSize: 11,
               color: AppColors.textSecondary(context),
             ),
@@ -168,7 +168,7 @@ class CalorieComplianceBentoCard extends StatelessWidget {
           // Days registered footer
           Text(
             l10n.daysWithIntake(activeDays.toString(), days.toString()),
-            style: GoogleFonts.inter(
+            style: AppTypography.body(
               fontSize: 10,
               color: AppColors.textMuted(context),
             ),

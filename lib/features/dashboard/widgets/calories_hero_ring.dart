@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 
 class CaloriesHeroRing extends StatelessWidget {
@@ -48,7 +48,7 @@ class CaloriesHeroRing extends StatelessWidget {
               const SizedBox(height: 2),
               Text(
                 '${(progress * 100).toInt()}%',
-                style: GoogleFonts.outfit(
+                style: AppTypography.numeric(
                   fontSize: 13,
                   fontWeight: FontWeight.w800,
                   color: AppColors.textPrimary(context),

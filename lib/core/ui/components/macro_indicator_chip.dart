@@ -1,5 +1,5 @@
 ﻿import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 
 class MacroIndicatorChip extends StatelessWidget {
@@ -47,7 +47,7 @@ class MacroIndicatorChip extends StatelessWidget {
           const SizedBox(width: 6),
           Text(
             label,
-            style: GoogleFonts.inter(
+            style: AppTypography.body(
               fontSize: isCompact ? 10 : 11,
               fontWeight: FontWeight.w600,
               color: accentColor,
@@ -56,7 +56,7 @@ class MacroIndicatorChip extends StatelessWidget {
           const SizedBox(width: 4),
           Text(
             value,
-            style: GoogleFonts.inter(
+            style: AppTypography.body(
               fontSize: isCompact ? 11 : 12,
               fontWeight: FontWeight.w700,
               color: AppColors.textPrimary(context),

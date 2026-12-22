@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/features/pantry_inventory/models/pantry_item.dart';
 import 'package:food_tracker/features/food_entry/services/barcode_lookup_service.dart';
@@ -77,7 +77,7 @@ class _BarcodeScannerDialogState extends State<_BarcodeScannerDialog> {
           const SizedBox(width: 8),
           Text(
             l10n.scanBarcodeDialogTitle,
-            style: GoogleFonts.outfit(
+            style: AppTypography.display(
               fontSize: 18,
               fontWeight: FontWeight.w700,
               color: AppColors.textPrimary(context),
@@ -91,7 +91,7 @@ class _BarcodeScannerDialogState extends State<_BarcodeScannerDialog> {
         children: [
           Text(
             l10n.barcodeInstruction,
-            style: GoogleFonts.inter(fontSize: 13, color: AppColors.textSecondary(context)),
+            style: AppTypography.body(fontSize: 13, color: AppColors.textSecondary(context)),
           ),
           const SizedBox(height: 12),
           TextField(
@@ -114,7 +114,7 @@ class _BarcodeScannerDialogState extends State<_BarcodeScannerDialog> {
             const SizedBox(height: 12),
             Text(
               _errorMessage!,
-              style: GoogleFonts.inter(
+              style: AppTypography.body(
                  fontSize: 12,
                  fontWeight: FontWeight.w600,
                  color: AppColors.primary,
@@ -126,7 +126,7 @@ class _BarcodeScannerDialogState extends State<_BarcodeScannerDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: Text(l10n.cancel, style: GoogleFonts.inter(color: AppColors.textSecondary(context))),
+          child: Text(l10n.cancel, style: AppTypography.body(color: AppColors.textSecondary(context))),
         ),
         ElevatedButton(
           onPressed: _isLoading ? null : () => _searchBarcode(_codeController.text),
@@ -136,7 +136,7 @@ class _BarcodeScannerDialogState extends State<_BarcodeScannerDialog> {
             elevation: 0,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
           ),
-          child: Text(l10n.searchAction, style: GoogleFonts.inter(fontWeight: FontWeight.w700)),
+          child: Text(l10n.searchAction, style: AppTypography.body(fontWeight: FontWeight.w700)),
         ),
       ],
     );

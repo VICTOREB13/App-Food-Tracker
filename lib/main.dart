@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'dart:ui';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
@@ -16,6 +18,12 @@ import 'package:food_tracker/core/services/platform/notification_service.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Register SIL OFL-1.1 license for the bundled Allo font family.
+  LicenseRegistry.addLicense(() async* {
+    final license = await rootBundle.loadString('lib/assets/fonts/OFL.txt');
+    yield LicenseEntryWithLineBreaks(<String>['Allo'], license);
+  });
 
   // Intercept uncaught framework and asynchronous errors to prevent native black screen crashes
   FlutterError.onError = (FlutterErrorDetails details) {

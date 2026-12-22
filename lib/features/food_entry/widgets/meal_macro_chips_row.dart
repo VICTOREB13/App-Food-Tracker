@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 
@@ -90,7 +90,7 @@ class MealMacroChipsRow extends StatelessWidget {
             child: Text(
               label,
               maxLines: 1,
-              style: GoogleFonts.inter(
+              style: AppTypography.body(
                 fontSize: 10,
                 fontWeight: FontWeight.w600,
                 color: color,
@@ -100,7 +100,7 @@ class MealMacroChipsRow extends StatelessWidget {
           const SizedBox(height: 2),
           Text(
             value,
-            style: GoogleFonts.outfit(
+            style: AppTypography.display(
               fontSize: 18,
               fontWeight: FontWeight.w800,
               color: AppColors.textPrimary(context),
@@ -108,7 +108,7 @@ class MealMacroChipsRow extends StatelessWidget {
           ),
           Text(
             unit,
-            style: GoogleFonts.inter(
+            style: AppTypography.body(
               fontSize: 10,
               color: AppColors.textMuted(context),
             ),

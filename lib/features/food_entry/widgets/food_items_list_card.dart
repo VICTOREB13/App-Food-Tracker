@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/features/food_entry/models/food_item.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
@@ -33,7 +33,7 @@ class FoodItemsListCard extends StatelessWidget {
             children: [
               Text(
                 l10n.ingredientsBreakdownTitle('${items.length}'),
-                style: GoogleFonts.inter(
+                style: AppTypography.body(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 1.0,
@@ -56,7 +56,7 @@ class FoodItemsListCard extends StatelessWidget {
               child: Center(
                 child: Text(
                   l10n.noIngredientsInMeal,
-                  style: GoogleFonts.inter(
+                  style: AppTypography.body(
                     fontSize: 13,
                     color: AppColors.textMuted(context),
                   ),
@@ -98,7 +98,7 @@ class FoodItemsListCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   item.name,
-                  style: GoogleFonts.outfit(
+                  style: AppTypography.display(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
                     color: AppColors.textPrimary(context),

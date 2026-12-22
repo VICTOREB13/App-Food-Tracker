@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/features/settings_profile/models/user_profile.dart';
 import 'package:food_tracker/features/biometrics_weight/services/metabolic_calculator.dart';
@@ -63,7 +63,7 @@ class _MetabolicSummaryBentoCardState extends State<MetabolicSummaryBentoCard> {
       return VeCard(
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 24),
-          child: Center(child: Text(l10n.enterBiometricsToCalculate, style: GoogleFonts.inter(fontSize: 13, color: AppColors.textSecondary(context)))),
+          child: Center(child: Text(l10n.enterBiometricsToCalculate, style: AppTypography.body(fontSize: 13, color: AppColors.textSecondary(context)))),
         ),
       );
     }
@@ -91,13 +91,13 @@ class _MetabolicSummaryBentoCardState extends State<MetabolicSummaryBentoCard> {
                 children: [
                   const Icon(Icons.bolt_rounded, size: 20, color: AppColors.carbs),
                   const SizedBox(width: 8),
-                  Text(l10n.metabolicSummaryHeader, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.0, color: AppColors.textSecondary(context))),
+                  Text(l10n.metabolicSummaryHeader, style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.0, color: AppColors.textSecondary(context))),
                 ],
               ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(color: AppColors.carbs.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.carbs.withValues(alpha: 0.3))),
-                child: Text('Mifflin-St Jeor', style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.carbs)),
+                child: Text('Mifflin-St Jeor', style: AppTypography.body(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.carbs)),
               ),
             ],
           ),
@@ -111,7 +111,7 @@ class _MetabolicSummaryBentoCardState extends State<MetabolicSummaryBentoCard> {
               children: [
                 const Icon(Icons.fingerprint_rounded, size: 14, color: AppColors.primary),
                 const SizedBox(width: 6),
-                Text(bioSummary, style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.textSecondary(context))),
+                Text(bioSummary, style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.textSecondary(context))),
               ],
             ),
           ),
@@ -131,15 +131,15 @@ class _MetabolicSummaryBentoCardState extends State<MetabolicSummaryBentoCard> {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(l10n.dailyTargetBudget, style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: AppColors.primary)),
+                    Text(l10n.dailyTargetBudget, style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: AppColors.primary)),
                     const SizedBox(height: 4),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.baseline,
                       textBaseline: TextBaseline.alphabetic,
                       children: [
-                        Text(profile.targetCalories.toStringAsFixed(0), style: GoogleFonts.outfit(fontSize: 32, fontWeight: FontWeight.w800, letterSpacing: -1.0, color: AppColors.textPrimary(context))),
+                        Text(profile.targetCalories.toStringAsFixed(0), style: AppTypography.display(fontSize: 32, fontWeight: FontWeight.w800, letterSpacing: -1.0, color: AppColors.textPrimary(context))),
                         const SizedBox(width: 4),
-                        Text(l10n.kcalPerDay, style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textSecondary(context))),
+                        Text(l10n.kcalPerDay, style: AppTypography.body(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textSecondary(context))),
                       ],
                     ),
                   ],
@@ -163,7 +163,7 @@ class _MetabolicSummaryBentoCardState extends State<MetabolicSummaryBentoCard> {
           ),
           const SizedBox(height: 14),
           // Macro Distribution Ratio Bar
-          Text(l10n.macroDistributionTitle, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textSecondary(context))),
+          Text(l10n.macroDistributionTitle, style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textSecondary(context))),
           const SizedBox(height: 8),
           ClipRRect(
             borderRadius: BorderRadius.circular(4),

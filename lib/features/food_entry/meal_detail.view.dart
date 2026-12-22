@@ -17,7 +17,8 @@ import 'package:food_tracker/features/food_entry/widgets/meal_image_card.dart';
 import 'package:food_tracker/features/food_entry/widgets/meal_image_picker.dart';
 import 'package:food_tracker/features/food_entry/widgets/meal_macro_chips_row.dart';
 import 'package:food_tracker/features/food_entry/widgets/meal_micronutrient_chips_row.dart';
-import 'package:food_tracker/features/food_entry/widgets/meal_save_button.dart';
+import 'package:food_tracker/features/food_entry/widgets/meal_nutrition_notice_banner.dart';
+import 'package:food_tracker/features/food_entry/widgets/meal_sticky_action_dock.dart';
 import 'food_entry.controller.dart';
 import 'food_entry.model.dart';
 
@@ -268,6 +269,8 @@ class _MealDetailViewState extends State<MealDetailView> {
           MealMacroChipsRow(calories: _calories, protein: _protein, carbs: _carbs, fat: _fat),
           const SizedBox(height: 8),
           MealAiValidationChips(confidencePercentage: _confidencePercentage, calorieErrorMargin: _calorieErrorMargin, isPartial: _isPartial, modelUsed: _modelUsed, isFallback: _isFallback, thinkingLevel: _thinkingLevel),
+          if (_calories >= 900 || _fat >= 45)
+            Padding(padding: const EdgeInsets.only(top: 10), child: MealNutritionNoticeBanner(calories: _calories, fat: _fat)),
           if (_fiber > 0 || _sodium > 0 || _sugar > 0)
             Padding(padding: const EdgeInsets.only(top: 8), child: MealMicronutrientChipsRow(fiber: _fiber, sodium: _sodium, sugar: _sugar)),
           const SizedBox(height: 16),
@@ -278,10 +281,9 @@ class _MealDetailViewState extends State<MealDetailView> {
           const SizedBox(height: 16),
           FoodItemsListCard(items: _items, onAddItem: _addItem, onEditItem: _editItem, onDeleteItem: _deleteItem),
           const SizedBox(height: 24),
-          MealSaveButton(isSaving: _isSaving, isEditing: isEditing, onSave: _saveMeal),
-          const SizedBox(height: 24),
         ],
       ),
+      bottomNavigationBar: MealStickyActionDock(isSaving: _isSaving || _isReanalyzing, isEditing: isEditing, onSave: _saveMeal, onDelete: isEditing ? _deleteMeal : null, onCancel: () => Navigator.of(context).pop()),
     );
   }
 }

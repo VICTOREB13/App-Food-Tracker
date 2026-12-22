@@ -8,6 +8,7 @@ class VeCard extends StatelessWidget {
   final Color? backgroundColor;
   final Color? borderColor;
   final double borderRadius;
+  final bool enableShadow;
 
   const VeCard({
     super.key,
@@ -17,10 +18,13 @@ class VeCard extends StatelessWidget {
     this.backgroundColor,
     this.borderColor,
     this.borderRadius = AppColors.cardRadius,
+    this.enableShadow = true,
   });
 
   @override
   Widget build(BuildContext context) {
+    final showShadow = enableShadow && !AppColors.isDark(context);
+
     final cardContent = Container(
       padding: padding,
       decoration: BoxDecoration(
@@ -30,6 +34,15 @@ class VeCard extends StatelessWidget {
           color: borderColor ?? AppColors.border(context),
           width: 1,
         ),
+        boxShadow: showShadow
+            ? const [
+                BoxShadow(
+                  color: Color(0x06000000),
+                  blurRadius: 18,
+                  offset: Offset(0, 4),
+                ),
+              ]
+            : null,
       ),
       child: child,
     );

@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/features/food_entry/models/meal.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
@@ -110,7 +110,7 @@ class StreakComplianceBentoCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   l10n.consistencyHeader,
-                  style: GoogleFonts.inter(
+                  style: AppTypography.body(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 0.8,
@@ -129,7 +129,7 @@ class StreakComplianceBentoCard extends StatelessWidget {
             ),
             child: Text(
               badgeText,
-              style: GoogleFonts.inter(
+              style: AppTypography.body(
                 fontSize: 10,
                 fontWeight: FontWeight.w700,
                 color: badgeColor,
@@ -145,7 +145,7 @@ class StreakComplianceBentoCard extends StatelessWidget {
             children: [
               Text(
                 '$streak',
-                style: GoogleFonts.outfit(
+                style: AppTypography.display(
                   fontSize: 26,
                   fontWeight: FontWeight.w800,
                   color: AppColors.textPrimary(context),
@@ -155,7 +155,7 @@ class StreakComplianceBentoCard extends StatelessWidget {
               const SizedBox(width: 4),
               Text(
                 streak == 1 ? l10n.dayStreak : l10n.daysStreak,
-                style: GoogleFonts.inter(
+                style: AppTypography.body(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
                   color: AppColors.textSecondary(context),
@@ -168,7 +168,7 @@ class StreakComplianceBentoCard extends StatelessWidget {
             isAllTime
                 ? l10n.activeDaysTotalLogged(activeDays.toString())
                 : l10n.activeDaysTotalConsistency(activeDays.toString(), days.toString(), consistencyPercent.toString()),
-            style: GoogleFonts.inter(
+            style: AppTypography.body(
               fontSize: 11,
               color: AppColors.textSecondary(context),
             ),
@@ -192,7 +192,7 @@ class StreakComplianceBentoCard extends StatelessWidget {
             activeDays == 0
                 ? l10n.logMealsToBuildHabit
                 : l10n.disciplineBeatsMotivation,
-            style: GoogleFonts.inter(
+            style: AppTypography.body(
               fontSize: 10,
               color: AppColors.textMuted(context),
             ),

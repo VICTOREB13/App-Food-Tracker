@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
-import 'package:food_tracker/core/ui/components/ve_loading_ring.dart';
+import 'widgets/fasting_ticks_dial.dart';
 import 'fasting_tracker.controller.dart';
 import 'fasting_tracker.model.dart';
 
@@ -40,12 +40,12 @@ class _FastingTrackerViewState extends State<FastingTrackerView> {
           builder: (dialogCtx, setDialogState) => AlertDialog(
             backgroundColor: AppColors.surface(context),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: AppColors.border(context))),
-            title: Text(l10n.startFastingTitle, style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.bold)),
+            title: Text(l10n.startFastingTitle, style: AppTypography.display(fontSize: 18, fontWeight: FontWeight.bold)),
             content: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(l10n.selectFastingProtocol, style: GoogleFonts.inter(fontSize: 13, color: AppColors.textSecondary(context))),
+                Text(l10n.selectFastingProtocol, style: AppTypography.body(fontSize: 13, color: AppColors.textSecondary(context))),
                 const SizedBox(height: 12),
                 Wrap(
                   spacing: 8,
@@ -57,7 +57,7 @@ class _FastingTrackerViewState extends State<FastingTrackerView> {
                       selected: isSel,
                       selectedColor: AppColors.primary,
                       backgroundColor: AppColors.surface(context),
-                      labelStyle: GoogleFonts.inter(fontSize: 12, fontWeight: isSel ? FontWeight.bold : FontWeight.w500, color: isSel ? Colors.white : AppColors.textPrimary(context)),
+                      labelStyle: AppTypography.body(fontSize: 12, fontWeight: isSel ? FontWeight.bold : FontWeight.w500, color: isSel ? Colors.white : AppColors.textPrimary(context)),
                       onSelected: (_) => setDialogState(() => protocol = p),
                     );
                   }).toList(),
@@ -90,8 +90,8 @@ class _FastingTrackerViewState extends State<FastingTrackerView> {
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.surface(context),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: AppColors.border(context))),
-        title: Text(l10n.endFastingDialogTitle, style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.bold)),
-        content: Text(l10n.endFastingDialogBody(_controller.fastingDurationFormatted), style: GoogleFonts.inter(fontSize: 13)),
+        title: Text(l10n.endFastingDialogTitle, style: AppTypography.display(fontSize: 18, fontWeight: FontWeight.bold)),
+        content: Text(l10n.endFastingDialogBody(_controller.fastingDurationFormatted), style: AppTypography.body(fontSize: 13)),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l10n.continueButton)),
           ElevatedButton(
@@ -152,9 +152,9 @@ class _FastingTrackerViewState extends State<FastingTrackerView> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(l10n.fasting.toUpperCase(), style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.5, color: AppColors.textSecondary(context)), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Text(l10n.fasting.toUpperCase(), style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.5, color: AppColors.textSecondary(context)), maxLines: 1, overflow: TextOverflow.ellipsis),
                   const SizedBox(height: 1),
-                  Text(l10n.noActiveFast, style: GoogleFonts.inter(fontSize: 11, color: AppColors.textMuted(context)), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Text(l10n.noActiveFast, style: AppTypography.body(fontSize: 11, color: AppColors.textMuted(context)), maxLines: 1, overflow: TextOverflow.ellipsis),
                 ],
               ),
             ),
@@ -169,7 +169,7 @@ class _FastingTrackerViewState extends State<FastingTrackerView> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(l10n.startAction, style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primary)),
+                    Text(l10n.startAction, style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primary)),
                     const SizedBox(width: 2),
                     const Icon(Icons.keyboard_arrow_down_rounded, size: 15, color: AppColors.primary),
                   ],
@@ -207,19 +207,19 @@ class _FastingTrackerViewState extends State<FastingTrackerView> {
             children: [
               Icon(Icons.timer_outlined, size: 14, color: isActive ? AppColors.primary : AppColors.textSecondary(context)),
               const SizedBox(width: 6),
-              Text(l10n.fasting.toUpperCase(), style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.5, color: isActive ? AppColors.primary : AppColors.textSecondary(context))),
+              Text(l10n.fasting.toUpperCase(), style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.5, color: isActive ? AppColors.primary : AppColors.textSecondary(context))),
               if (isActive) ...[
                 const SizedBox(width: 6),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(color: (isGoalReached ? AppColors.success : AppColors.primary).withValues(alpha: 0.12), borderRadius: BorderRadius.circular(6)),
-                  child: Text(isGoalReached ? l10n.goalReached : l10n.inProgress, style: GoogleFonts.inter(fontSize: 9, fontWeight: FontWeight.bold, color: isGoalReached ? AppColors.success : AppColors.primary)),
+                  child: Text(isGoalReached ? l10n.goalReached : l10n.inProgress, style: AppTypography.body(fontSize: 9, fontWeight: FontWeight.bold, color: isGoalReached ? AppColors.success : AppColors.primary)),
                 ),
                 const SizedBox(width: 4),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(color: AppColors.primary.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(6)),
-                  child: Text(phase.label, style: GoogleFonts.inter(fontSize: 9, fontWeight: FontWeight.w600, color: AppColors.textSecondary(context))),
+                  child: Text(phase.label, style: AppTypography.body(fontSize: 9, fontWeight: FontWeight.w600, color: AppColors.textSecondary(context))),
                 ),
               ],
               const Spacer(),
@@ -232,7 +232,7 @@ class _FastingTrackerViewState extends State<FastingTrackerView> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(l10n.collapseAction, style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.textMuted(context))),
+                        Text(l10n.collapseAction, style: AppTypography.body(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.textMuted(context))),
                         const SizedBox(width: 2),
                         Icon(Icons.keyboard_arrow_up_rounded, size: 16, color: AppColors.textMuted(context)),
                       ],
@@ -245,12 +245,11 @@ class _FastingTrackerViewState extends State<FastingTrackerView> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Stack(
-                alignment: Alignment.center,
-                children: [
-                  VeLoadingRing(size: 52, strokeWidth: 4.5, progress: isActive ? progress : 0.0, color: isGoalReached ? AppColors.success : AppColors.primary, trackColor: AppColors.border(context).withValues(alpha: 0.4)),
-                  Icon(isActive ? Icons.timer_outlined : Icons.hourglass_empty_rounded, color: isActive ? (isGoalReached ? AppColors.success : AppColors.primary) : AppColors.textMuted(context), size: 22),
-                ],
+              FastingTicksDial(
+                size: 56, progress: isActive ? progress : 0.0,
+                activeColor: isGoalReached ? AppColors.success : AppColors.primary,
+                trackColor: AppColors.border(context).withValues(alpha: 0.55),
+                isActive: isActive, icon: isActive ? Icons.timer_outlined : Icons.hourglass_empty_rounded,
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -258,13 +257,13 @@ class _FastingTrackerViewState extends State<FastingTrackerView> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(isActive ? _controller.fastingDurationFormatted : l10n.noActiveFastTitle, style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.textPrimary(context))),
+                    Text(isActive ? _controller.fastingDurationFormatted : l10n.noActiveFastTitle, style: AppTypography.numeric(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.textPrimary(context))),
                     const SizedBox(height: 2),
                     Text(
                       isActive
                           ? (isGoalReached ? l10n.goalExceededPercent('${(progress * 100).toInt()}') : l10n.remainingFastDuration(_controller.remainingDurationFormatted, '${_controller.targetHours.toInt()}'))
                           : l10n.fastingStartTrackingPrompt,
-                      style: GoogleFonts.inter(fontSize: 11, color: AppColors.textSecondary(context)),
+                      style: AppTypography.body(fontSize: 11, color: AppColors.textSecondary(context)),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -282,7 +281,7 @@ class _FastingTrackerViewState extends State<FastingTrackerView> {
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 ),
                 onPressed: isActive ? _confirmStopFast : _showStartFastDialog,
-                child: Text(isActive ? l10n.finish : l10n.startAction, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold)),
+                child: Text(isActive ? l10n.finish : l10n.startAction, style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.bold)),
               ),
             ],
           ),

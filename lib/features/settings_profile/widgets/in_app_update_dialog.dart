@@ -1,6 +1,6 @@
 import 'dart:io';
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:http/http.dart' as http;
 import 'package:food_tracker/core/di/service_locator.dart';
 import 'package:food_tracker/core/interfaces/app_installer_service_interface.dart';
@@ -171,17 +171,17 @@ class _InAppUpdateDialogState extends State<InAppUpdateDialog> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(l10n.updateAvailableTitle, style: GoogleFonts.outfit(fontSize: 17, fontWeight: FontWeight.bold)),
+                Text(l10n.updateAvailableTitle, style: AppTypography.display(fontSize: 17, fontWeight: FontWeight.bold)),
                 Row(
                   children: [
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(6)),
-                      child: Text(release.tagName, style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.white)),
+                      child: Text(release.tagName, style: AppTypography.body(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.white)),
                     ),
                     if (sizeLabel.isNotEmpty) ...[
                       const SizedBox(width: 6),
-                      Text(sizeLabel, style: GoogleFonts.inter(fontSize: 11, color: AppColors.textSecondary(context))),
+                      Text(sizeLabel, style: AppTypography.body(fontSize: 11, color: AppColors.textSecondary(context))),
                     ],
                   ],
                 ),
@@ -198,7 +198,7 @@ class _InAppUpdateDialogState extends State<InAppUpdateDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const SizedBox(height: 8),
-              Text(l10n.releaseNotesLabel, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textSecondary(context))),
+              Text(l10n.releaseNotesLabel, style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textSecondary(context))),
               const SizedBox(height: 6),
               Container(
                 constraints: const BoxConstraints(maxHeight: 160),
@@ -207,7 +207,7 @@ class _InAppUpdateDialogState extends State<InAppUpdateDialog> {
                 child: SingleChildScrollView(
                   child: Text(
                     release.releaseNotes.isNotEmpty ? release.releaseNotes : release.tagName,
-                    style: GoogleFonts.inter(fontSize: 12, color: AppColors.textPrimary(context), height: 1.4),
+                    style: AppTypography.body(fontSize: 12, color: AppColors.textPrimary(context), height: 1.4),
                   ),
                 ),
               ),
@@ -225,7 +225,7 @@ class _InAppUpdateDialogState extends State<InAppUpdateDialog> {
                 const SizedBox(height: 6),
                 Text(
                   l10n.downloadingProgress((_progressRatio * 100).toInt().toString(), (_receivedBytes / (1024 * 1024)).toStringAsFixed(1), _totalBytes > 0 ? (_totalBytes / (1024 * 1024)).toStringAsFixed(1) : '?'),
-                  style: GoogleFonts.inter(fontSize: 11, color: AppColors.textSecondary(context)),
+                  style: AppTypography.body(fontSize: 11, color: AppColors.textSecondary(context)),
                 ),
               ],
               if (_isInstalling) ...[
@@ -234,13 +234,13 @@ class _InAppUpdateDialogState extends State<InAppUpdateDialog> {
                   children: [
                     const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
                     const SizedBox(width: 8),
-                    Text(l10n.launchingInstaller, style: GoogleFonts.inter(fontSize: 12)),
+                    Text(l10n.launchingInstaller, style: AppTypography.body(fontSize: 12)),
                   ],
                 ),
               ],
               if (_errorMessage != null) ...[
                 const SizedBox(height: 10),
-                Text(_errorMessage!, style: GoogleFonts.inter(fontSize: 11, color: AppColors.primary, fontWeight: FontWeight.w600)),
+                Text(_errorMessage!, style: AppTypography.body(fontSize: 11, color: AppColors.primary, fontWeight: FontWeight.w600)),
                 if (_downloadedApkPath != null) ...[
                   const SizedBox(height: 6),
                   TextButton.icon(
@@ -260,24 +260,24 @@ class _InAppUpdateDialogState extends State<InAppUpdateDialog> {
             key: const Key('cancel_download_button'),
             onPressed: _cancelDownload,
             icon: const Icon(Icons.close_rounded, size: 16),
-            label: Text(l10n.cancelDownloadAction, style: GoogleFonts.inter(color: AppColors.primary)),
+            label: Text(l10n.cancelDownloadAction, style: AppTypography.body(color: AppColors.primary)),
           ),
         if (!_isDownloading && !_isInstalling)
           TextButton(
             key: const Key('later_button'),
             onPressed: () => Navigator.of(context).pop(),
-            child: Text(l10n.laterAction, style: GoogleFonts.inter(color: AppColors.textSecondary(context))),
+            child: Text(l10n.laterAction, style: AppTypography.body(color: AppColors.textSecondary(context))),
           ),
         TextButton(
           onPressed: () => _installerService.openWebRelease(release.htmlUrl),
-          child: Text(l10n.viewOnGithubAction, style: GoogleFonts.inter(color: AppColors.textSecondary(context))),
+          child: Text(l10n.viewOnGithubAction, style: AppTypography.body(color: AppColors.textSecondary(context))),
         ),
         if (!_isDownloading && !_isInstalling)
           ElevatedButton(
             key: const Key('start_in_app_update_button'),
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
             onPressed: _startUpdate,
-            child: Text(release.hasApk ? l10n.updateNowAction : l10n.openInBrowserAction, style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
+            child: Text(release.hasApk ? l10n.updateNowAction : l10n.openInBrowserAction, style: AppTypography.body(fontWeight: FontWeight.bold)),
           ),
       ],
     );

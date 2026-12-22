@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/core/constants/app_constants.dart';
 import 'package:food_tracker/core/di/service_locator.dart';
 import 'package:food_tracker/core/interfaces/app_installer_service_interface.dart';
@@ -112,11 +112,11 @@ class _AppUpdateCardState extends State<AppUpdateCard> {
                   children: [
                     Text(
                       l10n.appUpdatesTitle,
-                      style: GoogleFonts.outfit(fontWeight: FontWeight.w700, fontSize: 14),
+                      style: AppTypography.display(fontWeight: FontWeight.w700, fontSize: 14),
                     ),
                     Text(
                       '${l10n.installedVersionLabel(widget.currentVersion)}${_statusMessage != null ? ' • $_statusMessage' : ''}',
-                      style: GoogleFonts.inter(fontSize: 11, color: AppColors.textSecondary(context)),
+                      style: AppTypography.body(fontSize: 11, color: AppColors.textSecondary(context)),
                     ),
                   ],
                 ),
@@ -139,7 +139,7 @@ class _AppUpdateCardState extends State<AppUpdateCard> {
                   : const Icon(Icons.refresh_rounded, size: 18),
               label: Text(
                 _isChecking ? l10n.checkingUpdates : l10n.checkUpdatesAction,
-                style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13),
+                style: AppTypography.body(fontWeight: FontWeight.w600, fontSize: 13),
               ),
             ),
           ),

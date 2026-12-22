@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 import 'package:food_tracker/core/ui/components/ve_app_bar.dart';
@@ -69,7 +69,7 @@ class _SettingsProfileViewState extends State<SettingsProfileView> {
               children: [
                 Text(
                   l10n.visualThemeHeader,
-                  style: GoogleFonts.inter(
+                  style: AppTypography.body(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 1.0,
@@ -232,11 +232,11 @@ class _SettingsProfileViewState extends State<SettingsProfileView> {
               leading: const Icon(Icons.palette_outlined, color: AppColors.primary),
               title: Text(
                 l10n.appearanceAndDesignSystem,
-                style: GoogleFonts.outfit(fontWeight: FontWeight.w600),
+                style: AppTypography.display(fontWeight: FontWeight.w600),
               ),
               subtitle: Text(
                 themeManager.isDarkMode ? l10n.themeDarkLabel : l10n.themeLightLabel,
-                style: GoogleFonts.inter(fontSize: 12, color: AppColors.textSecondary(context)),
+                style: AppTypography.body(fontSize: 12, color: AppColors.textSecondary(context)),
               ),
               trailing: const Icon(Icons.chevron_right, size: 20),
               onTap: _showThemeSelector,
@@ -251,7 +251,7 @@ class _SettingsProfileViewState extends State<SettingsProfileView> {
                 Text(
                   l10n.appFooterNotice,
                   textAlign: TextAlign.center,
-                  style: GoogleFonts.inter(
+                  style: AppTypography.body(
                     fontSize: 11,
                     color: AppColors.textMuted(context),
                   ),

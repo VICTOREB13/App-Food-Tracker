@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 import 'package:food_tracker/core/ui/components/ve_card.dart';
@@ -68,7 +68,7 @@ class _UsdaApiKeyCardState extends State<UsdaApiKeyCard> {
               Expanded(
                 child: Text(
                   l10n.usdaApiKeyHeader,
-                  style: GoogleFonts.inter(
+                  style: AppTypography.body(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 1.0,
@@ -86,7 +86,7 @@ class _UsdaApiKeyCardState extends State<UsdaApiKeyCard> {
                 ),
                 child: Text(
                   hasKey ? l10n.statusConfigured : l10n.statusOptional,
-                  style: GoogleFonts.inter(
+                  style: AppTypography.body(
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
                     color: hasKey ? AppColors.protein : AppColors.carbs,
@@ -99,7 +99,7 @@ class _UsdaApiKeyCardState extends State<UsdaApiKeyCard> {
           Text(
             l10n.usdaApiKeyNotice,
             textAlign: TextAlign.justify,
-            style: GoogleFonts.inter(
+            style: AppTypography.body(
               fontSize: 12,
               color: AppColors.textSecondary(context),
               height: 1.35,
@@ -109,7 +109,7 @@ class _UsdaApiKeyCardState extends State<UsdaApiKeyCard> {
           TextField(
             controller: _controller,
             obscureText: _obscureText,
-            style: GoogleFonts.inter(fontSize: 13),
+            style: AppTypography.body(fontSize: 13),
             decoration: InputDecoration(
               hintText: l10n.usdaApiKeyHint,
               suffixIcon: Row(
@@ -148,7 +148,7 @@ class _UsdaApiKeyCardState extends State<UsdaApiKeyCard> {
                     side: const BorderSide(color: AppColors.primaryLight),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
-                  child: Text(l10n.delete, style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
+                  child: Text(l10n.delete, style: AppTypography.body(fontWeight: FontWeight.w600)),
                 ),
               const Spacer(),
               ElevatedButton.icon(
@@ -160,7 +160,7 @@ class _UsdaApiKeyCardState extends State<UsdaApiKeyCard> {
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                 ),
                 icon: const Icon(Icons.check, size: 16),
-                label: Text(l10n.saveKeyAction, style: GoogleFonts.inter(fontWeight: FontWeight.w700)),
+                label: Text(l10n.saveKeyAction, style: AppTypography.body(fontWeight: FontWeight.w700)),
               ),
             ],
           ),

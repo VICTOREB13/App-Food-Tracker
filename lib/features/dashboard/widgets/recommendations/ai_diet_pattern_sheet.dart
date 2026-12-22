@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/core/models/diet_pattern_insight.dart';
 import 'package:food_tracker/core/interfaces/diet_advisor_service_interface.dart';
 import 'package:food_tracker/core/services/ai/diet_advisor_service.dart';
@@ -76,7 +76,7 @@ class _AiDietPatternSheetState extends State<AiDietPatternSheet> {
             children: [
               const Icon(Icons.auto_awesome, size: 20, color: AppColors.primary),
               const SizedBox(width: 8),
-              Expanded(child: Text('Diagnóstico de Hábitos IA', style: GoogleFonts.outfit(fontSize: 17, fontWeight: FontWeight.w700, color: AppColors.textPrimary(context)))),
+              Expanded(child: Text('Diagnóstico de Hábitos IA', style: AppTypography.display(fontSize: 17, fontWeight: FontWeight.w700, color: AppColors.textPrimary(context)))),
               if (_isRefreshing)
                 const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary))
               else
@@ -89,7 +89,7 @@ class _AiDietPatternSheetState extends State<AiDietPatternSheet> {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
           child: Row(
             children: [
-              Text('Período:', style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.textSecondary(context))),
+              Text('Período:', style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.textSecondary(context))),
               const Spacer(),
               _buildPeriodChip(7, '7 días'), const SizedBox(width: 6),
               _buildPeriodChip(14, '14 días'), const SizedBox(width: 6),
@@ -103,7 +103,7 @@ class _AiDietPatternSheetState extends State<AiDietPatternSheet> {
           child: _isLoading
               ? const Center(child: CircularProgressIndicator())
               : _insight == null
-                  ? Center(child: Text('Sin datos suficientes', style: GoogleFonts.inter(fontSize: 13, color: AppColors.textSecondary(context))))
+                  ? Center(child: Text('Sin datos suficientes', style: AppTypography.body(fontSize: 13, color: AppColors.textSecondary(context))))
                   : SingleChildScrollView(
                       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
                       child: Column(
@@ -146,7 +146,7 @@ class _AiDietPatternSheetState extends State<AiDietPatternSheet> {
       label: Text(label), selected: isSelected,
       onSelected: (_) { if (_selectedDays != days) { setState(() => _selectedDays = days); _loadInsight(); } },
       selectedColor: AppColors.primary, backgroundColor: AppColors.surfaceSubtle(context),
-      labelStyle: GoogleFonts.inter(fontSize: 11, fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500, color: isSelected ? Colors.white : AppColors.textSecondary(context)),
+      labelStyle: AppTypography.body(fontSize: 11, fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500, color: isSelected ? Colors.white : AppColors.textSecondary(context)),
       side: BorderSide(color: isSelected ? AppColors.primary : AppColors.border(context)),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)), visualDensity: VisualDensity.compact,
       showCheckmark: false, padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 0),
@@ -167,12 +167,12 @@ class _AiDietPatternSheetState extends State<AiDietPatternSheet> {
           Row(children: [
             const Icon(Icons.psychology_outlined, size: 16, color: AppColors.primary),
             const SizedBox(width: 6),
-            Text('RESUMEN LONGITUDINAL', style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.primary, letterSpacing: 0.4)),
+            Text('RESUMEN LONGITUDINAL', style: AppTypography.body(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.primary, letterSpacing: 0.4)),
             const Spacer(),
-            Text('${_insight!.daysAnalyzed} días', style: GoogleFonts.robotoMono(fontSize: 10, color: AppColors.textMuted(context))),
+            Text('${_insight!.daysAnalyzed} días', style: AppTypography.numeric(fontSize: 10, color: AppColors.textMuted(context))),
           ]),
           const SizedBox(height: 6),
-          Text(_insight!.generalSummary, style: GoogleFonts.inter(fontSize: 12, height: 1.4, color: AppColors.textPrimary(context), fontWeight: FontWeight.w500)),
+          Text(_insight!.generalSummary, style: AppTypography.body(fontSize: 12, height: 1.4, color: AppColors.textPrimary(context), fontWeight: FontWeight.w500)),
         ],
       ),
     );
@@ -191,10 +191,10 @@ class _AiDietPatternSheetState extends State<AiDietPatternSheet> {
         children: [
           Row(children: [
             Icon(icon, size: 15, color: color), const SizedBox(width: 6),
-            Expanded(child: Text(title, style: GoogleFonts.inter(fontSize: 9.5, fontWeight: FontWeight.w700, color: color, letterSpacing: 0.3))),
+            Expanded(child: Text(title, style: AppTypography.body(fontSize: 9.5, fontWeight: FontWeight.w700, color: color, letterSpacing: 0.3))),
           ]),
           const SizedBox(height: 6),
-          Text(content, style: GoogleFonts.inter(fontSize: 11, height: 1.35, color: AppColors.textPrimary(context))),
+          Text(content, style: AppTypography.body(fontSize: 11, height: 1.35, color: AppColors.textPrimary(context))),
         ],
       ),
     );
@@ -213,10 +213,10 @@ class _AiDietPatternSheetState extends State<AiDietPatternSheet> {
         children: [
           Row(children: [
             Icon(icon, size: 15, color: color), const SizedBox(width: 6),
-            Expanded(child: Text(title, style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w700, color: color, letterSpacing: 0.3))),
+            Expanded(child: Text(title, style: AppTypography.body(fontSize: 10, fontWeight: FontWeight.w700, color: color, letterSpacing: 0.3))),
           ]),
           const SizedBox(height: 2),
-          Text(subtitle, style: GoogleFonts.inter(fontSize: 10, color: AppColors.textSecondary(context))),
+          Text(subtitle, style: AppTypography.body(fontSize: 10, color: AppColors.textSecondary(context))),
           const SizedBox(height: 6),
           ...items.map((it) => Padding(
                 padding: const EdgeInsets.only(bottom: 5),
@@ -224,7 +224,7 @@ class _AiDietPatternSheetState extends State<AiDietPatternSheet> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Container(margin: const EdgeInsets.only(top: 5, right: 8), width: 5, height: 5, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
-                    Expanded(child: Text(it, style: GoogleFonts.inter(fontSize: 11, height: 1.35, color: AppColors.textPrimary(context)))),
+                    Expanded(child: Text(it, style: AppTypography.body(fontSize: 11, height: 1.35, color: AppColors.textPrimary(context)))),
                   ],
                 ),
               )),

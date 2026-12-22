@@ -2,7 +2,7 @@
 title: Changelog
 tipo: changelog
 estado: activo
-fecha: 2026-12-21
+fecha: 2026-12-22
 tags: [changelog, releases, trazabilidad, food-tracker, flutter]
 ---
 
@@ -15,6 +15,39 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 ## [Unreleased]
 
 - Sin cambios pendientes.
+
+## [1.6.0] - 2026-12-22
+
+### Added
+- **Tipografía global local-first `Allo` (`SIL OFL-1.1`) (#12):**
+  - Empaquetados 5 pesos estáticos OTF (`Allo-Regular`, `Allo-Medium`, `Allo-SemiBold`, `Allo-Bold`, `Allo-ExtraBold`) en `lib/assets/fonts/` junto a `OFL.txt`, registrada en `LicenseRegistry` desde `lib/main.dart` y declarada en `pubspec.yaml`.
+  - Nuevo helper centralizado `AppTypography` (`lib/core/services/theme/app_typography.dart`) con `display`, `body`, `numeric` (`FontFeature.tabularFigures()`), `mono` y `buildTextTheme`.
+- **Elevación en modo claro y paleta de acentos por comida — Fase 1 (#1):**
+  - Nueva `MealAccentPalette` (`lib/core/services/theme/meal_accent_palette.dart`) y `MealAccentStyle` (`accent`, `tint` al 12 %, `icon`) con soporte bilingüe para Desayuno, Almuerzo, Cena, Snack/Merienda y Agua.
+  - Nuevo parámetro `enableShadow` en `VeCard` (`lib/core/ui/components/ve_card.dart`) con sombra difusa sutil en modo claro (`Color(0x06000000)`, `blurRadius: 18`, `offset: (0, 4)`) y `boxShadow: null` en modo oscuro.
+- **Barra proporcional multi-segmentada de macros — Fase 3A (#2):**
+  - Nuevo widget `StackedMacroBar` (`lib/features/dashboard/widgets/stacked_macro_bar.dart`) integrado en `DailyCalorieSummaryCard` y propiedad `MacroBreakdown.distribution` en `dashboard.model.dart` para visualizar el reparto calórico de proteína, carbohidratos y grasa con píldoras porcentuales tabulares.
+- **Dial radial de ayuno de 24 marcas — Fase 3B (#3):**
+  - Nuevo componente `FastingTicksDial` y `FastingTicksPainter` (`lib/features/fasting_tracker/widgets/fasting_ticks_dial.dart`) integrado en `FastingTrackerView` con 24 marcas radiales, 4 marcas cardinales y arco interior de progreso.
+- **Tarjetas compactas de comida con franja de acento — Fase 4A (#4):**
+  - Nuevo widget `MealTileCard` (`lib/features/dashboard/widgets/meal_tile_card.dart`) con franja lateral de 4 dp según `MealAccentPalette`, miniatura o icono de respaldo de 52 × 52 dp y resumen unificado de macros (`kcal · P · C · G/F`).
+- **Dock inferior fijo y aviso nutricional suave — Fase 4B (#5):**
+  - Nuevo `MealStickyActionDock` (`lib/features/food_entry/widgets/meal_sticky_action_dock.dart`) en `MealDetailView.bottomNavigationBar` con `SafeArea`, botón principal píldora de 48 dp y acción secundaria contextual (Cancelar o Eliminar).
+  - Nuevo `MealNutritionNoticeBanner` (`lib/features/food_entry/widgets/meal_nutrition_notice_banner.dart`) con aviso suave en tono ámbar/terracota cuando la comida supera `>= 900 kcal` o `>= 45 g` de grasa.
+- **Cobertura de pruebas de widgets:**
+  - Nuevas suites `ve_card_and_palette_test.dart`, `fasting_ticks_dial_test.dart` y `meal_sticky_action_dock_test.dart`, y ampliación de `daily_calorie_summary_card_test.dart`, `week_calendar_strip_test.dart` y `meal_section_card_test.dart` (incluyendo pruebas de adaptabilidad en `320 dp`).
+
+### Changed
+- **Refinamiento visual Bento UI y cifras tabulares (#1, #2, #3, #4, #5):**
+  - `AppColors.cardRadius` ajustado a `22.0` en `theme_manager.dart`.
+  - `CaloriesHeroRing`, `DailyCalorieSummaryCard`, `MacroBentoCard` y `WeekCalendarStrip` migrados a `AppTypography.numeric` para cifras tabulares sin saltos de ancho.
+  - `WeekCalendarStrip` refinado con sombra sutil en modo claro y punto indicador `5 × 5 dp` (`AppColors.success` en selección y `AppColors.primary` en hoy).
+  - `MealSectionCard` simplificada delegando cada registro en `MealTileCard` y coloreando su cabecera con `MealAccentPalette`.
+  - Versión de la aplicación actualizada a `1.6.0` en `pubspec.yaml`, `package.json` y `AppConstants.appVersion`.
+
+### Removed
+- **Dependencia de fuentes en tiempo de ejecución (#12):**
+  - Eliminado `google_fonts` de `pubspec.yaml` y de todas las vistas y widgets en favor de `Allo` local-first.
 
 ## [1.5.4] - 2026-12-07
 

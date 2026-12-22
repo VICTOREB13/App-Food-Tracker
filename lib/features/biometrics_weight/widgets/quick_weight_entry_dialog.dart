@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/features/food_entry/food_entry.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
@@ -92,7 +92,7 @@ class _QuickWeightEntryDialogState extends State<QuickWeightEntryDialog> {
   }
 
   Widget _label(String text, BuildContext ctx) => Text(text,
-      style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: AppColors.textSecondary(ctx)));
+      style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: AppColors.textSecondary(ctx)));
 
   InputBorder _border(Color c, [double w = 1.0]) => OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c, width: w));
 
@@ -100,7 +100,7 @@ class _QuickWeightEntryDialogState extends State<QuickWeightEntryDialog> {
         hintText: hint,
         hintStyle: hintStyle,
         suffixText: suffix,
-        suffixStyle: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600, color: border),
+        suffixStyle: AppTypography.body(fontSize: 14, fontWeight: FontWeight.w600, color: border),
         filled: true,
         fillColor: bg,
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -138,8 +138,8 @@ class _QuickWeightEntryDialogState extends State<QuickWeightEntryDialog> {
                 Expanded(child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(l10n.recordWeight, style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.textPrimary(context))),
-                    Text(l10n.weightTrackingSubtitle, style: GoogleFonts.inter(fontSize: 12, color: AppColors.textSecondary(context))),
+                    Text(l10n.recordWeight, style: AppTypography.display(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.textPrimary(context))),
+                    Text(l10n.weightTrackingSubtitle, style: AppTypography.body(fontSize: 12, color: AppColors.textSecondary(context))),
                   ],
                 )),
                 IconButton(icon: const Icon(Icons.close, size: 20), color: AppColors.textSecondary(context), onPressed: () => Navigator.of(context).pop()),
@@ -150,8 +150,8 @@ class _QuickWeightEntryDialogState extends State<QuickWeightEntryDialog> {
               TextField(
                 controller: _weightController,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                style: GoogleFonts.outfit(fontSize: 22, fontWeight: FontWeight.w700, color: AppColors.textPrimary(context)),
-                decoration: _fieldDec(bg: fieldBg, border: borderColor, hint: l10n.exampleWeightHint, hintStyle: GoogleFonts.outfit(fontSize: 22, fontWeight: FontWeight.w400, color: AppColors.textMuted(context)), suffix: 'kg'),
+                style: AppTypography.display(fontSize: 22, fontWeight: FontWeight.w700, color: AppColors.textPrimary(context)),
+                decoration: _fieldDec(bg: fieldBg, border: borderColor, hint: l10n.exampleWeightHint, hintStyle: AppTypography.display(fontSize: 22, fontWeight: FontWeight.w400, color: AppColors.textMuted(context)), suffix: 'kg'),
               ),
               const SizedBox(height: 8),
               QuickWeightAdjusterRow(onAdjust: _adjustWeight),
@@ -168,9 +168,9 @@ class _QuickWeightEntryDialogState extends State<QuickWeightEntryDialog> {
                     Row(children: [
                        const Icon(Icons.calendar_today_outlined, size: 16, color: AppColors.primary),
                        const SizedBox(width: 8),
-                       Text(dateStr, style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w500, color: AppColors.textPrimary(context))),
+                       Text(dateStr, style: AppTypography.body(fontSize: 14, fontWeight: FontWeight.w500, color: AppColors.textPrimary(context))),
                     ]),
-                    Text(l10n.changeAction, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.primary)),
+                    Text(l10n.changeAction, style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.primary)),
                   ]),
                 ),
               ),
@@ -180,8 +180,8 @@ class _QuickWeightEntryDialogState extends State<QuickWeightEntryDialog> {
               TextField(
                 controller: _notesController,
                 maxLines: 2,
-                style: GoogleFonts.inter(fontSize: 13, color: AppColors.textPrimary(context)),
-                decoration: _fieldDec(bg: fieldBg, border: borderColor, hint: l10n.exampleNotesHint, hintStyle: GoogleFonts.inter(fontSize: 13, color: AppColors.textMuted(context))),
+                style: AppTypography.body(fontSize: 13, color: AppColors.textPrimary(context)),
+                decoration: _fieldDec(bg: fieldBg, border: borderColor, hint: l10n.exampleNotesHint, hintStyle: AppTypography.body(fontSize: 13, color: AppColors.textMuted(context))),
               ),
               if (_errorMessage != null)
                 Padding(
@@ -192,7 +192,7 @@ class _QuickWeightEntryDialogState extends State<QuickWeightEntryDialog> {
                     child: Row(children: [
                       const Icon(Icons.error_outline, color: AppColors.primary, size: 16),
                       const SizedBox(width: 6),
-                      Expanded(child: Text(_errorMessage!, style: GoogleFonts.inter(fontSize: 12, color: AppColors.primary, fontWeight: FontWeight.w500))),
+                      Expanded(child: Text(_errorMessage!, style: AppTypography.body(fontSize: 12, color: AppColors.primary, fontWeight: FontWeight.w500))),
                     ]),
                   ),
                 ),
@@ -201,7 +201,7 @@ class _QuickWeightEntryDialogState extends State<QuickWeightEntryDialog> {
                 Expanded(child: OutlinedButton(
                   onPressed: _isSaving ? null : () => Navigator.of(context).pop(),
                   style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 12), side: BorderSide(color: borderColor), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
-                  child: Text(l10n.cancel, style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textSecondary(context))),
+                  child: Text(l10n.cancel, style: AppTypography.body(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textSecondary(context))),
                 )),
                 const SizedBox(width: 12),
                 Expanded(child: ElevatedButton(
@@ -209,7 +209,7 @@ class _QuickWeightEntryDialogState extends State<QuickWeightEntryDialog> {
                   style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, padding: const EdgeInsets.symmetric(vertical: 12), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
                   child: _isSaving
                       ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                      : Text(l10n.save, style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700, color: Colors.white)),
+                      : Text(l10n.save, style: AppTypography.body(fontSize: 14, fontWeight: FontWeight.w700, color: Colors.white)),
                 )),
               ]),
             ],

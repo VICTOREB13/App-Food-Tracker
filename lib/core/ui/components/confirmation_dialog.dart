@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 
@@ -25,7 +25,7 @@ Future<bool?> showVeConfirmationDialog(
       ),
       title: Text(
         title,
-        style: GoogleFonts.outfit(
+        style: AppTypography.display(
           fontSize: 18,
           fontWeight: FontWeight.w700,
           color: AppColors.textPrimary(context),
@@ -33,7 +33,7 @@ Future<bool?> showVeConfirmationDialog(
       ),
       content: Text(
         message,
-        style: GoogleFonts.inter(
+        style: AppTypography.body(
           fontSize: 14,
           color: AppColors.textSecondary(context),
         ),
@@ -43,7 +43,7 @@ Future<bool?> showVeConfirmationDialog(
           onPressed: () => Navigator.of(dialogContext).pop(false),
           child: Text(
             effectiveCancelLabel,
-            style: GoogleFonts.inter(
+            style: AppTypography.body(
               fontWeight: FontWeight.w600,
               color: AppColors.textSecondary(context),
             ),
@@ -62,7 +62,7 @@ Future<bool?> showVeConfirmationDialog(
           ),
           child: Text(
             effectiveConfirmLabel,
-            style: GoogleFonts.inter(fontWeight: FontWeight.w700),
+            style: AppTypography.body(fontWeight: FontWeight.w700),
           ),
         ),
       ],

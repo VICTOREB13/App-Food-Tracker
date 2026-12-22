@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 import 'package:food_tracker/core/ui/components/ve_card.dart';
@@ -57,7 +57,7 @@ class _ApiKeyInputCardState extends State<ApiKeyInputCard> {
               const SizedBox(width: 8),
               Text(
                 l10n.geminiApiKeyHeader,
-                style: GoogleFonts.inter(
+                style: AppTypography.body(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 1.0,
@@ -75,7 +75,7 @@ class _ApiKeyInputCardState extends State<ApiKeyInputCard> {
                 ),
                 child: Text(
                   hasKey ? l10n.statusConfigured : l10n.statusNotConfigured,
-                  style: GoogleFonts.inter(
+                  style: AppTypography.body(
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
                     color: hasKey ? AppColors.protein : AppColors.primary,
@@ -88,7 +88,7 @@ class _ApiKeyInputCardState extends State<ApiKeyInputCard> {
           Text(
             l10n.geminiApiKeyNotice,
             textAlign: TextAlign.justify,
-            style: GoogleFonts.inter(
+            style: AppTypography.body(
               fontSize: 12,
               color: AppColors.textSecondary(context),
             ),
@@ -97,7 +97,7 @@ class _ApiKeyInputCardState extends State<ApiKeyInputCard> {
           TextField(
             controller: _controller,
             obscureText: _obscureText,
-            style: GoogleFonts.inter(fontSize: 13),
+            style: AppTypography.body(fontSize: 13),
             decoration: InputDecoration(
               hintText: 'AIzaSy...',
               suffixIcon: IconButton(
@@ -124,7 +124,7 @@ class _ApiKeyInputCardState extends State<ApiKeyInputCard> {
                     side: const BorderSide(color: AppColors.primaryLight),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
-                  child: Text(l10n.delete, style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
+                  child: Text(l10n.delete, style: AppTypography.body(fontWeight: FontWeight.w600)),
                 ),
               const Spacer(),
               ElevatedButton.icon(
@@ -136,7 +136,7 @@ class _ApiKeyInputCardState extends State<ApiKeyInputCard> {
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                 ),
                 icon: const Icon(Icons.check, size: 16),
-                label: Text(l10n.saveKeyAction, style: GoogleFonts.inter(fontWeight: FontWeight.w700)),
+                label: Text(l10n.saveKeyAction, style: AppTypography.body(fontWeight: FontWeight.w700)),
               ),
             ],
           ),

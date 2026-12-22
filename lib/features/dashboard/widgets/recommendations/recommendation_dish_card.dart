@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/core/models/nutritional_recommendation.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
@@ -37,7 +37,7 @@ class RecommendationDishCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   dish.name,
-                  style: GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.w700),
+                  style: AppTypography.display(fontSize: 14, fontWeight: FontWeight.w700),
                 ),
               ),
               Container(
@@ -48,7 +48,7 @@ class RecommendationDishCard extends StatelessWidget {
                 ),
                 child: Text(
                   l10n.fitScoreLabel(dish.fitScore.toString()),
-                  style: GoogleFonts.inter(
+                  style: AppTypography.body(
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
                     color: AppColors.protein,
@@ -60,17 +60,17 @@ class RecommendationDishCard extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             dish.description,
-            style: GoogleFonts.inter(fontSize: 11, color: AppColors.textSecondary(context)),
+            style: AppTypography.body(fontSize: 11, color: AppColors.textSecondary(context)),
           ),
           const SizedBox(height: 8),
           Text(
             '${dish.calories.round()} kcal • P: ${dish.protein.round()}g • C: ${dish.carbs.round()}g • G: ${dish.fat.round()}g',
-            style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primary),
+            style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primary),
           ),
           const SizedBox(height: 4),
           Text(
             l10n.whyRecommendedLabel(dish.whyRecommended),
-            style: GoogleFonts.inter(fontSize: 10, color: AppColors.textMuted(context)),
+            style: AppTypography.body(fontSize: 10, color: AppColors.textMuted(context)),
           ),
           const SizedBox(height: 8),
           Align(
@@ -92,7 +92,7 @@ class RecommendationDishCard extends StatelessWidget {
                   : const Icon(Icons.add, size: 14),
               label: Text(
                 l10n.logInTodayAction,
-                style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w700),
+                style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.w700),
               ),
             ),
           ),

@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 import 'package:food_tracker/core/ui/components/ve_card.dart';
@@ -99,7 +99,7 @@ class _OnboardingBiometricsStepState extends State<OnboardingBiometricsStep> {
           Text(
             l10n.biometricsTitle,
             textAlign: TextAlign.center,
-            style: GoogleFonts.outfit(
+            style: AppTypography.display(
               fontSize: 24,
               fontWeight: FontWeight.w800,
               color: AppColors.textPrimary(context),
@@ -110,7 +110,7 @@ class _OnboardingBiometricsStepState extends State<OnboardingBiometricsStep> {
           Text(
             l10n.biometricsSubtitle,
             textAlign: TextAlign.center,
-            style: GoogleFonts.inter(
+            style: AppTypography.body(
               fontSize: 13,
               color: AppColors.textSecondary(context),
             ),
@@ -125,7 +125,7 @@ class _OnboardingBiometricsStepState extends State<OnboardingBiometricsStep> {
               children: [
                 Text(
                   l10n.biologicalSexHeader,
-                  style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.0, color: AppColors.textSecondary(context)),
+                  style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.0, color: AppColors.textSecondary(context)),
                 ),
                 const SizedBox(height: 12),
                 Row(
@@ -164,7 +164,7 @@ class _OnboardingBiometricsStepState extends State<OnboardingBiometricsStep> {
               children: [
                 Text(
                   l10n.bodyDataTitle,
-                  style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.0, color: AppColors.textSecondary(context)),
+                  style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.0, color: AppColors.textSecondary(context)),
                 ),
                 const SizedBox(height: 16),
                 _buildNumericField(context, controller: _ageController, label: l10n.age, suffix: l10n.yearsSuffix, hintText: l10n.exampleAge25, icon: Icons.cake_outlined, onChanged: _onAgeChanged, keyboardType: TextInputType.number),
@@ -202,7 +202,7 @@ class _OnboardingBiometricsStepState extends State<OnboardingBiometricsStep> {
           children: [
             Icon(icon, size: 26, color: isSelected ? AppColors.primary : AppColors.textSecondary(context)),
             const SizedBox(height: 6),
-            Text(label, style: GoogleFonts.outfit(fontSize: 14, fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500, color: isSelected ? AppColors.primary : AppColors.textPrimary(context))),
+            Text(label, style: AppTypography.display(fontSize: 14, fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500, color: isSelected ? AppColors.primary : AppColors.textPrimary(context))),
           ],
         ),
       ),
@@ -231,7 +231,7 @@ class _OnboardingBiometricsStepState extends State<OnboardingBiometricsStep> {
         const SizedBox(width: 12),
         Expanded(
           flex: 2,
-          child: Text(label, style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textPrimary(context))),
+          child: Text(label, style: AppTypography.body(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textPrimary(context))),
         ),
         Expanded(
           flex: 3,
@@ -239,13 +239,13 @@ class _OnboardingBiometricsStepState extends State<OnboardingBiometricsStep> {
             controller: controller,
             keyboardType: keyboardType,
             textAlign: TextAlign.center,
-            style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.textPrimary(context)),
+            style: AppTypography.display(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.textPrimary(context)),
             onChanged: onChanged,
             decoration: InputDecoration(
               hintText: hintText,
-              hintStyle: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.w400, color: AppColors.textMuted(context)),
+              hintStyle: AppTypography.display(fontSize: 16, fontWeight: FontWeight.w400, color: AppColors.textMuted(context)),
               suffixText: suffix,
-              suffixStyle: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w500, color: AppColors.textSecondary(context)),
+              suffixStyle: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w500, color: AppColors.textSecondary(context)),
               contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               filled: true,
               fillColor: AppColors.surfaceSubtle(context),

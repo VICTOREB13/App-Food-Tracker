@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/features/food_entry/models/meal.dart';
 
@@ -26,7 +26,7 @@ class MealFormFields extends StatelessWidget {
       children: [
         TextField(
           controller: nameController,
-          style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.w600),
+          style: AppTypography.display(fontSize: 16, fontWeight: FontWeight.w600),
           decoration: InputDecoration(
             labelText: l10n.dishNameLabel,
             hintText: l10n.dishNameHint,

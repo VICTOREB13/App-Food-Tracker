@@ -2,13 +2,13 @@
 title: "Victor Engineer - Food Tracker: Visión General"
 tipo: overview
 estado: activo
-fecha: 2026-12-21
+fecha: 2026-12-22
 tags: [proyecto, overview, local-first, flutter, sqlite-wal, gemini, nutricion, vision-artificial, bilingue, vsa]
 ---
 
 # Victor Engineer - Food Tracker
 
-Aplicación móvil y de escritorio **local-first** para registrar comidas y controlar macronutrientes y micronutrientes sin báscula. Está construida en **Flutter** sobre **SQLite en modo WAL** y usa IA multimodal únicamente bajo demanda explícita. Versión vigente: **v1.5.4**.
+Aplicación móvil y de escritorio **local-first** para registrar comidas y controlar macronutrientes y micronutrientes sin báscula. Está construida en **Flutter** sobre **SQLite en modo WAL** y usa IA multimodal únicamente bajo demanda explícita. Versión vigente: **v1.6.0**.
 
 ## Alcance
 
@@ -25,6 +25,7 @@ El producto cubre el ciclo completo de seguimiento nutricional diario: captura y
 - **Metabolismo clínico:** cálculo de TMB y TDEE con Mifflin-St Jeor y peso corporal ajustado para IMC ≥ 30, onboarding guiado y prompt maestro editable.
 - **Bilingüe ES/EN:** localización 100 % Pure Dart organizada por dominios (`lib/l10n/domains/`, `lib/l10n/es/`, `lib/l10n/en/`), sin generación de código y con claves canónicas de comida invariantes en SQLite.
 - **Plataforma Android y escritorio:** cinco widgets nativos Android sincronizados por `SharedPreferences` y deep links `foodtracker://`, notificaciones locales, actualizador in-app de GitHub Releases con descargas reanudables, exportación clínica PDF/CSV con hoja de compartir nativa y claves BYOK en `flutter_secure_storage`.
+- **Tipografía local-first y sistema Bento UI:** fuente `Allo` (SIL OFL-1.1) empaquetada localmente en cinco pesos estáticos (`400–800`) con cifras tabulares (`AppTypography.numeric`), tarjetas `VeCard` de radio 22 con sombra sutil en modo claro, paleta semántica `MealAccentPalette`, barra proporcional `StackedMacroBar`, tira semanal refinada `WeekCalendarStrip`, dial radial de ayuno de 24 marcas (`FastingTicksDial`), tarjetas `MealTileCard` con franja de acento de 4 dp y miniatura de 52 dp, barra de acciones inferior fija `MealStickyActionDock` y aviso nutricional suave `MealNutritionNoticeBanner`.
 - **Arquitectura:** monolito modular con Vertical Slice Architecture en `lib/features/` (7 slices con Micro-MVC y tests co-localizados), puertos y adaptadores hexagonales en `lib/core/` y presupuesto estricto de menos de 300 líneas por archivo Dart.
 
 El detalle de decisiones, fronteras y topología está en [Arquitectura](./architecture/architecture.md). Los contratos de datos y el sistema visual se mantienen en la especificación de API y el sistema de diseño.

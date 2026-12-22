@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 
@@ -49,12 +49,12 @@ class RecommendationSheetHeader extends StatelessWidget {
                 children: [
                   Text(
                     l10n.whatToEatTitle,
-                    style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.w700),
+                    style: AppTypography.display(fontSize: 18, fontWeight: FontWeight.w700),
                   ),
                   if (nextMealType != null)
                     Text(
                       l10n.nextMealSuggestions(nextMealType!),
-                      style: GoogleFonts.inter(fontSize: 12, color: AppColors.textSecondary(context)),
+                      style: AppTypography.body(fontSize: 12, color: AppColors.textSecondary(context)),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),

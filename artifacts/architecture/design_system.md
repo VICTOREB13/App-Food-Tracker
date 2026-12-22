@@ -3,13 +3,13 @@ title: Sistema de Diseño
 tipo: design_system
 proyecto: App_Food_Tracker
 estado: activo
-fecha: 2026-12-21
+fecha: 2026-12-22
 tags: [proyecto, design-system, tokens, componentes, vsa, accesibilidad]
 ---
 
 # Sistema de Diseño
 
-Sistema visual de Victor Engineer - Food Tracker para móvil, escritorio y web. Los tokens se definen en `lib/core/services/theme/theme_manager.dart` (`ThemeManager`, `AppColors`, `AppTheme`) y los componentes viven en la arquitectura Vertical Slice: primitivas compartidas en `lib/core/ui/components/` y widgets específicos en `lib/features/<slice>/widgets/`.
+Sistema visual de Victor Engineer - Food Tracker para móvil, escritorio y web. Los tokens se definen en `lib/core/services/theme/theme_manager.dart` (`ThemeManager`, `AppColors`, `AppTheme`), `lib/core/services/theme/app_typography.dart` (`AppTypography`) y `lib/core/services/theme/meal_accent_palette.dart` (`MealAccentPalette`, `MealAccentStyle`), y los componentes viven en la arquitectura Vertical Slice: primitivas compartidas en `lib/core/ui/components/` y widgets específicos en `lib/features/<slice>/widgets/`.
 
 Documentos relacionados: [Visión general](../project_overview.md) · [Arquitectura](./architecture.md) · [Especificación de API y datos](./api_spec.md).
 
@@ -50,10 +50,26 @@ Documentos relacionados: [Visión general](../project_overview.md) · [Arquitect
 
 **Reglas de color:** los colores dependientes del tema se obtienen siempre con helpers de `AppColors`; los colores semánticos de macros se aplican de forma consistente en tarjetas, chips y gráficos; la opacidad se aplica con `.withValues(alpha: ...)` y no con el método obsoleto `.withOpacity(...)`.
 
+### Acentos por tipo de comida (`MealAccentPalette`)
+
+Definidos en `lib/core/services/theme/meal_accent_palette.dart` mediante `MealAccentPalette.forMealType(mealType)`, devolviendo `MealAccentStyle` (`accent`, `tint` al 12 % de opacidad e `icon`) con normalización bilingüe ES/EN:
+
+| Tipo de comida | Token | Hex | Icono |
+| --- | --- | --- | --- |
+| Desayuno / Breakfast | `MealAccentPalette.breakfast` | `#F59E0B` | `Icons.wb_sunny_outlined` |
+| Almuerzo / Lunch | `MealAccentPalette.lunch` | `#F97316` | `Icons.restaurant_outlined` |
+| Cena / Dinner | `MealAccentPalette.dinner` | `#6366F1` | `Icons.nightlight_round_outlined` |
+| Snack / Merienda (fallback) | `MealAccentPalette.snack` | `#10B981` | `Icons.cookie_outlined` |
+| Agua / Water | `MealAccentPalette.water` | `#06B6D4` | `Icons.water_drop_outlined` |
+
 ### Tipografía
 
-- **Títulos y cifras:** `GoogleFonts.outfit` en `displayLarge` y `displayMedium` (peso `bold`) y `titleLarge`/`titleMedium` (peso `w600`), con `textPrimary`.
-- **Cuerpo y controles:** `GoogleFonts.inter` en `bodyLarge` (`textPrimary`), `bodyMedium` (`textSecondary`), `bodySmall` (`textMuted`), etiquetas de chips a 12 px y snackbars a 13 px.
+- **Familia principal (local-first):** `Allo` (SIL OFL-1.1), empaquetada en `lib/assets/fonts/` en 5 pesos estáticos OTF (`400` Regular, `500` Medium, `600` SemiBold, `700` Bold, `800` ExtraBold) y registrada en `LicenseRegistry` desde `lib/assets/fonts/OFL.txt`. No requiere descargas en tiempo de ejecución.
+- **Helpers centralizados:** `lib/core/services/theme/app_typography.dart` (`AppTypography`).
+  - **Títulos y cifras (`AppTypography.display`):** `displayLarge` y `displayMedium` (peso `bold`) y `titleLarge`/`titleMedium` (peso `w600`), con `textPrimary`.
+  - **Cuerpo y controles (`AppTypography.body`):** `bodyLarge` (`textPrimary`), `bodyMedium` (`textSecondary`), `bodySmall` (`textMuted`), etiquetas de chips a 12 px y snackbars a 13 px.
+  - **Contadores tabulares (`AppTypography.numeric`):** `Allo` con `FontFeature.tabularFigures()` para métricas y contadores alineados.
+  - **Monoespaciado (`AppTypography.mono`):** `monospace` del sistema únicamente para identificadores de modelo IA y editor del master prompt.
 - Las cifras métricas animadas usan `VeAnimatedCounter`; los títulos de pantalla son cortos y directos.
 
 ### Espaciado, radios y elevación
@@ -62,24 +78,24 @@ Documentos relacionados: [Visión general](../project_overview.md) · [Arquitect
 | --- | --- |
 | Padding de página | 16 px |
 | Separación entre tarjetas y bloques | 12 px |
-| Radio de tarjeta (`AppColors.cardRadius`) | 20 px |
+| Radio de tarjeta (`AppColors.cardRadius`) | 22 px |
 | Radio de píldora (`AppColors.pillRadius`) | 32 px |
 | Radio de contenedor de icono (`AppColors.iconRadius`) | 14 px |
 | Radio de campo de texto | 10 px |
 | Radio de snackbar | 12 px |
 | Radio de chip | 8 px |
 | Bordes | 1 px con `AppColors.border`; foco de input con `AppColors.primary` a 1.5 px |
-| Elevación | 0 en tarjetas y AppBar; separación por borde y contraste de superficie |
+| Elevación y sombra | Elevación Material 0; en modo claro `VeCard` (`enableShadow: true`) y `WeekCalendarStrip` aplican una sombra difusa sutil (`Color(0x06000000)`, `blurRadius: 18`, `offset: (0, 4)`); en modo oscuro `boxShadow` es `null` y la jerarquía descansa en borde y contraste de superficie |
 | Divisores | 1 px, `thickness: 1`, `space: 1` |
 
 **Temas Material (`AppTheme.darkTheme` / `AppTheme.lightTheme`):**
 
 - `ColorScheme`: `primary #EF4444`, `secondary #10B981`, `secondaryContainer #26EF4444`, `surface` según tema, `error #EF4444`, `onPrimary` blanco y `onSurface` con `textPrimary`.
-- `CardThemeData`: color `surface`, radio 20, borde 1 px y elevación 0.
+- `CardThemeData`: color `surface`, radio `AppColors.cardRadius` (22 px), borde 1 px y elevación 0.
 - `AppBarTheme`: fondo igual al scaffold, `elevation: 0`, `scrolledUnderElevation: 0`, título alineado a la izquierda e iconos en `textPrimary`.
 - `InputDecorationTheme`: relleno en `surface`, padding horizontal 16 / vertical 14, radio 10 y borde enfocado `#EF4444` de 1.5 px.
-- `SnackBarThemeData`: flotante, fondo `#18181B`, borde de 1 px, radio 12, texto Inter 13 px claro y acción `#EF4444`.
-- `ChipThemeData`: fondo transparente, selección `#26EF4444`, borde de 1 px, radio 8, sin marca de verificación y etiqueta Inter 12 px.
+- `SnackBarThemeData`: flotante, fondo `#18181B`, borde de 1 px, radio 12, texto `Allo` 13 px claro y acción `#EF4444`.
+- `ChipThemeData`: fondo transparente, selección `#26EF4444`, borde de 1 px, radio 8, sin marca de verificación y etiqueta `Allo` 12 px.
 
 ### Movimiento e interacción
 
@@ -93,7 +109,7 @@ Documentos relacionados: [Visión general](../project_overview.md) · [Arquitect
 
 | Archivo | Componente | Rol |
 | --- | --- | --- |
-| `lib/core/ui/components/ve_card.dart` | Superficie de tarjeta | Contenedor base con padding de 16 px, radio 20, borde de 1 px en `AppColors.border` y ripple carmesí cuando recibe `onTap`. |
+| `lib/core/ui/components/ve_card.dart` | Superficie de tarjeta | Contenedor base con padding de 16 px, radio `AppColors.cardRadius` (22 px), borde de 1 px en `AppColors.border`, sombra sutil en modo claro controlable con `enableShadow` (`boxShadow: null` en modo oscuro) y ripple carmesí cuando recibe `onTap`. |
 | `lib/core/ui/components/ve_app_bar.dart` | Barra superior | Encabezado con título, subtítulo opcional, `VeLogo` opcional, acciones y fondo del scaffold. |
 | `lib/core/ui/components/ve_bounceable.dart` | Envoltorio táctil | Feedback de escala al presionar (`scaleFactor` 0.96, 110 ms, `Curves.easeInOut`). |
 | `lib/core/ui/components/ve_animated_counter.dart` | Contador animado | Presenta cifras de calorías y macros con transición suave. |
@@ -109,13 +125,13 @@ Documentos relacionados: [Visión general](../project_overview.md) · [Arquitect
 **Dashboard (`lib/features/dashboard/`)**
 
 - Vistas y control: `dashboard.view.dart`, `dashboard_header.view.dart`, `dashboard_bento_grid.view.dart`, `dashboard.controller.dart`.
-- Widgets: `widgets/calories_hero_ring.dart` (anillo principal de calorías), `widgets/daily_calorie_summary_card.dart`, `widgets/macro_bento_card.dart`, `widgets/meal_section_card.dart`, `widgets/dashboard_fab_menu.dart` (menú `+`: foto con IA, galería, voz, video multiángulo `Multi-Angle`/`Multi-Angulo`, código de barras, registro manual, comida rápida, agua rápida y recomendación «¿Qué comer?»), `widgets/week_calendar_strip.dart`, `widgets/streak_badge.dart`, `widgets/date_selector_bar.dart`, `widgets/fasting_window_bento_card.dart`, `widgets/what_to_eat_banner_card.dart`, `widgets/voice_meal_recording_dialog.dart`, `widgets/quick_meal_dialog.dart`, `widgets/analysis_progress_banner.dart`, `widgets/api_key_prompt_dialog.dart`.
+- Widgets: `widgets/calories_hero_ring.dart` (anillo principal de calorías con porcentaje tabular), `widgets/daily_calorie_summary_card.dart`, `widgets/stacked_macro_bar.dart` (barra horizontal multi-segmentada de 8 dp con distribución calórica proporcional de macros y píldoras porcentuales tabulares), `widgets/macro_bento_card.dart`, `widgets/meal_section_card.dart` (cabecera con icono y acento de `MealAccentPalette`, sin divisores redundantes), `widgets/meal_tile_card.dart` (tarjeta compacta con franja lateral de acento de 4 dp, miniatura o icono de respaldo de 52 × 52 dp y línea unificada de macros `kcal · P · C · G/F`), `widgets/dashboard_fab_menu.dart` (menú `+`: foto con IA, galería, voz, video multiángulo `Multi-Angle`/`Multi-Angulo`, código de barras, registro manual, comida rápida, agua rápida y recomendación «¿Qué comer?»), `widgets/week_calendar_strip.dart` (tira semanal con sombra sutil en modo claro, números de día tabulares y punto indicador `5 × 5 dp`), `widgets/streak_badge.dart`, `widgets/date_selector_bar.dart`, `widgets/fasting_window_bento_card.dart`, `widgets/what_to_eat_banner_card.dart`, `widgets/voice_meal_recording_dialog.dart`, `widgets/quick_meal_dialog.dart`, `widgets/analysis_progress_banner.dart`, `widgets/api_key_prompt_dialog.dart`.
 - Recomendaciones (`widgets/recommendations/`): `what_to_eat_sheet.dart`, `recommendation_sheet_header.dart`, `recommendation_dish_card.dart`, `recommendation_diagnostic_card.dart`, `recommendation_budget_summary.dart`, `category_selector_bar.dart`, `ai_diet_pattern_sheet.dart`.
 
 **Registro de comidas (`lib/features/food_entry/`)**
 
 - Vistas y control: `food_entry.view.dart`, `food_entry.controller.dart`, `meal_detail.view.dart`, `dishware_settings.view.dart`.
-- Widgets: `widgets/meal_image_picker.dart`, `widgets/meal_image_card.dart`, `widgets/meal_form_fields.dart`, `widgets/meal_macro_chips_row.dart`, `widgets/meal_micronutrient_chips_row.dart`, `widgets/food_items_list_card.dart`, `widgets/food_item_editor_dialog.dart`, `widgets/meal_detail_actions.dart`, `widgets/meal_save_button.dart`, `widgets/meal_ai_validation_chips.dart`, `widgets/meal_ai_reanalyze_button.dart`, `widgets/meal_analysis_pacing.dart`, `widgets/food_search_suggestions_list.dart`, `widgets/food_image_viewer_dialog.dart`.
+- Widgets: `widgets/meal_image_picker.dart`, `widgets/meal_image_card.dart`, `widgets/meal_form_fields.dart`, `widgets/meal_macro_chips_row.dart`, `widgets/meal_micronutrient_chips_row.dart`, `widgets/meal_nutrition_notice_banner.dart` (aviso suave en ámbar/terracota `#D97706` para comidas con `>= 900 kcal` o `>= 45 g` de grasa), `widgets/food_items_list_card.dart`, `widgets/food_item_editor_dialog.dart`, `widgets/meal_detail_actions.dart`, `widgets/meal_sticky_action_dock.dart` (barra inferior fija en `SafeArea` con acción principal píldora de 48 dp y botón secundario contextual Cancelar/Eliminar), `widgets/meal_save_button.dart`, `widgets/meal_ai_validation_chips.dart`, `widgets/meal_ai_reanalyze_button.dart`, `widgets/meal_analysis_pacing.dart`, `widgets/food_search_suggestions_list.dart`, `widgets/food_image_viewer_dialog.dart`.
 
 **Biometría y métricas (`lib/features/biometrics_weight/`)**
 
@@ -136,7 +152,7 @@ Documentos relacionados: [Visión general](../project_overview.md) · [Arquitect
 
 **Ayuno intermitente (`lib/features/fasting_tracker/`)**
 
-- Vistas y control: `fasting_tracker.view.dart`, `fasting_tracker.controller.dart`; el resumen diario se presenta en el Dashboard mediante `widgets/fasting_window_bento_card.dart`.
+- Vistas y control: `fasting_tracker.view.dart`, `fasting_tracker.controller.dart`; widgets: `widgets/fasting_ticks_dial.dart` (dial radial de 24 marcas con `CustomPainter` `FastingTicksPainter`, arco interior de progreso e icono central); el resumen diario se presenta en el Dashboard mediante `widgets/fasting_window_bento_card.dart`.
 
 **Respaldo (`lib/features/data_backup/`)**
 
@@ -144,7 +160,7 @@ Documentos relacionados: [Visión general](../project_overview.md) · [Arquitect
 
 ### Reglas de composición
 
-- **Bento grid:** `dashboard_bento_grid.view.dart` compone tarjetas de radio 20 con borde 1 px y separación de 12 px; cada tarjeta tiene una única idea dominante y una jerarquía de tres niveles como máximo (cifra, etiqueta, detalle).
+- **Bento grid:** `dashboard_bento_grid.view.dart` compone tarjetas de radio 22 (`AppColors.cardRadius`) con borde 1 px, sombra sutil solo en modo claro y separación de 12 px; cada tarjeta tiene una única idea dominante y una jerarquía de tres niveles como máximo (cifra, etiqueta, detalle).
 - **Pantallas:** cada vista de slice coordina su controlador y delega la presentación en widgets de `widgets/`; las primitivas visuales compartidas solo residen en `lib/core/ui/components/`.
 - **Tema:** los widgets leen colores con `AppColors.*(context)` y nunca duplican literales hexadecimales dependientes del tema.
 - **Estados:** carga con `VeLoadingRing` o `analysis_progress_banner.dart`, vacío con mensaje y acción siguiente, error con una frase clara y acción de reintento.

@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/features/biometrics_weight/models/weight_log.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
@@ -70,7 +70,7 @@ class WeightTrendBentoCard extends StatelessWidget {
               const SizedBox(width: 10),
               Text(
                 l10n.weightTrendHeader,
-                style: GoogleFonts.inter(
+                style: AppTypography.body(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 1.0,
@@ -91,7 +91,7 @@ class WeightTrendBentoCard extends StatelessWidget {
                 children: [
                   Text(
                     l10n.currentWeightHeader,
-                    style: GoogleFonts.inter(
+                    style: AppTypography.body(
                       fontSize: 10,
                       fontWeight: FontWeight.w600,
                       letterSpacing: 0.5,
@@ -107,7 +107,7 @@ class WeightTrendBentoCard extends StatelessWidget {
                         currentWeight != null
                             ? currentWeight.toStringAsFixed(1)
                             : '--',
-                        style: GoogleFonts.outfit(
+                        style: AppTypography.display(
                           fontSize: 28,
                           fontWeight: FontWeight.w800,
                           color: AppColors.textPrimary(context),
@@ -117,7 +117,7 @@ class WeightTrendBentoCard extends StatelessWidget {
                       const SizedBox(width: 4),
                       Text(
                         'kg',
-                        style: GoogleFonts.inter(
+                        style: AppTypography.body(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                           color: AppColors.textSecondary(context),
@@ -136,7 +136,7 @@ class WeightTrendBentoCard extends StatelessWidget {
                   children: [
                     Text(
                       l10n.startWeightHeader,
-                      style: GoogleFonts.inter(
+                      style: AppTypography.body(
                         fontSize: 10,
                         fontWeight: FontWeight.w600,
                         letterSpacing: 0.5,
@@ -146,7 +146,7 @@ class WeightTrendBentoCard extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       '${startWeight.toStringAsFixed(1)} kg',
-                      style: GoogleFonts.outfit(
+                      style: AppTypography.display(
                         fontSize: 18,
                         fontWeight: FontWeight.w700,
                         color: AppColors.textSecondary(context),
@@ -172,7 +172,7 @@ class WeightTrendBentoCard extends StatelessWidget {
                       const SizedBox(width: 4),
                       Text(
                         '${delta >= 0 ? '+' : ''}${delta.toStringAsFixed(1)} kg',
-                        style: GoogleFonts.outfit(
+                        style: AppTypography.display(
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
                           color: trendColor,
@@ -196,7 +196,7 @@ class WeightTrendBentoCard extends StatelessWidget {
                 lineColor: AppColors.primary,
                 gradientColor: AppColors.primary,
                 gridColor: AppColors.border(context),
-                labelStyle: GoogleFonts.inter(
+                labelStyle: AppTypography.body(
                   fontSize: 10,
                   fontWeight: FontWeight.w500,
                   color: AppColors.textSecondary(context),

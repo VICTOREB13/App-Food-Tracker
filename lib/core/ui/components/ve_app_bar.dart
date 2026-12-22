@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 
 import 've_logo.dart';
@@ -47,7 +47,7 @@ class VeAppBar extends StatelessWidget implements PreferredSizeWidget {
             children: [
               Text(
                 title,
-                style: GoogleFonts.outfit(
+                style: AppTypography.display(
                   fontSize: 17,
                   fontWeight: FontWeight.w700,
                   color: AppColors.textPrimary(context),
@@ -57,7 +57,7 @@ class VeAppBar extends StatelessWidget implements PreferredSizeWidget {
               if (subtitle != null)
                 Text(
                   subtitle!,
-                  style: GoogleFonts.inter(
+                  style: AppTypography.body(
                     fontSize: 11,
                     color: AppColors.textSecondary(context),
                   ),

@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 import 'package:food_tracker/core/ui/components/ve_card.dart';
@@ -63,7 +63,7 @@ class OnboardingActivityStep extends StatelessWidget {
           Text(
             l10n.activityStepTitle,
             textAlign: TextAlign.center,
-            style: GoogleFonts.outfit(
+            style: AppTypography.display(
               fontSize: 24,
               fontWeight: FontWeight.w800,
               color: AppColors.textPrimary(context),
@@ -74,7 +74,7 @@ class OnboardingActivityStep extends StatelessWidget {
           Text(
             l10n.activityStepSubtitle,
             textAlign: TextAlign.center,
-            style: GoogleFonts.inter(
+            style: AppTypography.body(
               fontSize: 13,
               color: AppColors.textSecondary(context),
             ),
@@ -89,7 +89,7 @@ class OnboardingActivityStep extends StatelessWidget {
               children: [
                 Text(
                   l10n.activityLevelHeader,
-                  style: GoogleFonts.inter(
+                  style: AppTypography.body(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 1.0,
@@ -143,7 +143,7 @@ class OnboardingActivityStep extends StatelessWidget {
                                     children: [
                                       Text(
                                         opt['title'] as String,
-                                        style: GoogleFonts.outfit(
+                                        style: AppTypography.display(
                                           fontSize: 14,
                                           fontWeight: FontWeight.w700,
                                           color: isSelected ? AppColors.primary : AppColors.textPrimary(context),
@@ -159,7 +159,7 @@ class OnboardingActivityStep extends StatelessWidget {
                                         ),
                                         child: Text(
                                           opt['factor'] as String,
-                                          style: GoogleFonts.inter(
+                                          style: AppTypography.body(
                                             fontSize: 10,
                                             fontWeight: FontWeight.w600,
                                             color: AppColors.textSecondary(context),
@@ -171,7 +171,7 @@ class OnboardingActivityStep extends StatelessWidget {
                                   const SizedBox(height: 2),
                                   Text(
                                     opt['subtitle'] as String,
-                                    style: GoogleFonts.inter(
+                                    style: AppTypography.body(
                                       fontSize: 11,
                                       color: AppColors.textSecondary(context),
                                     ),
@@ -203,7 +203,7 @@ class OnboardingActivityStep extends StatelessWidget {
                   children: [
                     Text(
                       l10n.estimatedDailySteps,
-                      style: GoogleFonts.inter(
+                      style: AppTypography.body(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
                         letterSpacing: 1.0,
@@ -212,7 +212,7 @@ class OnboardingActivityStep extends StatelessWidget {
                     ),
                     Text(
                       l10n.formattedSteps(estimatedSteps.toString().replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (m) => '${m[1]},')),
-                      style: GoogleFonts.outfit(
+                      style: AppTypography.display(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
                         color: AppColors.primary,
@@ -239,7 +239,7 @@ class OnboardingActivityStep extends StatelessWidget {
                       side: BorderSide(
                         color: isSelected ? AppColors.primary : AppColors.border(context),
                       ),
-                      labelStyle: GoogleFonts.inter(
+                      labelStyle: AppTypography.body(
                         fontSize: 12,
                         fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                         color: isSelected ? Colors.white : AppColors.textSecondary(context),

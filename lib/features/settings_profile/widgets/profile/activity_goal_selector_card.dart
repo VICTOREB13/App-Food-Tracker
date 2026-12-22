@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 import 'package:food_tracker/core/ui/components/ve_card.dart';
@@ -80,7 +80,7 @@ class _ActivityGoalSelectorCardState extends State<ActivityGoalSelectorCard> {
   }
 
   Widget _subHeader(String text, BuildContext ctx) => Text(text,
-      style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w500, color: AppColors.textSecondary(ctx)));
+      style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w500, color: AppColors.textSecondary(ctx)));
 
   @override
   Widget build(BuildContext context) {
@@ -109,7 +109,7 @@ class _ActivityGoalSelectorCardState extends State<ActivityGoalSelectorCard> {
               const SizedBox(width: 8),
               Text(
                 l10n.activityAndGoalHeader,
-                style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.0, color: AppColors.textSecondary(context)),
+                style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.0, color: AppColors.textSecondary(context)),
               ),
             ],
           ),
@@ -144,7 +144,7 @@ class _ActivityGoalSelectorCardState extends State<ActivityGoalSelectorCard> {
                   children: [
                     _subHeader(l10n.estimatedDailySteps, context),
                     const SizedBox(height: 2),
-                    Text(l10n.neatCalibrationNote, style: GoogleFonts.inter(fontSize: 11, color: AppColors.textMuted(context))),
+                    Text(l10n.neatCalibrationNote, style: AppTypography.body(fontSize: 11, color: AppColors.textMuted(context))),
                   ],
                 ),
               ),
@@ -156,7 +156,7 @@ class _ActivityGoalSelectorCardState extends State<ActivityGoalSelectorCard> {
                   keyboardType: TextInputType.number,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   onChanged: (_) => _notifyChanges(),
-                  style: GoogleFonts.inter(fontSize: 14, color: AppColors.textPrimary(context)),
+                  style: AppTypography.body(fontSize: 14, color: AppColors.textPrimary(context)),
                   decoration: InputDecoration(hintText: '8000', suffixText: l10n.stepsUnit, contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10)),
                 ),
               ),

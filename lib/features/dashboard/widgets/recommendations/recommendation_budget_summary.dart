@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/core/models/nutritional_recommendation.dart';
 import 'package:food_tracker/features/dashboard/services/recommendations/recommendation_filter_engine.dart';
@@ -35,7 +35,7 @@ class RecommendationBudgetSummary extends StatelessWidget {
             children: [
               Text(
                 l10n.todayRemainingMargin,
-                style: GoogleFonts.inter(
+                style: AppTypography.body(
                   fontSize: 11,
                   fontWeight: FontWeight.bold,
                   color: AppColors.textSecondary(context),
@@ -70,7 +70,7 @@ class RecommendationBudgetSummary extends StatelessWidget {
                 Expanded(
                   child: Text(
                     l10n.practicalSnackHint,
-                    style: GoogleFonts.inter(
+                    style: AppTypography.body(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
                       color: AppColors.protein,
@@ -88,8 +88,8 @@ class RecommendationBudgetSummary extends StatelessWidget {
   Widget _buildMacroBadge(BuildContext context, String label, String value, Color color) {
     return Column(
       children: [
-        Text(value, style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.w700, color: color)),
-        Text(label, style: GoogleFonts.inter(fontSize: 10, color: AppColors.textSecondary(context))),
+        Text(value, style: AppTypography.display(fontSize: 13, fontWeight: FontWeight.w700, color: color)),
+        Text(label, style: AppTypography.body(fontSize: 10, color: AppColors.textSecondary(context))),
       ],
     );
   }
