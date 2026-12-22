@@ -307,7 +307,7 @@ void main() {
     });
 
     test('fromDecisionsAnswers parses official probability, selected_option, argmax probabilities, and score', () {
-      final official = DecisionGateResult.fromDecisionsAnswers({
+      final official = DecisionGateResult.fromDecisionsAnswers(const {
         'is_food': {'type': 'noul', 'probability': 0.94},
         'image_quality': {'type': 'choice', 'selected_option': 'HIGH'},
         'dish_complexity': {

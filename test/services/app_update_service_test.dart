@@ -296,7 +296,7 @@ void main() {
 
   group('GitHubReleaseModel Cache & Prerelease Tests', () {
     test('parses prerelease flag and round-trips through fromCacheJson', () {
-      final release = GitHubReleaseModel.fromJson({
+      final release = GitHubReleaseModel.fromJson(const {
         'tag_name': 'v1.7.0-beta.1',
         'name': 'Beta 1',
         'body': '### Added\n- Timeline',
@@ -322,7 +322,7 @@ void main() {
     });
 
     test('fromCacheJson falls back publishedAt to epoch on invalid date', () {
-      final restored = GitHubReleaseModel.fromCacheJson({
+      final restored = GitHubReleaseModel.fromCacheJson(const {
         'tag_name': 'v1.0.0',
         'published_at': 'not-a-date',
       });
