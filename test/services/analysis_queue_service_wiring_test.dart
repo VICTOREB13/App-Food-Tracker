@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui';
@@ -237,6 +238,26 @@ void main() {
       if (await tempDir.exists()) await tempDir.delete(recursive: true);
     });
 
+    Future<void> awaitTaskSettled(AnalysisTask task, {bool allowWaitingConfirmation = true}) async {
+      bool isTerminal(AnalysisStatus s) =>
+          s == AnalysisStatus.completed ||
+          s == AnalysisStatus.failed ||
+          (allowWaitingConfirmation && s == AnalysisStatus.waitingConfirmation);
+      if (isTerminal(task.status)) return;
+      final done = Completer<void>();
+      void listener() {
+        if (isTerminal(task.status) && !done.isCompleted) {
+          done.complete();
+        }
+      }
+      AnalysisQueueService.instance.addListener(listener);
+      try {
+        await done.future.timeout(const Duration(seconds: 5));
+      } finally {
+        AnalysisQueueService.instance.removeListener(listener);
+      }
+    }
+
     test('enqueueMultiAngleMealAnalysis caps at 3 frames and sets depth/shape', () async {
       final f1 = Uint8List.fromList([1, 2]);
       final f2 = Uint8List.fromList([3, 4]);
@@ -254,6 +275,7 @@ void main() {
       expect(task.extraFrameBytes?.length, equals(2));
       expect(task.dishDepthCm, equals(5.0));
       expect(task.dishShape, equals('bowl'));
+      await awaitTaskSettled(task);
     });
 
     test('single-photo task evaluates DecisionGate once and forwards full context', () async {
@@ -262,7 +284,7 @@ void main() {
         mealType: 'Almuerzo',
         date: DateTime(2026, 10, 4),
       );
-      await Future<void>.delayed(const Duration(milliseconds: 120));
+      await awaitTaskSettled(task);
 
       expect(task.status, equals(AnalysisStatus.completed));
       expect(gate.evaluateCalls, equals(1));
@@ -287,14 +309,14 @@ void main() {
         mealType: 'Snack',
         date: DateTime(2026, 10, 4),
       );
-      await Future<void>.delayed(const Duration(milliseconds: 100));
+      await awaitTaskSettled(task);
 
       expect(task.status, equals(AnalysisStatus.waitingConfirmation));
       expect(gate.evaluateCalls, equals(1));
       expect(vision.photoCalls, equals(0));
 
       await AnalysisQueueService.instance.confirmAndAnalyze(task.id);
-      await Future<void>.delayed(const Duration(milliseconds: 100));
+      await awaitTaskSettled(task, allowWaitingConfirmation: false);
 
       expect(task.status, equals(AnalysisStatus.completed));
       expect(gate.evaluateCalls, equals(1));
@@ -312,7 +334,7 @@ void main() {
         mealType: 'Cena',
         date: DateTime(2026, 10, 4),
       );
-      await Future<void>.delayed(const Duration(milliseconds: 120));
+      await awaitTaskSettled(task);
 
       expect(task.status, equals(AnalysisStatus.completed));
       expect(vision.videoCalls, equals(1));
