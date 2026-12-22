@@ -14,6 +14,7 @@ void main() {
         await tester.pumpWidget(
           MaterialApp(
             theme: theme,
+            themeAnimationDuration: Duration.zero,
             home: const Scaffold(
               body: Center(
                 child: FastingTicksDial(
@@ -28,6 +29,7 @@ void main() {
             ),
           ),
         );
+        await tester.pumpAndSettle();
 
         final dialFinder = find.byType(FastingTicksDial);
         expect(dialFinder, findsOneWidget);
