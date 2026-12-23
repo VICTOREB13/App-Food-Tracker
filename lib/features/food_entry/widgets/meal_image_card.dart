@@ -27,7 +27,18 @@ class MealImageCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final hasImage = imagePath != null && File(imagePath!).existsSync();
+    final path = imagePath?.trim() ?? '';
+    final hasImage = path.isNotEmpty;
+    final buttonStyle = ElevatedButton.styleFrom(
+      backgroundColor: AppColors.surface(context).withValues(alpha: 0.90),
+      foregroundColor: AppColors.textPrimary(context),
+      elevation: 2,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(8),
+        side: BorderSide(color: AppColors.border(context)),
+      ),
+    );
 
     return Container(
       width: double.infinity,
@@ -46,13 +57,14 @@ class MealImageCard extends StatelessWidget {
               GestureDetector(
                 onTap: () => showFoodImageViewer(
                   context,
-                  imagePath: imagePath!,
+                  imagePath: path,
                   dishName: dishName,
                 ),
                 child: Hero(
-                  tag: 'meal_image_inspect_${imagePath!}',
+                  tag: 'meal_image_inspect_$path',
                   child: Image.file(
-                    File(imagePath!),
+                    File(path),
+                    cacheWidth: 960,
                     fit: BoxFit.cover,
                     errorBuilder: (_, __, ___) => _buildPlaceholder(context),
                   ),
@@ -60,53 +72,55 @@ class MealImageCard extends StatelessWidget {
               )
             else
               _buildPlaceholder(context),
-            if (hasImage)
-              Positioned(
-                left: 12,
-                bottom: 12,
-                child: ElevatedButton.icon(
-                  onPressed: () => showFoodImageViewer(
-                    context,
-                    imagePath: imagePath!,
-                    dishName: dishName,
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.surface(context).withValues(alpha: 0.90),
-                    foregroundColor: AppColors.textPrimary(context),
-                    elevation: 2,
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      side: BorderSide(color: AppColors.border(context)),
-                    ),
-                  ),
-                  icon: const Icon(Icons.fullscreen_rounded, size: 18),
-                  label: Text(
-                    l10n.inspectMeal,
-                    style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w600),
-                  ),
-                ),
-              ),
             Positioned(
+              left: 12,
               right: 12,
               bottom: 12,
-              child: ElevatedButton.icon(
-                onPressed: onPickImage,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.surface(context).withValues(alpha: 0.90),
-                  foregroundColor: AppColors.textPrimary(context),
-                  elevation: 2,
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    side: BorderSide(color: AppColors.border(context)),
+              child: Row(
+                mainAxisAlignment: hasImage
+                    ? MainAxisAlignment.spaceBetween
+                    : MainAxisAlignment.end,
+                children: [
+                  if (hasImage) ...[
+                    Flexible(
+                      child: ElevatedButton.icon(
+                        onPressed: () => showFoodImageViewer(
+                          context,
+                          imagePath: path,
+                          dishName: dishName,
+                        ),
+                        style: buttonStyle,
+                        icon: const Icon(Icons.fullscreen_rounded, size: 18),
+                        label: Text(
+                          l10n.inspectMeal,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.body(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                  Flexible(
+                    child: ElevatedButton.icon(
+                      onPressed: onPickImage,
+                      style: buttonStyle,
+                      icon: const Icon(Icons.camera_alt_outlined, size: 16),
+                      label: Text(
+                        hasImage ? l10n.changePhoto : l10n.takePhotoAction,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.body(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
                   ),
-                ),
-                icon: const Icon(Icons.camera_alt_outlined, size: 16),
-                label: Text(
-                  hasImage ? l10n.changePhoto : l10n.takePhotoAction,
-                  style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w600),
-                ),
+                ],
               ),
             ),
             if (isAnalyzing)

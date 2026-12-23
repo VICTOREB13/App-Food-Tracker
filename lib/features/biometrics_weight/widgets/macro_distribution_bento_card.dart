@@ -1,11 +1,12 @@
 import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
-import 'package:food_tracker/core/services/theme/app_typography.dart';
-import 'package:food_tracker/features/food_entry/food_entry.dart';
-import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/core/models/daily_goals.dart';
+import 'package:food_tracker/core/models/macro_distribution.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 import 'package:food_tracker/core/ui/components/ve_card.dart';
+import 'package:food_tracker/features/food_entry/food_entry.dart';
+import 'package:food_tracker/l10n/app_localizations.dart';
 
 class MacroDistributionBentoCard extends StatelessWidget {
   final List<Meal> meals;
@@ -21,7 +22,6 @@ class MacroDistributionBentoCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final effectiveGoals = goals ?? MealController.instance.dailyGoals;
 
-    // Group meals by day to calculate true daily averages
     final daysSet = <String>{};
     for (final meal in meals) {
       daysSet.add('${meal.date.year}-${meal.date.month}-${meal.date.day}');
@@ -39,22 +39,28 @@ class MacroDistributionBentoCard extends StatelessWidget {
     final avgCarbs = hasData ? (totalCarbs / activeDays) : 0.0;
     final avgFat = hasData ? (totalFat / activeDays) : 0.0;
 
-    final totalMacroGrams = avgProtein + avgCarbs + avgFat;
+    final distribution = MacroDistribution(
+      protein: avgProtein,
+      carbs: avgCarbs,
+      fat: avgFat,
+    );
+    final totalCalories = distribution.totalCalories;
 
-    final pctProtein = totalMacroGrams > 0 ? (avgProtein / totalMacroGrams * 100) : 33.3;
-    final pctCarbs = totalMacroGrams > 0 ? (avgCarbs / totalMacroGrams * 100) : 33.3;
-    final pctFat = totalMacroGrams > 0 ? (avgFat / totalMacroGrams * 100) : 33.4;
+    final pctProtein = totalCalories > 0 ? (distribution.proteinCalories / totalCalories) * 100.0 : 0.0;
+    final pctCarbs = totalCalories > 0 ? (distribution.carbsCalories / totalCalories) * 100.0 : 0.0;
+    final pctFat = totalCalories > 0 ? (distribution.fatCalories / totalCalories) * 100.0 : 0.0;
 
-    const colorProtein = AppColors.protein;
-    const colorCarbs = AppColors.carbs;
-    const colorFat = AppColors.fat;
+    final segments = _buildBarSegments(
+      proteinCal: distribution.proteinCalories,
+      carbsCal: distribution.carbsCalories,
+      fatCal: distribution.fatCalories,
+    );
 
     return VeCard(
       padding: const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -78,6 +84,8 @@ class MacroDistributionBentoCard extends StatelessWidget {
                   children: [
                     Text(
                       l10n.macroDistributionHeader,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: AppTypography.body(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
@@ -101,29 +109,14 @@ class MacroDistributionBentoCard extends StatelessWidget {
           ),
           const SizedBox(height: 16),
 
-          // Proportional Multi-Segment Bar
+          // Proportional Multi-Segment Bar (4/4/9 kcal split)
           ClipRRect(
             borderRadius: BorderRadius.circular(6),
             child: SizedBox(
               height: 12,
-              child: Row(
-                children: [
-                  Expanded(
-                    flex: math.max(1, pctProtein.round()),
-                    child: Container(color: colorProtein),
-                  ),
-                  const SizedBox(width: 2),
-                  Expanded(
-                    flex: math.max(1, pctCarbs.round()),
-                    child: Container(color: colorCarbs),
-                  ),
-                  const SizedBox(width: 2),
-                  Expanded(
-                    flex: math.max(1, pctFat.round()),
-                    child: Container(color: colorFat),
-                  ),
-                ],
-              ),
+              child: segments.isEmpty
+                  ? Container(color: AppColors.border(context))
+                  : Row(children: segments),
             ),
           ),
           const SizedBox(height: 16),
@@ -131,7 +124,6 @@ class MacroDistributionBentoCard extends StatelessWidget {
           // 3 Columns Breakdown
           Row(
             children: [
-              // Protein
               Expanded(
                 child: _buildMacroItem(
                   context,
@@ -139,15 +131,10 @@ class MacroDistributionBentoCard extends StatelessWidget {
                   grams: avgProtein,
                   distributionPct: pctProtein,
                   targetGrams: effectiveGoals.protein,
-                  color: colorProtein,
+                  color: AppColors.protein,
                 ),
               ),
-              Container(
-                width: 1,
-                height: 48,
-                color: AppColors.border(context),
-              ),
-              // Carbs
+              Container(width: 1, height: 56, color: AppColors.border(context)),
               Expanded(
                 child: _buildMacroItem(
                   context,
@@ -155,15 +142,10 @@ class MacroDistributionBentoCard extends StatelessWidget {
                   grams: avgCarbs,
                   distributionPct: pctCarbs,
                   targetGrams: effectiveGoals.carbs,
-                  color: colorCarbs,
+                  color: AppColors.carbs,
                 ),
               ),
-              Container(
-                width: 1,
-                height: 48,
-                color: AppColors.border(context),
-              ),
-              // Fat
+              Container(width: 1, height: 56, color: AppColors.border(context)),
               Expanded(
                 child: _buildMacroItem(
                   context,
@@ -171,7 +153,7 @@ class MacroDistributionBentoCard extends StatelessWidget {
                   grams: avgFat,
                   distributionPct: pctFat,
                   targetGrams: effectiveGoals.fat,
-                  color: colorFat,
+                  color: AppColors.fat,
                 ),
               ),
             ],
@@ -179,6 +161,18 @@ class MacroDistributionBentoCard extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  List<Widget> _buildBarSegments({required double proteinCal, required double carbsCal, required double fatCal}) {
+    final entries = <(double, Color)>[(proteinCal, AppColors.protein), (carbsCal, AppColors.carbs), (fatCal, AppColors.fat)];
+    final widgets = <Widget>[];
+    for (final (cal, color) in entries) {
+      final flex = (cal * 100).round().clamp(0, 100000);
+      if (flex == 0) continue;
+      if (widgets.isNotEmpty) widgets.add(const SizedBox(width: 2));
+      widgets.add(Expanded(flex: flex, child: Container(color: color)));
+    }
+    return widgets;
   }
 
   Widget _buildMacroItem(
@@ -190,9 +184,10 @@ class MacroDistributionBentoCard extends StatelessWidget {
     required Color color,
   }) {
     final goalPercent = targetGrams > 0 ? (grams / targetGrams * 100) : 0.0;
+    final accentText = AppColors.textForAccent(context, color);
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
@@ -202,51 +197,72 @@ class MacroDistributionBentoCard extends StatelessWidget {
               Container(
                 width: 7,
                 height: 7,
-                decoration: BoxDecoration(
-                  color: color,
-                  shape: BoxShape.circle,
-                ),
+                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
               ),
-              const SizedBox(width: 5),
-              Text(
-                label,
-                style: AppTypography.body(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textSecondary(context),
+              const SizedBox(width: 4),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.body(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textSecondary(context),
+                  ),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 4),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Text(
-                grams.toStringAsFixed(0),
-                style: AppTypography.display(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary(context),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Text(
+                  grams.toStringAsFixed(0),
+                  style: AppTypography.numeric(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary(context),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 2),
-              Text(
-                'g',
-                style: AppTypography.body(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.textSecondary(context),
+                const SizedBox(width: 2),
+                Text(
+                  'g',
+                  style: AppTypography.body(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.textSecondary(context),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
+          const SizedBox(height: 2),
           Text(
-            AppLocalizations.of(context).macroGoalTarget(goalPercent.toStringAsFixed(0), targetGrams.toStringAsFixed(0)),
-            style: AppTypography.body(
-              fontSize: 10,
+            '${distributionPct.round()}% kcal',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTypography.numeric(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: accentText,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            AppLocalizations.of(context).macroGoalTarget(
+              goalPercent.toStringAsFixed(0),
+              targetGrams.toStringAsFixed(0),
+            ),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: AppTypography.numeric(
+              fontSize: 11,
               color: AppColors.textMuted(context),
             ),
             textAlign: TextAlign.center,

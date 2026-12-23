@@ -88,6 +88,8 @@ class CalorieComplianceBentoCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   l10n.calories.toUpperCase(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: AppTypography.body(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
@@ -107,44 +109,51 @@ class CalorieComplianceBentoCard extends StatelessWidget {
             ),
             child: Text(
               statusText,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: AppTypography.body(
-                fontSize: 10,
+                fontSize: 11,
                 fontWeight: FontWeight.w700,
-                color: statusColor,
+                color: AppColors.textForAccent(context, statusColor),
               ),
             ),
           ),
           const SizedBox(height: 10),
 
           // Big value & target
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Text(
-                avgCalories.toStringAsFixed(0),
-                style: AppTypography.display(
-                  fontSize: 26,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.textPrimary(context),
-                  letterSpacing: -0.5,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Text(
+                  avgCalories.toStringAsFixed(0),
+                  style: AppTypography.numeric(
+                    fontSize: 26,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary(context),
+                    letterSpacing: -0.5,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 4),
-              Text(
-                l10n.kcalPerDay,
-                style: AppTypography.body(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textSecondary(context),
+                const SizedBox(width: 4),
+                Text(
+                  l10n.kcalPerDay,
+                  style: AppTypography.body(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textSecondary(context),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           const SizedBox(height: 2),
           Text(
             l10n.targetCaloriesCompliance(targetCalories.toStringAsFixed(0), compliancePercent.toString()),
-            style: AppTypography.body(
+            style: AppTypography.numeric(
               fontSize: 11,
               color: AppColors.textSecondary(context),
             ),
@@ -168,8 +177,8 @@ class CalorieComplianceBentoCard extends StatelessWidget {
           // Days registered footer
           Text(
             l10n.daysWithIntake(activeDays.toString(), days.toString()),
-            style: AppTypography.body(
-              fontSize: 10,
+            style: AppTypography.numeric(
+              fontSize: 11,
               color: AppColors.textMuted(context),
             ),
           ),

@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/features/food_entry/services/image_processing_service.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
-import 'package:food_tracker/core/services/theme/theme_manager.dart';
 import 'package:food_tracker/core/ui/components/ve_app_bar.dart';
 import 'package:food_tracker/features/food_entry/widgets/food_item_editor_dialog.dart';
 import 'package:food_tracker/features/food_entry/widgets/food_items_list_card.dart';
@@ -254,10 +253,6 @@ class _MealDetailViewState extends State<MealDetailView> {
     return Scaffold(
       appBar: VeAppBar(
         title: isEditing ? l10n.mealDetails : l10n.newMeal,
-        actions: [
-          if (isEditing)
-            IconButton(icon: const Icon(Icons.delete_outline, color: AppColors.primaryLight), tooltip: l10n.deleteMealTooltip, onPressed: _deleteMeal),
-        ],
       ),
       body: ListView(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
