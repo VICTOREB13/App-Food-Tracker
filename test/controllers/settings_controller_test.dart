@@ -1,65 +1,22 @@
+import 'dart:io';
 import 'dart:ui' show Locale;
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:food_tracker/features/settings_profile/settings_profile.dart';
+import 'package:food_tracker/core/database/daos/database_schema.dart';
 import 'package:food_tracker/core/database/database_service.dart';
 import 'package:food_tracker/core/services/ai/gemini_model_service.dart';
 import 'package:food_tracker/core/services/platform/home_widget_service.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
+import 'package:food_tracker/features/food_entry/models/meal.dart';
+import 'package:food_tracker/features/settings_profile/settings_profile.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-class FakeFlutterSecureStorage extends Fake implements FlutterSecureStorage {
-  final Map<String, String> data = {};
+import '../support/fake_secure_storage.dart';
 
-  @override
-  Future<String?> read({
-    required String key,
-    AppleOptions? iOptions,
-    AndroidOptions? aOptions,
-    LinuxOptions? lOptions,
-    WebOptions? webOptions,
-    AppleOptions? mOptions,
-    WindowsOptions? wOptions,
-  }) async {
-    return data[key];
-  }
-
-  @override
-  Future<void> write({
-    required String key,
-    required String? value,
-    AppleOptions? iOptions,
-    AndroidOptions? aOptions,
-    LinuxOptions? lOptions,
-    WebOptions? webOptions,
-    AppleOptions? mOptions,
-    WindowsOptions? wOptions,
-  }) async {
-    if (value != null) {
-      data[key] = value;
-    } else {
-      data.remove(key);
-    }
-  }
-
-  @override
-  Future<void> delete({
-    required String key,
-    AppleOptions? iOptions,
-    AndroidOptions? aOptions,
-    LinuxOptions? lOptions,
-    WebOptions? webOptions,
-    AppleOptions? mOptions,
-    WindowsOptions? wOptions,
-  }) async {
-    data.remove(key);
-  }
-}
-
-const String mockApiResponse = '''
+const String _mockApiResponse = '''
 {
   "models": [
     {
@@ -88,64 +45,66 @@ const String mockApiResponse = '''
 ''';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   setUpAll(() {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
   });
 
-  late Database db;
-  late FakeFlutterSecureStorage fakeStorage;
-  late SettingsController controller;
-
-  setUp(() async {
-    fakeStorage = FakeFlutterSecureStorage();
-    SecureStorageService.setMockInstance(SecureStorageService.withStorage(fakeStorage));
-
-    db = await databaseFactoryFfi.openDatabase(
-      inMemoryDatabasePath,
-      options: OpenDatabaseOptions(
-        version: 1,
-        onCreate: (db, version) async {
-          await db.execute('''
-            CREATE TABLE meals (
-              id TEXT PRIMARY KEY,
-              name TEXT NOT NULL,
-              meal_type TEXT NOT NULL,
-              date TEXT NOT NULL,
-              calories REAL NOT NULL,
-              protein REAL NOT NULL,
-              carbs REAL NOT NULL,
-              fat REAL NOT NULL
-            )
-          ''');
-          await db.execute('''
-            CREATE TABLE pantry_items (
-              id TEXT PRIMARY KEY,
-              name TEXT NOT NULL,
-              category TEXT,
-              calories REAL NOT NULL,
-              protein REAL NOT NULL,
-              carbs REAL NOT NULL,
-              fat REAL NOT NULL,
-              is_favorite INTEGER NOT NULL DEFAULT 0
-            )
-          ''');
-        },
-      ),
-    );
-    DatabaseService.instance.setDatabaseForTesting(db);
-
-    SettingsController.resetInstance();
-    controller = SettingsController.instance;
-  });
-
-  tearDown(() async {
-    await DatabaseService.instance.closeForTesting();
-    SecureStorageService.resetInstance();
-    SettingsController.resetInstance();
-  });
-
   group('SettingsController Unit Tests', () {
+    late Database db;
+    late FakeSecureStorage fakeStorage;
+    late SettingsController controller;
+
+    setUp(() async {
+      fakeStorage = FakeSecureStorage();
+      SecureStorageService.setMockInstance(SecureStorageService.withStorage(fakeStorage));
+
+      db = await databaseFactoryFfi.openDatabase(
+        inMemoryDatabasePath,
+        options: OpenDatabaseOptions(
+          version: 1,
+          onCreate: (db, version) async {
+            await db.execute('''
+              CREATE TABLE meals (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                meal_type TEXT NOT NULL,
+                date TEXT NOT NULL,
+                calories REAL NOT NULL,
+                protein REAL NOT NULL,
+                carbs REAL NOT NULL,
+                fat REAL NOT NULL
+              )
+            ''');
+            await db.execute('''
+              CREATE TABLE pantry_items (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                category TEXT,
+                calories REAL NOT NULL,
+                protein REAL NOT NULL,
+                carbs REAL NOT NULL,
+                fat REAL NOT NULL,
+                is_favorite INTEGER NOT NULL DEFAULT 0
+              )
+            ''');
+          },
+        ),
+      );
+      DatabaseService.instance.setDatabaseForTesting(db);
+
+      SettingsController.resetInstance();
+      controller = SettingsController.instance;
+    });
+
+    tearDown(() async {
+      await DatabaseService.instance.closeForTesting();
+      SecureStorageService.resetInstance();
+      SettingsController.resetInstance();
+    });
+
     test('Initial state before init has default values', () {
       expect(controller.geminiApiKey, isNull);
       expect(controller.hasApiKey, isFalse);
@@ -175,7 +134,7 @@ void main() {
       await fakeStorage.write(key: 'usda_api_key', value: 'USDA_KEY_456');
 
       final mockClient = MockClient((request) async {
-        return http.Response(mockApiResponse, 200);
+        return http.Response(_mockApiResponse, 200);
       });
       controller.setGeminiModelServiceForTesting(GeminiModelService(client: mockClient));
 
@@ -193,7 +152,7 @@ void main() {
 
     test('saveApiKey() saves key to SecureStorage and refreshes models', () async {
       final mockClient = MockClient((request) async {
-        return http.Response(mockApiResponse, 200);
+        return http.Response(_mockApiResponse, 200);
       });
       controller.setGeminiModelServiceForTesting(GeminiModelService(client: mockClient));
 
@@ -382,6 +341,53 @@ void main() {
       await controller.loadLocale();
       expect(controller.currentLocale, isNull);
       expect(HomeWidgetService.instance.currentLocale, equals(const Locale('es')));
+    });
+  });
+
+  group('SettingsController File Backup Integration Tests', () {
+    late Database db;
+    late SettingsController controller;
+    late Directory tempDir;
+
+    setUp(() async {
+      tempDir = await Directory.systemTemp.createTemp('settings_controller_test_');
+
+      db = await databaseFactoryFfi.openDatabase(
+        inMemoryDatabasePath,
+        options: OpenDatabaseOptions(
+          version: 3,
+          onCreate: (db, version) async {
+            await DatabaseSchema.createAllTables(db);
+          },
+        ),
+      );
+      DatabaseService.instance.setDatabaseForTesting(db);
+      SettingsController.resetInstance();
+      controller = SettingsController.instance;
+    });
+
+    tearDown(() async {
+      await DatabaseService.instance.closeForTesting();
+      SettingsController.resetInstance();
+      if (await tempDir.exists()) {
+        await tempDir.delete(recursive: true);
+      }
+    });
+
+    test('exportBackupToFile and importBackupFromFile execute end-to-end', () async {
+      await DatabaseService.instance.insertMeal(
+        Meal(id: 'm_ctrl', name: 'Meal Test File', calories: 400),
+      );
+
+      final file = await controller.exportBackupToFile(customDirectoryPath: tempDir.path);
+      expect(await file.exists(), isTrue);
+      expect(file.path.endsWith('.json'), isTrue);
+
+      final backups = await controller.listBackups(customDirectoryPath: tempDir.path);
+      expect(backups.any((f) => f.path == file.path), isTrue);
+
+      final importRes = await controller.importBackupFromFile(file);
+      expect(importRes['imported_meals'], equals(1));
     });
   });
 }

@@ -13,6 +13,7 @@ jobs:
   quality_gate:
     name: Quality Gate (Analyze & Test)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     steps:
       - name: Descargar Código
@@ -29,6 +30,16 @@ jobs:
         with:
           channel: 'stable'
           cache: true
+
+      - name: Caché de Dependencias Pub
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.pub-cache/hosted
+            ~/.pub-cache/git
+          key: ${{ runner.os }}-pub-${{ hashFiles('pubspec.lock', 'pubspec.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pub-
 
       - name: Restaurar Dependencias
         run: flutter pub get
@@ -37,13 +48,14 @@ jobs:
         run: flutter analyze
 
       - name: Ejecutar Pruebas Automatizadas
-        run: flutter test --coverage
+        run: flutter test test lib/features --concurrency=$(nproc) --reporter compact
 
 
   build_android:
     name: Compilar APK Android
     needs: [quality_gate]
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
       - name: Descargar Código
@@ -60,6 +72,16 @@ jobs:
         with:
           channel: 'stable'
           cache: true
+
+      - name: Caché de Dependencias Pub
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.pub-cache/hosted
+            ~/.pub-cache/git
+          key: ${{ runner.os }}-pub-${{ hashFiles('pubspec.lock', 'pubspec.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pub-
 
       - name: Generar Archivos de Plataforma Android
         run: |
@@ -358,6 +380,16 @@ jobs:
               find "$cp" -type f -name "Utils.java" -path "*/sqflite_android*" -exec sed -i 's/thread\.threadId()/thread.getId()/g' {} + 2>/dev/null || true
             fi
           done
+
+      - name: Caché de Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'pubspec.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
 
       - name: Extraer Versión de pubspec.yaml
         id: app_version
