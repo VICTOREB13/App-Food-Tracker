@@ -119,23 +119,29 @@ class _LanguageOptionChip extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  label,
-                  style: AppTypography.body(
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
-                    color: isSelected ? Colors.white : AppColors.textPrimary(context),
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.body(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: isSelected ? Colors.white : AppColors.textPrimary(context),
+                    ),
                   ),
                 ),
-                if (isSelected)
+                if (isSelected) ...[
+                  const SizedBox(width: 4),
                   const Icon(Icons.check_circle_rounded, color: Colors.white, size: 16),
+                ],
               ],
             ),
             const SizedBox(height: 2),
             Text(
               sublabel,
               style: AppTypography.body(
-                fontSize: 10,
+                fontSize: 11,
                 color: isSelected ? Colors.white.withValues(alpha: 0.8) : AppColors.textMuted(context),
               ),
             ),

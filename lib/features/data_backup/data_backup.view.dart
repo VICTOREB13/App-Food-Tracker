@@ -241,7 +241,10 @@ class DataBackupView extends StatelessWidget {
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
                   icon: const Icon(Icons.file_upload_outlined, size: 16),
-                  label: Text(l10n.exportJsonAction, style: AppTypography.body(fontWeight: FontWeight.w600)),
+                  label: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(l10n.exportJsonAction, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTypography.body(fontWeight: FontWeight.w600)),
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
@@ -253,7 +256,10 @@ class DataBackupView extends StatelessWidget {
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
                   icon: const Icon(Icons.file_download_outlined, size: 16),
-                  label: Text(l10n.importJsonAction, style: AppTypography.body(fontWeight: FontWeight.w600)),
+                  label: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(l10n.importJsonAction, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTypography.body(fontWeight: FontWeight.w600)),
+                  ),
                 ),
               ),
             ],
