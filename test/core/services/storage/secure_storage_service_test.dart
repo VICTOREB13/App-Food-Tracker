@@ -3,7 +3,7 @@ import 'package:food_tracker/core/models/daily_goals.dart';
 import 'package:food_tracker/core/models/storage_mode.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
 
-import '../support/fake_secure_storage.dart';
+import '../../../support/fake_secure_storage.dart';
 
 void main() {
   group('SecureStorageService Unit Tests', () {

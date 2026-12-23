@@ -8,7 +8,7 @@ import 'package:food_tracker/core/services/ai/gemini_vision_service.dart';
 import 'package:food_tracker/core/services/ai/openai_compatible_vision_service.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
 
-import '../support/fake_secure_storage.dart';
+import '../../../support/fake_secure_storage.dart';
 
 void main() {
   group('AiResponseCache Unit Tests', () {
