@@ -195,6 +195,9 @@ class _MealDetailViewState extends State<MealDetailView> {
     if (mounted) {
       setState(() => _isSaving = false);
     }
+    if (saved) {
+      unawaited(_flushPendingCorrections());
+    }
     if (saved && mounted) {
       Navigator.of(context).pop();
     }
@@ -215,6 +218,8 @@ class _MealDetailViewState extends State<MealDetailView> {
     }
   }
 
+  final List<({String name, double original, double updated})> _pendingCorrections = [];
+
   Future<void> _editItem(FoodItem item) async {
     final edited = await showFoodItemEditorDialog(context, initialItem: item);
     if (edited != null) {
@@ -223,13 +228,17 @@ class _MealDetailViewState extends State<MealDetailView> {
         final original = _items[idx];
         setState(() => _items[idx] = edited);
         _recalculateTotals();
-        unawaited(_recordGramCorrection(original, edited));
+        _pendingCorrections.add((name: edited.name, original: original.estimatedGrams, updated: edited.estimatedGrams));
       }
     }
   }
 
-  Future<void> _recordGramCorrection(FoodItem original, FoodItem updated) async {
-    try { await CorrectionMemoryService.instance.recordCorrection(updated.name, original.estimatedGrams, updated.estimatedGrams); } catch (_) {}
+  Future<void> _flushPendingCorrections() async {
+    final pending = List.of(_pendingCorrections);
+    _pendingCorrections.clear();
+    for (final c in pending) {
+      try { await CorrectionMemoryService.instance.recordCorrection(c.name, c.original, c.updated); } catch (_) {}
+    }
   }
 
   void _deleteItem(FoodItem item) {

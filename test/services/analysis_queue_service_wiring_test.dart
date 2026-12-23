@@ -430,14 +430,22 @@ void main() {
         dishComplexity: 'simple',
         mealCategory: 'snack',
       );
+      final stages = <String>[];
+      void captureStage() {
+        final active = AnalysisQueueService.instance.tasks;
+        if (active.isNotEmpty) stages.add(active.first.stage);
+      }
+      AnalysisQueueService.instance.addListener(captureStage);
       final task = await AnalysisQueueService.instance.enqueueMultiAngleMealAnalysis(
         rawFramesBytes: [Uint8List.fromList([1]), Uint8List.fromList([2])],
         mealType: 'Snack',
         date: DateTime(2026, 10, 4),
       );
-      expect(task.stage, equals('Optimizando 2 ángulos...'));
       await awaitTaskSettled(task);
+      AnalysisQueueService.instance.removeListener(captureStage);
 
+      expect(stages, contains('Optimizando 2 ángulos...'));
+      expect(stages, contains('Comprimiendo imagen...'));
       expect(task.status, equals(AnalysisStatus.waitingConfirmation));
       expect(task.stage, equals('No parece comida'));
       expect(imageProcessor.requestedDimensions, equals([768, 768]));
