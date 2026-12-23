@@ -15,6 +15,9 @@ import 'package:food_tracker/core/database/database_service.dart';
 import 'package:food_tracker/core/services/ai/gemini_model_service.dart';
 import 'package:food_tracker/core/services/ai/gemini_vision_service.dart';
 import 'package:food_tracker/core/services/ai/gemini_rest_client.dart';
+import 'package:food_tracker/core/services/ai/openai_compatible_rest_client.dart';
+import 'package:food_tracker/core/services/ai/openai_compatible_model_service.dart';
+import 'package:food_tracker/core/services/ai/ai_vision_provider_factory.dart';
 import 'package:food_tracker/core/services/ai/decision_gate_service.dart';
 import 'package:food_tracker/core/services/ai/ai_cache_telemetry.dart';
 import 'package:food_tracker/core/services/ai/ai_response_cache.dart';
@@ -94,6 +97,9 @@ void setupServiceLocator({bool isTesting = false}) {
   // Network & AI Services
   final restClient = GeminiRestClient.instance;
   getIt.registerLazySingleton<GeminiRestClient>(() => restClient);
+  getIt.registerLazySingleton<OpenAiCompatibleRestClient>(() => OpenAiCompatibleRestClient.instance);
+  getIt.registerLazySingleton<OpenAiCompatibleModelService>(() => OpenAiCompatibleModelService.instance);
+  getIt.registerLazySingleton<AiVisionProviderFactory>(() => AiVisionProviderFactory.instance);
   getIt.registerLazySingleton<IDecisionGateService>(() => DecisionGateService.instance);
   getIt.registerLazySingleton<DecisionGateService>(() => DecisionGateService.instance);
   getIt.registerLazySingleton<AiCacheTelemetry>(() => AiCacheTelemetry.instance);

@@ -7,6 +7,7 @@ import 'package:food_tracker/core/models/models.dart';
 import 'package:food_tracker/core/services/ai/ai_cache_telemetry.dart';
 import 'package:food_tracker/core/services/ai/ai_response_cache.dart';
 import 'package:food_tracker/core/services/ai/gemini_rest_client.dart';
+import 'package:food_tracker/core/services/ai/openai_compatible_rest_client.dart';
 import 'package:food_tracker/core/services/ai/sha256_util.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
 
@@ -17,6 +18,7 @@ class DietAdvisorService implements IDietAdvisorService {
   final IDatabaseService _db;
   final SecureStorageService _storage;
   final GeminiRestClient _restClient;
+  final OpenAiCompatibleRestClient _openAiRestClient;
   final AiResponseCache _responseCache;
   final AiCacheTelemetry _telemetry;
 
@@ -27,10 +29,13 @@ class DietAdvisorService implements IDietAdvisorService {
   @visibleForTesting
   static void setMockInstance(DietAdvisorService? mock) => _mockInstance = mock;
 
+  static const String _systemPromptText =
+      'Eres un nutricionista clínico experto en análisis de patrones alimentarios cotidianos. '
+      'Responde únicamente en JSON válido acorde al esquema solicitado.';
+
   static const Map<String, dynamic> _systemInstruction = {
     'parts': [{
-      'text': 'Eres un nutricionista clínico experto en análisis de patrones alimentarios cotidianos. '
-          'Responde únicamente en JSON válido acorde al esquema solicitado.',
+      'text': _systemPromptText,
     }],
   };
 
@@ -54,10 +59,12 @@ class DietAdvisorService implements IDietAdvisorService {
 
   DietAdvisorService({
     IDatabaseService? dbService, SecureStorageService? storageService, GeminiRestClient? restClient,
+    OpenAiCompatibleRestClient? openAiRestClient,
     AiResponseCache? responseCache, AiCacheTelemetry? telemetry,
   })  : _db = dbService ?? DatabaseService.instance,
         _storage = storageService ?? SecureStorageService.instance,
         _restClient = restClient ?? GeminiRestClient.instance,
+        _openAiRestClient = openAiRestClient ?? OpenAiCompatibleRestClient.instance,
         _responseCache = responseCache ?? AiResponseCache.instance,
         _telemetry = telemetry ?? AiCacheTelemetry.instance;
 
@@ -71,11 +78,17 @@ class DietAdvisorService implements IDietAdvisorService {
       final profile = await _db.getUserProfile();
       if (meals.isEmpty) return DietPatternInsight.fallback(days: days);
 
-      final apiKey = await _storage.getGeminiApiKey();
+      final provider = await _storage.getAiInferenceProvider();
+      final apiKey = await _storage.getApiKeyForProvider(provider);
       if (apiKey == null || apiKey.trim().isEmpty) return DietPatternInsight.fallback(days: days);
 
-      final model = await _storage.getSelectedGeminiModel() ?? 'gemini-3.8-flash';
-      final cacheKey = _buildFingerprint(days: days, model: model, profile: profile, meals: meals);
+      final savedModel = await _storage.getModelForProvider(provider);
+      final model = (savedModel != null && savedModel.trim().isNotEmpty)
+          ? savedModel.trim()
+          : provider.defaultModel;
+      final cacheKey = _buildFingerprint(
+        provider: provider, days: days, model: model, profile: profile, meals: meals,
+      );
       if (!forceRefresh) {
         final cached = _responseCache.get<DietPatternInsight>(cacheKey);
         if (cached != null) {
@@ -86,15 +99,36 @@ class DietAdvisorService implements IDietAdvisorService {
       _telemetry.recordLocalCacheMiss();
 
       final summary = _computeMetricsSummary(meals, days, profile);
-      final generationConfig = GeminiRestClient.buildGenerationConfig(
-        model: model, thinkingLevel: 'LOW', temperature: 1.0, maxOutputTokens: 4096,
-        responseMimeType: 'application/json', responseSchema: _insightSchema,
-      );
-      final responseText = await _restClient.generateContent(
-        apiKey: apiKey.trim(), model: model, systemInstruction: _systemInstruction,
-        contents: [{'role': 'user', 'parts': [{'text': _buildAdvisorPrompt(summary, days, profile)}]}],
-        generationConfig: generationConfig, timeout: const Duration(seconds: 40), operation: 'diet_advisor',
-      );
+      final prompt = _buildAdvisorPrompt(summary, days, profile);
+      final responseText = provider.isOpenAiCompatible
+          ? await _openAiRestClient.chatCompletions(
+              provider: provider,
+              apiKey: apiKey.trim(),
+              model: model,
+              messages: [
+                const {'role': 'system', 'content': _systemPromptText},
+                {
+                  'role': 'user',
+                  'content': '$prompt\nDevuelve un objeto JSON con: days_analyzed (int), '
+                      'fat_insight, protein_insight, fiber_insight, sodium_insight, '
+                      'visual_hand_menu (array), suggested_swaps (array), general_summary.',
+                },
+              ],
+              responseFormat: const {'type': 'json_object'},
+              temperature: 0.4,
+              maxOutputTokens: 4096,
+              timeout: const Duration(seconds: 40),
+              operation: '${provider.storageValue}_diet_advisor',
+            )
+          : await _restClient.generateContent(
+              apiKey: apiKey.trim(), model: model, systemInstruction: _systemInstruction,
+              contents: [{'role': 'user', 'parts': [{'text': prompt}]}],
+              generationConfig: GeminiRestClient.buildGenerationConfig(
+                model: model, thinkingLevel: 'LOW', temperature: 1.0, maxOutputTokens: 4096,
+                responseMimeType: 'application/json', responseSchema: _insightSchema,
+              ),
+              timeout: const Duration(seconds: 40), operation: 'diet_advisor',
+            );
       final insight = _parseInsightResponse(responseText, days);
       _responseCache.put<DietPatternInsight>(cacheKey, insight, ttl: AiResponseCache.dietAdvisorTtl);
       return insight;
@@ -105,7 +139,8 @@ class DietAdvisorService implements IDietAdvisorService {
   }
 
   String _buildFingerprint({
-    required int days, required String model, required UserProfile? profile, required List<Meal> meals,
+    required AiInferenceProvider provider, required int days, required String model,
+    required UserProfile? profile, required List<Meal> meals,
   }) {
     String latestMealIso = '';
     double totalCalories = 0.0;
@@ -115,7 +150,7 @@ class DietAdvisorService implements IDietAdvisorService {
       if (iso.compareTo(latestMealIso) > 0) latestMealIso = iso;
     }
     final canonical = [
-      days, GeminiRestClient.normalizeModelId(model).toLowerCase(),
+      provider.storageValue, days, GeminiRestClient.normalizeModelId(model).toLowerCase(),
       (profile?.bodyGoal ?? '').trim().toLowerCase(), (profile?.targetCalories ?? 0.0).toStringAsFixed(0),
       meals.length, latestMealIso, totalCalories.round(),
     ].join('|');

@@ -91,3 +91,21 @@ Todos los flujos ordenan las partes con prefijo invariante antes del contenido v
 **Cola de análisis (`AnalysisQueueService`, `lib/features/food_entry/services/analysis_queue_service.dart`):** encola `AnalysisTask` con estados `queued`, `processing`, `waitingConfirmation`, `completed` y `failed`. El flujo multiángulo se inicia con `pickMultiAngleMealImages` y `enqueueMultiAngleMealAnalysis`; la tarea conserva `extraFrameBytes` y `decisionResult`, y el procesamiento invoca `analyzeVideoFramesMeal` con `frameBytesList: [bytes, ...extraFrameBytes]` y `precomputedDecision: task.decisionResult`. `DashboardFabMenu` expone la acción `Multi-Angle`/`Multi-Angulo`.
 
 **Resiliencia (`GeminiResilienceHelper`):** `executeWithRetry` realiza hasta 3 intentos con esperas de 2 s, 5 s y 10 s más jitter de 0–500 ms, y cambia al modelo secundario de respaldo desde el intento posterior al primero. Se reintentan `SocketException`, `TimeoutException`, `HttpException`, `HandshakeException`, `FormatException`, respuestas HTTP 429/500/502/503/504, cuotas agotadas, límites de tasa, respuestas vacías, reinicios de red y errores de sistema 104/10054. `resolveThinkingConfig` devuelve `{thinkingLevel: custom ?? 'MEDIUM'}` y omite `thinkingConfig` en modelos Lite.
+
+### Proveedores BYOK compatibles con OpenAI
+
+`AiInferenceProvider` (`lib/core/models/ai_inference_provider.dart`) y `AiVisionProviderFactory` (`lib/core/services/ai/ai_vision_provider_factory.dart`) habilitan inferencia multimodal y asesor dietético sobre proveedores alternativos que hablan el protocolo Chat Completions, manteniendo la clave API y el modelo seleccionado de cada proveedor en almacenamiento seguro independiente (`openrouter_api_key`, `opencode_go_api_key`, `opencode_api_key` y sus claves `*_selected_model`). Google Gemini conserva sus claves heredadas (`gemini_api_key`, `gemini_selected_model`).
+
+Cliente: `OpenAiCompatibleRestClient` (`lib/core/services/ai/openai_compatible_rest_client.dart`). Autenticación: `Authorization: Bearer <apiKey>` y `Content-Type: application/json`. En OpenRouter se envían además las cabeceras `HTTP-Referer: https://github.com/VICTOREB13/App-Food-Tracker` y `X-OpenRouter-Title: Food Tracker`.
+
+| Proveedor | Endpoint de inferencia | Endpoint de catálogo | Cabeceras extra |
+| --- | --- | --- | --- |
+| `openrouter` (`OpenRouter`) | `POST https://openrouter.ai/api/v1/chat/completions` | `GET https://openrouter.ai/api/v1/models` | `HTTP-Referer`, `X-OpenRouter-Title` |
+| `opencode_go` (`OpenCode Go`) | `POST https://opencode.ai/inference/go/openai/v1/chat/completions` | `GET https://opencode.ai/inference/go/v1/models` | Ninguna |
+| `opencode_api` (`OpenCode API`) | `POST https://opencode.ai/inference/openai/v1/chat/completions` | `GET https://opencode.ai/inference/v1/models` | Ninguna |
+
+- **Carga multimodal (`OpenAiCompatibleVisionService`):** envía mensajes `[system, user]` con bloques `{type: 'text'}` y `{type: 'image_url', image_url: {url: 'data:image/jpeg;base64,...'}}` para foto simple, sustitución y multiángulo (máximo 3 fotogramas), `{type: 'input_audio', input_audio: {data, format}}` para voz y `response_format: {type: 'json_object'}`. Reutiliza `GeminiResilienceHelper`, `MealAnalysisResult.fromJsonString` y `AiResponseCache` con prefijo por `provider.storageValue`.
+- **Telemetría de caché remota:** `OpenAiCompatibleRestClient` lee `usage.prompt_tokens`, `usage.prompt_tokens_details.cached_tokens`, `usage.completion_tokens` y `usage.total_tokens` y los registra en `AiCacheTelemetry`.
+- **Catálogo de modelos (`OpenAiCompatibleModelService`):** consulta `GET modelsUrl`, filtra por modalidad `image` cuando `architecture.input_modalities` o `input_modalities` están presentes, prioriza modelos curados y usa respaldo offline por proveedor ante errores.
+- **Omisión de Decision Gate:** `AiVisionProviderFactory.shouldRunDecisionGate(provider)` devuelve `true` solo para `gemini`. En `openrouter`, `opencode_go` y `opencode_api`, tanto `OpenAiCompatibleVisionService` como `AnalysisQueueService` omiten por completo `DecisionGateService.evaluatePhoto`.
+- **Asesor dietético (`DietAdvisorService`):** cuando el proveedor activo es compatible con OpenAI y tiene clave configurada, consulta `OpenAiCompatibleRestClient.chatCompletions` aislando la clave de caché por `provider.storageValue`.

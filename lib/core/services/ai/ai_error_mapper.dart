@@ -3,7 +3,7 @@ import 'dart:io';
 
 /// Maps low-level AI/network exceptions to concise user-facing Spanish messages.
 class AiErrorMapper {
-  static String userFriendlyErrorMessage(dynamic error) {
+  static String userFriendlyErrorMessage(dynamic error, {String providerName = 'Gemini'}) {
     if (error == null) {
       return 'Ocurrió un error al analizar la comida. Por favor, inténtalo nuevamente.';
     }
@@ -31,13 +31,13 @@ class AiErrorMapper {
         s.contains('permission_denied') ||
         s.contains('401') ||
         s.contains('403')) {
-      return 'Tu API Key de Gemini no es válida o no tiene permisos suficientes. Verifícala en Ajustes.';
+      return 'Tu API Key de $providerName no es válida o no tiene permisos suficientes. Verifícala en Ajustes.';
     }
     if (s.contains('429') ||
         s.contains('resource_exhausted') ||
         s.contains('quota') ||
         s.contains('rate limit')) {
-      return 'Has alcanzado el límite de solicitudes de Gemini. Por favor, espera unos segundos e inténtalo de nuevo.';
+      return 'Has alcanzado el límite de solicitudes de $providerName. Por favor, espera unos segundos e inténtalo de nuevo.';
     }
     if (s.contains('safety') ||
         s.contains('blocked') ||
