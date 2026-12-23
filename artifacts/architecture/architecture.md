@@ -246,11 +246,18 @@ Las decisiones siguientes son las vigentes en `main`.
 - `AiResponseCache` (`LRU 32` + TTL con hashes SHA-256 puros en Dart mediante `sha256_util.dart`), `AiCacheTelemetry` (ventana de 100 muestras con lectura de `cachedContentTokenCount` y `prompt_tokens_details.cached_tokens`), `GeminiPayloadCodec` y `AiErrorMapper` unifican caché, telemetría y errores.
 - `GeminiCacheService` calcula umbrales por familia (`4096`/`2048`/`32768`), preserva `systemInstruction` y se apoya en el orden determinista de `PantryDao.getPantryPromptContext()`.
 
-### ADR-21 · Shell de navegación, voz Wavelogs y arquitectura de pruebas Hexagonal/VSA
+### ADR-21 · Shell de navegación, voz Wavelogs y espejo 100 % de pruebas Hexagonal/VSA
 
 - `AppShellView` (`lib/features/dashboard/app_shell.view.dart`) aloja `VeFloatingBottomDock` (`lib/core/ui/components/ve_floating_bottom_dock.dart`, 4 pestañas con `IndexedStack` perezoso).
-- `WavelogsBottomSheet` (`lib/features/dashboard/widgets/voice/wavelogs_bottom_sheet.dart`) usa `IVoiceAudioRecorder` (`lib/features/dashboard/services/voice_audio_recorder_service.dart`) con respaldo honesto sin plugins nativos adicionales y buffer dinámico (`growable: true`).
-- **Arquitectura de pruebas y CI/CD:** la suite consolidada suma **101 archivos** (reducida desde 137) con arneses compartidos en `test/support/` (`test_app_harness.dart`, `fake_secure_storage.dart`), dominios espejo en `test/features/<slice>/`, `test/core/`, `test/models/` y ejecución en CI de las **7 suites Canonical Triad co-localizadas en `lib/features/*/*_test.dart`**. Los workflows `.github/workflows/ci.yml` y `release.yml` usan caché Pub/Gradle (`actions/cache@v4`), `--concurrency=$(nproc) --reporter compact` y `--coverage` bajo demanda en `workflow_dispatch` (`inputs.with_coverage`).
+- `WavelogsBottomSheet` (`lib/features/dashboard/widgets/voice/wavelogs_bottom_sheet.dart`) usa `IVoiceAudioRecorder` (`lib/features/dashboard/services/voice_audio_recorder_service.dart`) conectado al canal nativo Android `VoiceRecorderHandler.kt` (`com.victorengineer.foodtracker/voice_recorder`, `MediaRecorder` AAC 16 kHz / 32 kbps, límite 180 s / 2 MB, permiso runtime `RECORD_AUDIO` y degradación limpia si se deniega).
+- **Arquitectura de pruebas y CI/CD:** las carpetas horizontales legadas fueron eliminadas; `test/` es ahora un espejo completo de `lib/` (`test/app/`, `test/core/{database,di,errors,models,services/*,ui}/`, `test/features/<slice>/{controllers,models,services,screens,widgets}/`, `test/l10n/`, `test/support/`), con `101` archivos `*_test.dart` en `test/` + `7` suites Canonical Triad co-localizadas en `lib/features/*/*_test.dart` (`872/872 PASS` en CI).
+
+### ADR-22 · SQLite v5, persistencia multi-imagen y precisión de inferencia
+
+- `DatabaseConnectionFactory` abre SQLite en versión `5`: tabla `meal_images` (`ON DELETE CASCADE`, índice `(meal_id, sort_order)`), columna `meals.date_key` indexada, `analysis_queue` integrada en `DatabaseSchema` con `extra_image_paths` e índice `(status, created_at)`, índices `idx_meals_image_path`, `idx_pantry_barcode`, `idx_pantry_brand` e `idx_fasting_logs_active`, migraciones parciales seguras (`_tableExists`), escapado `LIKE` (`ESCAPE '\'`) en `PantryDao` y caché `Expando` de columnas (sin cachear tablas vacías).
+- `DataBackupController.restoreBackup` filtra columnas contra el esquema real y preserva filas `meal_images` ante `ConflictAlgorithm.replace` con `foreign_keys = ON`.
+- `AnalysisQueueService` guarda los 2–3 ángulos en disco antes de invocar la IA, localiza todas sus etapas vía `AppLocalizations`, reanuda desde disco, actualiza el ángulo principal a `1024 px` en platos `complex`/`extreme` e inyecta contexto de `CorrectionMemoryService` (`SharedPreferences`, LRU 20 sanitizado). `MealDetailView` integra `MealReasoningSection` (`MealTelemetry.parse`, `MealAiValidationChips`, `MealReasoningCard` colapsable y `AtwaterValidator.validateItems`) y difiere `recordCorrection` hasta `_saveMeal()`.
+- `MealImageCard` y `FoodImageViewerScreen` renderizan carrusel `PageView` con badge `1/3` y `TransformationController` con bloqueo de scroll cuando el zoom supera `1.01`.
 
 ## Flujos clave
 

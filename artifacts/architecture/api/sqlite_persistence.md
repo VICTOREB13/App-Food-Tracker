@@ -1,12 +1,12 @@
 ---
-title: "Persistencia Local SQLite v4 y Puertos"
+title: "Persistencia Local SQLite v5 y Puertos"
 tipo: api_spec
 estado: activo
-fecha: 2026-12-21
+fecha: 2026-12-23
 tags: [api_spec, sqlite, puertos, adaptadores, modelos, respaldo, localizacion]
 ---
 
-# Persistencia Local SQLite v4 y Puertos
+# Persistencia Local SQLite v5 y Puertos
 
 Victor Engineer - Food Tracker es una aplicación **local-first**: todo el estado de negocio vive en SQLite local. Este dominio fija el esquema relacional, los modelos inmutables, los puertos y adaptadores hexagonales y los contratos internos de persistencia, respaldo y localización.
 
@@ -14,11 +14,11 @@ Documentos relacionados: [Índice de API](../api_spec.md) · [Arquitectura](../a
 
 ## Modelos
 
-### 1. Esquema relacional SQLite (versión 4)
+### 1. Esquema relacional SQLite (versión 5)
 
-`DatabaseConnectionFactory` (`lib/core/database/daos/database_connection_factory.dart`) abre `app_food_tracker.db` en el directorio de documentos de la app (escritorio con `sqflite_common_ffi`; móvil con `getDatabasesPath` y respaldo en documentos), en versión 4 de esquema, y ejecuta los pragmas `journal_mode = WAL`, `synchronous = NORMAL` y `foreign_keys = ON`.
+`DatabaseConnectionFactory` (`lib/core/database/daos/database_connection_factory.dart`) abre `app_food_tracker.db` en el directorio de documentos de la app (escritorio con `sqflite_common_ffi`; móvil con `getDatabasesPath` y respaldo en documentos), en versión 5 de esquema, y ejecuta los pragmas `journal_mode = WAL`, `synchronous = NORMAL` y `foreign_keys = ON`.
 
-`DatabaseSchema` (`lib/core/database/daos/database_schema.dart`) define 8 tablas y 11 índices:
+`DatabaseSchema` (`lib/core/database/daos/database_schema.dart`) define 10 tablas (incluyendo `meal_images` y `analysis_queue`) y 18 índices:
 
 ```sql
 CREATE TABLE IF NOT EXISTS meals (
@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS meals (
   meal_type TEXT NOT NULL,
   date TEXT NOT NULL,
   image_path TEXT,
+  date_key TEXT,
   calories REAL NOT NULL,
   protein REAL NOT NULL,
   carbs REAL NOT NULL,
@@ -137,17 +138,48 @@ CREATE TABLE IF NOT EXISTS fasting_logs (
   notes TEXT
 );
 
+CREATE TABLE IF NOT EXISTS meal_images (
+  id TEXT PRIMARY KEY,
+  meal_id TEXT NOT NULL,
+  image_path TEXT NOT NULL,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  angle_label TEXT,
+  created_at TEXT NOT NULL,
+  FOREIGN KEY (meal_id) REFERENCES meals (id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS analysis_queue (
+  id TEXT PRIMARY KEY,
+  image_path TEXT NOT NULL,
+  extra_image_paths TEXT,
+  meal_type TEXT NOT NULL,
+  date TEXT NOT NULL,
+  status TEXT NOT NULL,
+  progress REAL NOT NULL DEFAULT 0.0,
+  stage TEXT NOT NULL DEFAULT 'En cola',
+  error TEXT,
+  result_meal_id TEXT,
+  created_at TEXT NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_meals_date ON meals(date);
+CREATE INDEX IF NOT EXISTS idx_meals_date_key ON meals(date_key);
+CREATE INDEX IF NOT EXISTS idx_meals_image_path ON meals(image_path) WHERE image_path IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_meals_meal_type ON meals(meal_type);
 CREATE INDEX IF NOT EXISTS idx_meals_date_type ON meals(date, meal_type);
 CREATE INDEX IF NOT EXISTS idx_meal_items_meal_id ON meal_items(meal_id);
+CREATE INDEX IF NOT EXISTS idx_meal_images_meal_order ON meal_images(meal_id, sort_order);
+CREATE INDEX IF NOT EXISTS idx_analysis_queue_status_created ON analysis_queue(status, created_at);
 CREATE INDEX IF NOT EXISTS idx_pantry_name ON pantry_items(name COLLATE NOCASE);
+CREATE INDEX IF NOT EXISTS idx_pantry_brand ON pantry_items(brand COLLATE NOCASE);
+CREATE INDEX IF NOT EXISTS idx_pantry_barcode ON pantry_items(barcode);
 CREATE INDEX IF NOT EXISTS idx_pantry_category ON pantry_items(category);
 CREATE INDEX IF NOT EXISTS idx_pantry_favorite ON pantry_items(is_favorite);
 CREATE INDEX IF NOT EXISTS idx_weight_logs_date ON weight_logs(date);
 CREATE INDEX IF NOT EXISTS idx_calibrated_dishware_default ON calibrated_dishware(is_default);
 CREATE INDEX IF NOT EXISTS idx_meal_templates_meal_type ON meal_templates(meal_type);
 CREATE INDEX IF NOT EXISTS idx_fasting_logs_start ON fasting_logs(start_time);
+CREATE INDEX IF NOT EXISTS idx_fasting_logs_active ON fasting_logs(is_active);
 ```
 
 **Migraciones incrementales (`DatabaseSchema.onUpgrade`):**
@@ -155,8 +187,9 @@ CREATE INDEX IF NOT EXISTS idx_fasting_logs_start ON fasting_logs(start_time);
 - `oldVersion < 2`: crea `weight_logs`, `user_profile` e `idx_weight_logs_date`.
 - `oldVersion < 3`: agrega `fiber`, `sodium`, `sugar` a `meals` y `meal_items`; agrega `serving_size`, `serving_unit`, `fiber`, `sodium`, `sugar`, `barcode`, `nutrition_label_image_path`, `is_verified_by_user`, `match_keywords` a `pantry_items`; crea `calibrated_dishware`, `meal_templates`, `fasting_logs` y sus índices.
 - `oldVersion < 4`: agrega `package_weight`, `expiration_date`, `stock_quantity` a `pantry_items`.
+- `oldVersion < 5`: agrega `meals.date_key` con backfill, crea `meal_images` e integra `analysis_queue` con `extra_image_paths` e índices nuevos (`_tableExists` protege esquemas parciales; `Expando` cachea metadatos de columnas y se invalida al finalizar `onUpgrade`).
 
-**Persistencia de comidas:** `MealDao.upsertMeal` (`lib/core/database/daos/meal_dao.dart`) hace upsert de la fila `meals` y, dentro de la misma transacción, borra e inserta las filas de `meal_items` derivadas de `meal.items`. La columna `meals.ai_breakdown_json` conserva el desglose completo con `plato`, `items`, `totales` y metadatos opcionales (`porcentaje_certeza`, `margen_error_kcal`, `is_partial`, `model_used`, `is_fallback`, `thinking_level`, `razonamiento_volumetrico`).
+**Persistencia de comidas y seguridad de búsqueda:** `MealDao.upsertMeal` (`lib/core/database/daos/meal_dao.dart`) hace upsert de `meals`, `meal_items` y `meal_images` (`sort_order` 0..n) en una transacción; las lecturas hidratan `extraImagePaths` por lotes (`WHERE meal_id IN (...)` en bloques de 500) sin N+1. `PantryDao.getPantryItems` escapa `\`, `%` y `_` con `ESCAPE '\'`. `meals.ai_breakdown_json` conserva `porcentaje_certeza`, `margen_error_kcal`, `is_partial`, `model_used`, `is_fallback`, `thinking_level`, `razonamiento_volumetrico`, `decision_gate_fail_open` y `decision_gate_reason`.
 
 ### 2. Modelos de dominio inmutables
 
@@ -164,7 +197,8 @@ Los modelos se construyen con validación y saneamiento mediante `ModelSanitizer
 
 | Modelo | Archivo | Campos y notas clave |
 | --- | --- | --- |
-| `Meal` | `lib/features/food_entry/models/meal.dart` | `id`, `name`, `mealType`, `date`, `imagePath`, `calories`, `protein`, `carbs`, `fat`, `fiber`, `sodium`, `sugar`, `notes`, `aiBreakdownJson`. Tipos válidos: `Desayuno`, `Almuerzo`, `Cena`, `Snack`. Expone `items` (`List<FoodItem>`), `isPartial`, `modelUsed`, `isFallback`, `thinkingLevel`. |
+| `Meal` | `lib/features/food_entry/models/meal.dart` | `id`, `name`, `mealType`, `date`, `dateKey`, `imagePath`, `extraImagePaths`, `allImagePaths`, `calories`, `protein`, `carbs`, `fat`, `fiber`, `sodium`, `sugar`, `notes`, `aiBreakdownJson`. Tipos válidos: `Desayuno`, `Almuerzo`, `Cena`, `Snack`. Expone `items`, `isPartial`, `modelUsed`, `isFallback`, `thinkingLevel`. |
+| `MealImage` | `lib/features/food_entry/models/meal_image.dart` | `id`, `mealId`, `imagePath`, `sortOrder`, `angleLabel`, `createdAt`. Mapeo `meal_images` (`ON DELETE CASCADE`). |
 | `FoodItem` | `lib/features/food_entry/models/food_item.dart` | `id`, `name`, `estimatedGrams`, `calories`, `protein`, `carbs`, `fat`, `fiber`, `sodium`, `sugar`, `visualJustification`. Gramos entre 0 y 50000. |
 | `MealAnalysisResult` | `lib/features/food_entry/models/meal_analysis_result.dart` | `dishName`, `items`, totales de macros y micronutrientes, `rawJson`, `confidencePercentage`, `calorieErrorMargin`, `isPartial`, `modelUsed`, `isFallback`, `thinkingLevel`, `reasoning`. Parsea con `fromJsonString` y repara JSON truncado con `JsonRepairHelper`. |
 | `PantryItem` | `lib/features/pantry_inventory/models/pantry_item.dart` | `id`, `name`, `brand`, `category`, macros por porción, `servingSize`, `servingUnit`, `packageWeight`, `fiber`, `sodium`, `sugar`, `barcode`, `nutritionLabelImagePath`, `isVerifiedByUser`, `matchKeywords`, `isFavorite`, `expirationDate`, `stockQuantity`. `toSqliteMap()` y `toJson()`. |

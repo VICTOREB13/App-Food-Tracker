@@ -2,7 +2,7 @@
 title: "Servicios Externos y Canales Nativos"
 tipo: api_spec
 estado: activo
-fecha: 2026-12-21
+fecha: 2026-12-23
 tags: [api_spec, usda, open-food-facts, github-releases, method-channel, widgets, notificaciones, exportacion]
 ---
 
@@ -88,3 +88,12 @@ Canal `com.victorengineer.foodtracker/app_installer`:
 | `openFile` | `{filePath, mimeType}` | `bool` | `ClinicalShareService` |
 
 `AppInstallerService.openWebRelease(url)` abre la release web con el lanzador externo cuando la instalación nativa no está disponible. En escritorio, `ClinicalShareService.openFile` abre el archivo con el visor del sistema.
+
+Canal `com.victorengineer.foodtracker/voice_recorder` (`VoiceRecorderHandler.kt`, permiso `android.permission.RECORD_AUDIO`):
+
+| Método | Parámetros | Retorno | Consumidor |
+| --- | --- | --- | --- |
+| `start` | ninguno | `bool` (solicita permiso runtime si falta) | `PlatformChannelVoiceRecorder` |
+| `getAmplitude` | ninguno | `double` (`0.0–1.0`) | `PlatformChannelVoiceRecorder` |
+| `stop` | ninguno | `Uint8List?` (`MPEG_4`/AAC, máx. `180 s` / `2 MB`) | `PlatformChannelVoiceRecorder` |
+| `cancel` | ninguno | `void` (cancela permiso pendiente y borra `.m4a`) | `PlatformChannelVoiceRecorder` |
