@@ -58,7 +58,7 @@ class _WavelogsBottomSheetState extends State<WavelogsBottomSheet> {
   StreamSubscription<double>? _amplitudeSub;
   StreamSubscription<Duration>? _elapsedSub;
   late String _selectedMealType;
-  final List<double> _samples = List<double>.filled(_barCount, 0.08);
+  final List<double> _samples = List<double>.filled(_barCount, 0.08, growable: true);
   Duration _elapsed = Duration.zero;
   bool _isRecording = false;
   bool _isProcessing = false;
