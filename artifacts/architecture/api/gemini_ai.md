@@ -29,24 +29,25 @@ Documentos relacionados: [Índice de API](../api_spec.md) · [Arquitectura](../a
 
 `DecisionGateService` (`lib/core/services/ai/decision_gate_service.dart`):
 
-1. `is_food` (tipo `noul`): «Does this image clearly show food or a beverage intended for human consumption?».
+1. `is_food` (tipo `noul`): «Does this image clearly show food, a meal, ingredients, or a beverage intended for human consumption?».
 2. `image_quality` (tipo `choice`): `high`, `medium`, `low`.
-3. `dish_complexity` (tipo `choice`): `simple`, `medium`, `complex`, `extreme` con criterios adjuntos.
-4. `meal_category` (tipo `choice`): `breakfast`, `lunch`, `dinner`, `snack`.
+3. `dish_complexity` (tipo `choice`): `simple`, `medium`, `complex`, `extreme`, `other` (escape-hatch cuando no es comida o no es determinable; mapea a `MEDIUM`).
+4. `meal_category` (tipo `choice`): `breakfast`, `lunch`, `dinner`, `snack`, `other` (escape-hatch para bebidas solas, ingredientes crudos o tipo indeterminado).
 
 Las respuestas se leen del mapa `answers` (`DecisionGateResult.fromDecisionsAnswers`), de un mapa plano `is_food`/`isFood` o del JSON embebido en el texto de `candidates`:
 
-- `is_food` (`noul`): lee en orden `probability`, `noul`, `score` o `value` (`>= 0.5` cuando es numérico; `_parseBool` en otro caso) y captura `confidence` numérico si está presente (o la probabilidad numérica de `is_food`).
-- `image_quality`, `dish_complexity` y `meal_category` (`choice`): prioridad `selected_option`/`selectedOption` → argmax sobre `probabilities` (iniciando en `-double.infinity`) → claves heredadas `choice`/`value`.
+- `is_food` (`noul`): prioriza el campo oficial `noul` y luego `probability`, `score` o `value` (`>= 0.5` cuando es numérico; `_parseBool` en otro caso), capturando `confidence` explícito si está presente.
+- `image_quality`, `dish_complexity` y `meal_category` (`choice`): prioriza el campo oficial **`choice`** → `selected_option`/`selectedOption` → argmax sobre `probabilities` (iniciando en `-double.infinity`) → `value`.
+- `prompt_feedback`: si `answers` llega vacío y `prompt_feedback.block_reason` (o `blockReason`) no está vacío, falla abierto con el código `DecisionGateReason.blocked`.
 - `score`: `DecisionGateResult.extractScore` extrae valores numéricos para respuestas `type: 'score'`.
 
-Cualquier fallo (clave ausente, timeout > 5000 ms, excepción) devuelve `DecisionGateResult.failOpen()` para no bloquear el registro de comidas. Cuando el usuario define un nivel de pensamiento manual (distinto de `AUTO`), `GeminiVisionService` omite la llamada redundante al Decision Gate y aplica dicho nivel directamente. En modo `AUTO`, el resultado alimenta `recommendedThinkingLevel` y se reutiliza como `precomputedDecision`.
+Cualquier fallo (clave ausente, timeout > 6000 ms, bloqueo de seguridad, error HTTP/red o parseo) devuelve `DecisionGateResult.failOpen(reason: DecisionGateReason.<code>)` para no bloquear el registro de comidas ni persistir JSON o excepciones crudas. `DecisionGateReason.formatForDisplay` (`lib/core/services/ai/decision_gate_reason.dart`) traduce códigos canónicos y cadenas legadas ya guardadas en SQLite a una frase breve ES/EN en `MealReasoningCard` y en el tooltip de `MealAiValidationChips`. Cuando el usuario define un nivel de pensamiento manual (distinto de `AUTO`), `GeminiVisionService` omite la llamada redundante al Decision Gate y aplica dicho nivel directamente. En modo `AUTO`, el resultado alimenta `recommendedThinkingLevel` y se reutiliza como `precomputedDecision`.
 
 ### Caché de contexto, caché local y telemetría
 
 - **Caché remota consciente de modelo (`GeminiCacheService`, `lib/core/services/ai/gemini_cache_service.dart`):** resuelve el umbral mínimo según el modelo (`4096` tokens en `gemini-3*`/`gemini-4*`, `2048` en `gemini-2.5*`, `32768` como respaldo) con estimación `ceil(longitud / 3.8)`. Preserva `systemInstruction` junto al contexto canónico (`masterPrompt + pantryContext`) al invocar `POST /v1beta/cachedContents`, genera firmas deterministas SHA-256 (`sha256String`) con normalización de saltos de línea y elimina de forma asíncrona (`DELETE /{name}`) cualquier caché previa sustituida. Los 5 flujos de `GeminiVisionService` usan este mecanismo manteniendo las reglas clínicas intactas.
 - **Caché local LRU (`AiResponseCache`, `lib/core/services/ai/ai_response_cache.dart`):** `LinkedHashMap` acotada a 32 entradas con TTL (30 min para comidas, 60 min para asesor dietético). Las claves se calculan con SHA-256 puro en Dart (`lib/core/services/ai/sha256_util.dart`) sobre entradas normalizadas y hashes de bytes multimedia, sin almacenar imágenes ni audios en memoria.
-- **Telemetría (`AiCacheTelemetry`, `lib/core/services/ai/ai_cache_telemetry.dart`):** ventana acotada (100 muestras) que registra `usageMetadata` de llamadas remotas (`promptTokenCount`, `cachedContentTokenCount`, `candidatesTokenCount`, `thoughtsTokenCount`, `totalTokenCount`), `usage` de `/v1beta/decisions` y aciertos/fallos de caché local. En streaming SSE solo registra una muestra al finalizar (sin doble conteo en respaldo unario).
+- **Telemetría (`AiCacheTelemetry`, `lib/core/services/ai/ai_cache_telemetry.dart`):** ventana acotada (100 muestras) que registra `usageMetadata` de llamadas remotas (`promptTokenCount`, `cachedContentTokenCount`, `candidatesTokenCount`, `thoughtsTokenCount`, `totalTokenCount`), `usage` de `/v1beta/decisions` (`total_input_tokens`, `total_cached_tokens`, `total_output_tokens`, `total_tokens`) y aciertos/fallos de caché local. En streaming SSE solo registra una muestra al finalizar (sin doble conteo en respaldo unario).
 
 ### Esquema JSON del análisis de comida
 
@@ -74,7 +75,7 @@ Cliente: `GeminiRestClient` (`lib/core/services/ai/gemini_rest_client.dart`). Ba
 | `GET https://generativelanguage.googleapis.com/v1beta/models?key=<apiKey>&pageSize=100` | Listado de modelos disponibles con `GeminiModelService` (`lib/core/services/ai/gemini_model_service.dart`). |
 | `POST /models/{model}:generateContent` | Generación unaria. Timeout base 90 s (120 s en modo clínico). Se usa como respaldo de streaming, en el asesor dietético y en el escáner de etiquetas. La respuesta se extrae de `candidates[0].content.parts[].text`. |
 | `POST /models/{model}:streamGenerateContent?alt=sse` | Streaming SSE con cabeceras `Accept: text/event-stream` y `Cache-Control: no-cache`. El cliente procesa líneas `data:`; si el flujo se corta tras recibir fragmentos lanza error para reintentar, y si no llega ningún fragmento cae automáticamente a `generateContent` unario. |
-| `POST /decisions` | Pre-gate de visión con modelo `gemini-decision-2` y timeout de 5000 ms. `GeminiRestClient.postDecision` normaliza siempre `model` (incluyendo si ya viene en `body['model']` con prefijo `models/`). Cuerpo: `{model, input: [{type: "image", mimeType: "image/jpeg", data: "<base64>"}, {type: "text", text: "Contexto del usuario: \"<notas>\"."}], questions}`. La imagen se compacta a JPEG de hasta 768 px, calidad 85 y 350 KB máximos. |
+| `POST /decisions` | Pre-gate de visión con modelo `gemini-decision-2` y timeout de 6000 ms. Exige esquema **`snake_case`** estricto (`mime_type`, nunca `mimeType`). `GeminiRestClient.postDecision` normaliza siempre `model` (incluyendo si ya viene en `body['model']` con prefijo `models/`). Cuerpo: `{model, input: [{type: "image", mime_type: "image/jpeg", data: "<base64>", resolution: "medium"}, {type: "text", text: "User context: \"<notas>\"."}], questions}`. El MIME se detecta por magic bytes (JPEG/PNG/WebP) y la imagen se compacta a JPEG de hasta 768 px, calidad 85 y 350 KB máximos. |
 | `POST /cachedContents` | Crea caché de contexto con timeout de 15 s. Cuerpo: `{model: "models/<model>", ttl: "<segundos>s", systemInstruction: {parts: [{text: "<reglas_base>"}]}, contents: [{role: "user", parts: [{text: "<masterPrompt + pantryContext>"}]}]}`. |
 | `GET /{name}` | Consulta una caché existente por su nombre devuelto (`name`), timeout 10 s. |
 | `DELETE /{name}` | Elimina una caché remota, timeout 10 s (`purgeActiveCache`). |

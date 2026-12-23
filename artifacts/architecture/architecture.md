@@ -9,7 +9,7 @@ tags: [proyecto, arquitectura, local-first, hexagonal, vsa, micro-mvc, sqlite-wa
 
 # Arquitectura
 
-**Victor Engineer - Food Tracker** es un monolito modular local-first en Flutter. Su código se organiza en tres raíces: `lib/core/` (infraestructura, contratos y adaptadores), `lib/features/` (siete rebanadas verticales con Micro-MVC) y `lib/l10n/` (localización bilingüe ES/EN). Versión vigente: **v1.8.1**.
+**Victor Engineer - Food Tracker** es un monolito modular local-first en Flutter. Su código se organiza en tres raíces: `lib/core/` (infraestructura, contratos y adaptadores), `lib/features/` (siete rebanadas verticales con Micro-MVC) y `lib/l10n/` (localización bilingüe ES/EN). Versión vigente: **v1.8.2**.
 
 ## Topología
 
@@ -155,8 +155,8 @@ Las decisiones siguientes son las vigentes en `main`.
 
 - `DecisionGateService` (`lib/core/services/ai/decision_gate_service.dart`) implementa `IDecisionGateService` y llama a `POST /v1beta/decisions` con el modelo `gemini-decision-2` usando exclusivamente la clave BYOK del usuario.
 - Se ejecuta solo cuando el proveedor activo es Gemini y el modo de pensamiento es `AUTO` (`AiVisionProviderFactory.shouldRunDecisionGate(provider)`). Los proveedores compatibles con OpenAI y los modos manuales omiten esta llamada.
-- El payload envía entrada multimodal (imagen compactada hasta 350 KB / 768 px y notas del usuario) y cuatro preguntas tipadas: `is_food` (`noul`), `image_quality` (`choice`), `dish_complexity` (`choice`) y `meal_category` (`choice`). La respuesta se normaliza con `DecisionGateResult.fromDecisionsAnswers` (prioridad `selected_option` → argmax `probabilities` → claves heredadas).
-- El tiempo límite es de 5000 ms y el fallo es abierto: sin clave, timeout o error de red la tarea continúa con valores por defecto.
+- El payload envía entrada multimodal en esquema **`snake_case`** (`type: "image"`, `mime_type` detectado por magic bytes JPEG/PNG/WebP, `data` base64 hasta 350 KB / 768 px, `resolution: "medium"` y notas en inglés `User context: ...`) y cuatro preguntas tipadas: `is_food` (`noul`), `image_quality` (`choice`), `dish_complexity` (`choice` con escape-hatch `other`) y `meal_category` (`choice` con escape-hatch `other`). La respuesta se normaliza con `DecisionGateResult.fromDecisionsAnswers` (priorizando `noul` y `choice` oficiales, con respaldo en `selected_option` y argmax `probabilities`).
+- Maneja `prompt_feedback.block_reason` cuando `answers` llega vacío, lee `usage.total_cached_tokens` en `GeminiPayloadCodec.extractDecisionUsage`, usa timeout de `6000 ms` sin doble envoltura y falla abierto usando códigos estables de `DecisionGateReason` (`lib/core/services/ai/decision_gate_reason.dart`). Los widgets `MealReasoningCard` y `MealAiValidationChips` traducen códigos y errores crudos legados a frases breves ES/EN sin filtrar JSON ni excepciones.
 - `AnalysisQueueService` calcula la decisión una vez y la pasa como `precomputedDecision` a `GeminiVisionService`, evitando llamadas duplicadas.
 - `DynamicIslandBanner` y `AnalysisBannerActions` (envueltos por `AnalysisProgressBanner` en `lib/features/dashboard/widgets/`) muestran la advertencia interactiva con las acciones de retomar foto o analizar de todos modos.
 
@@ -195,7 +195,7 @@ Las decisiones siguientes son las vigentes en `main`.
 - `SecureStorageService` (`lib/core/services/storage/secure_storage_service.dart`) guarda claves de Gemini y USDA, modelo seleccionado, prompt maestro, metas diarias y modo de almacenamiento con `flutter_secure_storage` (`EncryptedSharedPreferences` en Android, Keychain en iOS). No existen claves embebidas en el código.
 - `EncryptedStorageAdapter` implementa `ISecureStoragePort`; `AccessibleStorageResolver` (`lib/core/services/storage/accessible_storage_resolver.dart`) resuelve directorios de exportación accesibles (`/Documents/FoodTracker`).
 - Android fija `applicationId` y `namespace` en `com.victorengineer.foodtracker`, usa un Keystore RSA 2048 permanente (`lib/assets/keystore/release.keystore`) y `useLegacyPackaging = false` para alineación de páginas de 16 KB; los accesos al Keystore tienen timeouts defensivos de 2 s con caída a SQLite local.
-- `AppConstants.appVersion` (`lib/core/constants/app_constants.dart`) lee `APP_VERSION` en compilación con valor por defecto `1.8.1`, en sintonía con `pubspec.yaml`.
+- `AppConstants.appVersion` (`lib/core/constants/app_constants.dart`) lee `APP_VERSION` en compilación con valor por defecto `1.8.2`, en sintonía con `pubspec.yaml`.
 
 ### ADR-14 · Localización bilingüe ES/EN 100 % Pure Dart
 
@@ -251,7 +251,7 @@ Las decisiones siguientes son las vigentes en `main`.
 
 - `AppShellView` (`lib/features/dashboard/app_shell.view.dart`) aloja `VeFloatingBottomDock` (`lib/core/ui/components/ve_floating_bottom_dock.dart`, 4 pestañas con `IndexedStack` perezoso).
 - `WavelogsBottomSheet` (`lib/features/dashboard/widgets/voice/wavelogs_bottom_sheet.dart`) usa `IVoiceAudioRecorder` (`lib/features/dashboard/services/voice_audio_recorder_service.dart`) conectado al canal nativo Android `VoiceRecorderHandler.kt` (`com.victorengineer.foodtracker/voice_recorder`, `MediaRecorder` AAC 16 kHz / 32 kbps, límite 180 s / 2 MB, permiso runtime `RECORD_AUDIO` y degradación limpia si se deniega).
-- **Arquitectura de pruebas y CI/CD:** las carpetas horizontales legadas fueron eliminadas; `test/` es ahora un espejo completo de `lib/` (`test/app/`, `test/core/{database,di,errors,models,services/*,ui}/`, `test/features/<slice>/{controllers,models,services,screens,widgets}/`, `test/l10n/`, `test/support/`), junto con las `7` suites Canonical Triad co-localizadas en `lib/features/*/*_test.dart` (`911/911 PASS` en CI en `v1.8.1`).
+- **Arquitectura de pruebas y CI/CD:** las carpetas horizontales legadas fueron eliminadas; `test/` es ahora un espejo completo de `lib/` (`test/app/`, `test/core/{database,di,errors,models,services/*,ui}/`, `test/features/<slice>/{controllers,models,services,screens,widgets}/`, `test/l10n/`, `test/support/`), junto con las `7` suites Canonical Triad co-localizadas en `lib/features/*/*_test.dart` (`916/916 PASS` en CI en `v1.8.2`).
 
 ### ADR-22 · SQLite v6, persistencia multi-imagen, mantenimiento WAL y precisión de inferencia
 

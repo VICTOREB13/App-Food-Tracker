@@ -16,6 +16,20 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 - Sin cambios pendientes.
 
+## [1.8.2] - 2026-12-23
+
+### Added
+- **Clasificador y formateador `DecisionGateReason` (#42, PR #43):** nuevo módulo `lib/core/services/ai/decision_gate_reason.dart` con códigos estables (`missing_api_key`, `timeout`, `network_error`, `auth_error`, `rate_limited`, `invalid_request`, `service_unavailable`, `blocked`, `empty_response`, `parse_error`, `unavailable`) y traducción ES/EN amigable para códigos nuevos y errores crudos legados ya persistidos en SQLite.
+
+### Changed
+- **Mejores prácticas de Gemini Decisions 2 (#42, PR #43):** añadido `resolution: "medium"`, detección de `mime_type` por magic bytes (JPEG/PNG/WebP), escape-hatch `'other'` en `dish_complexity` y `meal_category`, alineación de `User context:` con las instrucciones en inglés, timeout `6000 ms` sin doble envoltura, manejo explícito de `prompt_feedback.block_reason` y lectura de `usage.total_cached_tokens` en `GeminiPayloadCodec.extractDecisionUsage`.
+- **Versión:** actualizado a `1.8.2` en `pubspec.yaml`, `package.json` y `AppConstants.appVersion` (`916/916 PASS` en CI).
+
+### Fixed
+- **Error HTTP 400 en `POST /v1beta/decisions` (#42, PR #43):** sustituido `input[0].mimeType` (`camelCase`) por `input[0].mime_type` (`snake_case`) conforme al esquema oficial de Google Decisions API, eliminando el fallo sistemático `Unknown parameter 'input[0].mimeType'` y el fallback constante a `MEDIUM`.
+- **Prioridad de parseo oficial en `DecisionGateResult.fromDecisionsAnswers` (#42, PR #43):** ahora lee `noul` y `choice` oficiales antes de `selected_option` o argmax sobre `probabilities`.
+- **Cero fuga de excepciones crudas en UI (#42, PR #43):** `MealReasoningCard` y el tooltip de `MealAiValidationChips` sanitizan `decisionGateReason` mediante `DecisionGateReason.formatForDisplay` sin exponer `GeminiApiException`, JSON ni códigos internos.
+
 ## [1.8.1] - 2026-12-23
 
 ### Added
