@@ -14,7 +14,7 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-import '../support/fake_secure_storage.dart';
+import '../../../support/fake_secure_storage.dart';
 
 const String _mockApiResponse = '''
 {
