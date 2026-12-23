@@ -17,6 +17,7 @@ import 'package:food_tracker/features/food_entry/models/calibrated_dishware.dart
 import 'package:food_tracker/features/food_entry/models/food_item.dart';
 import 'package:food_tracker/features/food_entry/models/meal_analysis_result.dart';
 import 'package:food_tracker/features/food_entry/services/analysis_queue_service.dart';
+import 'package:food_tracker/features/food_entry/services/correction_memory_service.dart';
 import 'package:food_tracker/features/food_entry/services/image_processing_service.dart';
 import 'package:food_tracker/features/settings_profile/settings_profile.controller.dart';
 
@@ -63,11 +64,15 @@ class _FakeStorage extends Fake implements FlutterSecureStorage {
 
 class _FakeImageProcessor extends Fake implements ImageProcessingService {
   final Directory dir;
+  final List<int> requestedDimensions = [];
   int count = 0;
   _FakeImageProcessor(this.dir);
 
   @override
-  Future<Uint8List> compressAndResizeAsync(Uint8List rawBytes, {int targetMaxDimension = 768, int quality = 85}) async => rawBytes;
+  Future<Uint8List> compressAndResizeAsync(Uint8List rawBytes, {int targetMaxDimension = 768, int quality = 85}) async {
+    requestedDimensions.add(targetMaxDimension);
+    return rawBytes;
+  }
 
   @override
   Future<String> saveMealImage(Uint8List imageBytes, {String? mealType, DateTime? date, String? mealId, int? index, Directory? customDirectory}) async {
@@ -98,9 +103,11 @@ class _FakeVisionService extends Fake implements GeminiVisionService {
   int videoCalls = 0;
   DecisionGateResult? lastPrecomputed;
   double? lastDiameter, lastDepth;
-  String? lastShape, lastPantry, lastThinking, lastLanguage;
+  String? lastShape, lastPantry, lastThinking, lastLanguage, lastUserContext;
   int? lastMaxTokens;
   int lastFramesCount = 0;
+  bool nextFailOpen = false;
+  String? nextFailOpenReason;
 
   @override
   Future<MealAnalysisResult> analyzeMealPhoto({
@@ -127,6 +134,7 @@ class _FakeVisionService extends Fake implements GeminiVisionService {
     lastThinking = thinkingLevel;
     lastMaxTokens = maxOutputTokens;
     lastLanguage = language;
+    lastUserContext = userContext;
     return MealAnalysisResult(
       dishName: 'Pollo con arroz',
       items: [FoodItem(name: 'Pollo', estimatedGrams: 150, calories: 240, protein: 45, carbs: 0, fat: 5)],
@@ -135,6 +143,8 @@ class _FakeVisionService extends Fake implements GeminiVisionService {
       totalCarbs: 0,
       totalFat: 5,
       rawJson: '{}',
+      decisionGateFailOpen: nextFailOpen,
+      decisionGateReason: nextFailOpenReason,
     );
   }
 
@@ -163,6 +173,7 @@ class _FakeVisionService extends Fake implements GeminiVisionService {
     lastThinking = thinkingLevel;
     lastMaxTokens = maxOutputTokens;
     lastLanguage = language;
+    lastUserContext = userNotes;
     return MealAnalysisResult(
       dishName: 'Bowl 3D',
       items: [FoodItem(name: 'Salmón', estimatedGrams: 140, calories: 280, protein: 30, carbs: 0, fat: 18)],
@@ -180,6 +191,7 @@ void main() {
     late Directory tempDir;
     late Database db;
     late _FakeStorage storage;
+    late _FakeImageProcessor imageProcessor;
     late _FakeDecisionGate gate;
     late _FakeVisionService vision;
 
@@ -208,7 +220,8 @@ void main() {
       storage.data['gemini_max_output_tokens'] = '8192';
       storage.data['user_master_prompt'] = 'Meta proteica';
       SecureStorageService.setMockInstance(SecureStorageService.withStorage(storage));
-      ImageProcessingService.setMockInstance(_FakeImageProcessor(tempDir));
+      imageProcessor = _FakeImageProcessor(tempDir);
+      ImageProcessingService.setMockInstance(imageProcessor);
       SharedPreferences.setMockInitialValues({});
       await SettingsProfileController.instance.setLocale(const Locale('en'));
 
@@ -376,9 +389,79 @@ void main() {
       await awaitTaskSettled(persisted, allowWaitingConfirmation: false);
 
       expect(persisted.status, equals(AnalysisStatus.completed));
+      expect(persisted.stage, equals('Meal analyzed and saved'));
       expect(vision.videoCalls, equals(1));
       expect(vision.lastFramesCount, equals(3));
       expect(persisted.resultMeal?.extraImagePaths, equals([p2.path, p3.path]));
+    });
+
+    test('forwards CorrectionMemoryService context, uses 1024px for complex dishes, and persists gate fail-open metadata', () async {
+      await CorrectionMemoryService.instance.recordCorrection('Arroz blanco', 120, 180);
+      await CorrectionMemoryService.instance.recordCorrection('Arroz blanco', 140, 200);
+      vision.nextFailOpen = true;
+      vision.nextFailOpenReason = 'Timeout >5s';
+
+      final task = await AnalysisQueueService.instance.enqueueMealAnalysis(
+        rawImageBytes: Uint8List.fromList([9, 8, 7]),
+        mealType: 'Almuerzo',
+        date: DateTime(2026, 10, 4),
+        userContext: 'Sin sal',
+      );
+      await awaitTaskSettled(task);
+
+      expect(task.status, equals(AnalysisStatus.completed));
+      expect(task.stage, equals('Meal analyzed and saved'));
+      expect(task.userContext, equals('Sin sal'));
+      expect(vision.lastUserContext, contains('Sin sal'));
+      expect(vision.lastUserContext, contains('Arroz blanco'));
+      expect(vision.lastUserContext, contains('Past user portion adjustments'));
+      expect(imageProcessor.requestedDimensions, equals([768, 1024]));
+
+      final stored = await DatabaseService.instance.getMealById(task.resultMeal!.id);
+      expect(stored?.aiBreakdownJson, contains('"decision_gate_fail_open":true'));
+      expect(stored?.aiBreakdownJson, contains('"decision_gate_reason":"Timeout >5s"'));
+    });
+
+    test('localizes queue stages in ES for multi-angle warning and manual fallback', () async {
+      await SettingsProfileController.instance.setLocale(const Locale('es'));
+      gate.nextResult = const DecisionGateResult(
+        isFood: false,
+        imageQuality: 'high',
+        dishComplexity: 'simple',
+        mealCategory: 'snack',
+      );
+      final task = await AnalysisQueueService.instance.enqueueMultiAngleMealAnalysis(
+        rawFramesBytes: [Uint8List.fromList([1]), Uint8List.fromList([2])],
+        mealType: 'Snack',
+        date: DateTime(2026, 10, 4),
+      );
+      expect(task.stage, equals('Optimizando 2 ángulos...'));
+      await awaitTaskSettled(task);
+
+      expect(task.status, equals(AnalysisStatus.waitingConfirmation));
+      expect(task.stage, equals('No parece comida'));
+      expect(imageProcessor.requestedDimensions, equals([768, 768]));
+
+      final manual = AnalysisQueueService.instance.createManualMealFromFailedTask(task.id);
+      expect(manual?.name, equals('Comida sin clasificar'));
+    });
+
+    test('skips 1024px upgrade for simple dish when Decision Gate passes', () async {
+      gate.nextResult = const DecisionGateResult(
+        isFood: true,
+        imageQuality: 'high',
+        dishComplexity: 'simple',
+        mealCategory: 'snack',
+      );
+      final task = await AnalysisQueueService.instance.enqueueMealAnalysis(
+        rawImageBytes: Uint8List.fromList([5, 6, 7]),
+        mealType: 'Snack',
+        date: DateTime(2026, 10, 4),
+      );
+      await awaitTaskSettled(task);
+
+      expect(task.status, equals(AnalysisStatus.completed));
+      expect(imageProcessor.requestedDimensions, equals([768]));
     });
   });
 }

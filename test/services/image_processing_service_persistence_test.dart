@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:food_tracker/features/food_entry/models/meal.dart';
+import 'package:food_tracker/core/database/daos/database_schema.dart';
 import 'package:food_tracker/core/database/database_service.dart';
 import 'package:food_tracker/features/food_entry/services/image_processing_service.dart';
 
@@ -366,6 +367,38 @@ void main() {
 
       final updated = await dbService.getMealById('meal-uri-1');
       expect(updated!.imagePath, isNull);
+    });
+
+    test('pruneOldMealPhotos deletes all extra angle files in allImagePaths and clears meal_images', () async {
+      await DatabaseSchema.createMealImagesTable(db);
+      final service = ImageProcessingService.instance;
+      final dbService = DatabaseService.instance;
+      final oldDate = DateTime.now().subtract(const Duration(days: 45));
+
+      final p1 = File(p.join(tempTestDir.path, 'angle_1.jpg'))..writeAsStringSync('a1');
+      final p2 = File(p.join(tempTestDir.path, 'angle_2.jpg'))..writeAsStringSync('a2');
+      final p3 = File(p.join(tempTestDir.path, 'angle_3.jpg'))..writeAsStringSync('a3');
+
+      final oldMultiMeal = Meal(
+        id: 'old-multi-1',
+        name: 'Bowl Multi',
+        date: oldDate,
+        imagePath: p1.path,
+        extraImagePaths: [p2.path, p3.path],
+      );
+      await dbService.insertMeal(oldMultiMeal);
+
+      final deleted = await service.pruneOldMealPhotos(retentionDays: 30);
+      expect(deleted, equals(3));
+      expect(await p1.exists(), isFalse);
+      expect(await p2.exists(), isFalse);
+      expect(await p3.exists(), isFalse);
+
+      final updated = await dbService.getMealById('old-multi-1');
+      expect(updated?.imagePath, isNull);
+      expect(updated?.extraImagePaths, isEmpty);
+      final rows = await db.query('meal_images', where: 'meal_id = ?', whereArgs: ['old-multi-1']);
+      expect(rows, isEmpty);
     });
 
     test('renameMealImage returns currentPath if file already matches target meal type or does not exist', () async {

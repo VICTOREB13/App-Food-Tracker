@@ -14,6 +14,7 @@ import 'package:food_tracker/core/database/database_service.dart';
 import 'package:food_tracker/core/services/ai/ai_error_mapper.dart';
 import 'package:food_tracker/core/services/ai/decision_gate_service.dart';
 import 'package:food_tracker/features/food_entry/services/analysis_provider_helper.dart';
+import 'package:food_tracker/features/food_entry/services/analysis_queue_context_helper.dart';
 import 'package:food_tracker/features/food_entry/services/image_processing_service.dart';
 import 'package:food_tracker/core/services/platform/notification_service.dart';
 import 'package:food_tracker/features/food_entry/widgets/meal_analysis_pacing.dart';
@@ -53,7 +54,7 @@ class AnalysisQueueService extends ChangeNotifier {
           final existing = meal ?? await DatabaseService.instance.getMealById(task.id) ?? await DatabaseService.instance.getMealByImagePath(task.imagePath);
           if (existing != null) {
             task.resultMeal = existing; task.status = AnalysisStatus.completed;
-            task.progress = 1.0; task.stage = '¡Comida analizada y registrada!';
+            task.progress = 1.0; task.stage = AnalysisQueueContextHelper.currentL10n().queueCompleted;
           } else {
             task.status = (task.imagePath.isNotEmpty && File(task.imagePath).existsSync()) ? AnalysisStatus.queued : AnalysisStatus.failed;
           }
@@ -80,7 +81,7 @@ class AnalysisQueueService extends ChangeNotifier {
   }) => _enqueue(AnalysisTask(
         rawImageBytes: rawImageBytes, dishwareDiameterCm: dishwareDiameterCm, dishDepthCm: dishDepthCm,
         dishShape: dishShape, mealType: mealType, date: date, userContext: userContext,
-        status: AnalysisStatus.queued, progress: 0.05, stage: 'Optimizando foto...',
+        status: AnalysisStatus.queued, progress: 0.05, stage: AnalysisQueueContextHelper.currentL10n().queueOptimizingPhoto,
       ));
 
   Future<AnalysisTask> enqueueMultiAngleMealAnalysis({
@@ -89,11 +90,12 @@ class AnalysisQueueService extends ChangeNotifier {
   }) {
     if (rawFramesBytes.isEmpty) throw ArgumentError('rawFramesBytes must not be empty');
     final capped = rawFramesBytes.take(3).toList();
+    final l10n = AnalysisQueueContextHelper.currentL10n();
     return _enqueue(AnalysisTask(
       rawImageBytes: capped.first, extraFrameBytes: capped.length > 1 ? capped.sublist(1) : null,
       dishwareDiameterCm: dishwareDiameterCm, dishDepthCm: dishDepthCm, dishShape: dishShape,
       mealType: mealType, date: date, userContext: userContext, status: AnalysisStatus.queued,
-      progress: 0.05, stage: capped.length > 1 ? 'Optimizando ${capped.length} ángulos...' : 'Optimizando foto...',
+      progress: 0.05, stage: capped.length > 1 ? l10n.queueOptimizingAngles(capped.length) : l10n.queueOptimizingPhoto,
     ));
   }
 
@@ -121,17 +123,19 @@ class AnalysisQueueService extends ChangeNotifier {
   Future<void> _processTask(AnalysisTask task) async {
     task.status = AnalysisStatus.processing;
     var activeProvider = AiInferenceProvider.gemini;
+    var l10n = AnalysisQueueContextHelper.currentL10n();
+    final rawPrimary = task.rawImageBytes;
     try {
-      if (task.imagePath.isEmpty && task.rawImageBytes != null) {
-        await _updateProgress(task, 0.20, 'Comprimiendo imagen...');
-        final compressed = await ImageProcessingService.instance.compressAndResizeAsync(task.rawImageBytes!);
+      if (task.imagePath.isEmpty && rawPrimary != null) {
+        await _updateProgress(task, 0.20, l10n.queueCompressingImage);
+        final compressed = await ImageProcessingService.instance.compressAndResizeAsync(rawPrimary);
         final compressedExtras = <Uint8List>[];
         if (task.extraFrameBytes != null && task.extraFrameBytes!.isNotEmpty) {
           for (final frame in task.extraFrameBytes!.take(2)) {
             compressedExtras.add(await ImageProcessingService.instance.compressAndResizeAsync(frame));
           }
         }
-        await _updateProgress(task, 0.35, 'Guardando foto...');
+        await _updateProgress(task, 0.35, l10n.queueSavingPhoto);
         task.imagePath = await ImageProcessingService.instance.saveMealImage(compressed, mealType: task.mealType, date: task.date);
         final savedExtras = <String>[];
         for (final extra in compressedExtras) {
@@ -144,8 +148,9 @@ class AnalysisQueueService extends ChangeNotifier {
       }
       final config = await AnalysisProviderHelper.resolve();
       activeProvider = config.provider;
+      l10n = AnalysisQueueContextHelper.l10nFor(config.language);
       final file = File(task.imagePath);
-      if (!await file.exists()) throw Exception('No se encontró el archivo de imagen guardado.');
+      if (!await file.exists()) throw Exception(l10n.queueImageMissingError);
       final bytes = await file.readAsBytes();
       final extraBytes = <Uint8List>[];
       final loadedExtraPaths = <String>[];
@@ -163,18 +168,20 @@ class AnalysisQueueService extends ChangeNotifier {
         extraBytes.addAll(task.extraFrameBytes!);
       }
       if (config.shouldRunDecisionGate && !task.forceAnalyze && task.decisionResult == null) {
-        await _updateProgress(task, 0.40, 'Evaluando imagen...');
+        await _updateProgress(task, 0.40, l10n.queueEvaluatingImage);
         final gate = await (decisionGateOverride ?? DecisionGateService.instance).evaluatePhoto(photoBytes: bytes, userNotes: task.userContext);
         task.decisionResult = gate;
         if (gate.shouldWarn) {
           task.status = AnalysisStatus.waitingConfirmation;
-          task.stage = !gate.isFood ? 'No parece comida' : 'Calidad de imagen baja';
+          task.stage = !gate.isFood ? l10n.queueNotFood : l10n.queueLowQuality;
           await _persistTaskToDb(task);
           notifyListeners();
           return;
         }
       }
-      await _updateProgress(task, 0.45, 'Consultando ${config.effectiveModel}...');
+      final analysisBytes = await AnalysisQueueContextHelper.maybeUpgradePrimaryToHighDetail(currentBytes: bytes, originalRawBytes: rawPrimary, decision: task.decisionResult);
+      final effectiveUserContext = await AnalysisQueueContextHelper.appendCorrectionContext(task.userContext, language: config.language);
+      await _updateProgress(task, 0.45, l10n.queueQueryingModel(config.effectiveModel));
       final visionProvider = AnalysisProviderHelper.buildProvider(config: config, factoryOverride: visionFactoryOverride);
       double? diameter = task.dishwareDiameterCm, depthCm = task.dishDepthCm;
       String? shape = task.dishShape, pantryCtx;
@@ -198,13 +205,13 @@ class AnalysisQueueService extends ChangeNotifier {
         });
         analysis = extraBytes.isNotEmpty
             ? await visionProvider.analyzeVideoFramesMeal(
-                frameBytesList: [bytes, ...extraBytes], userNotes: task.userContext,
+                frameBytesList: [analysisBytes, ...extraBytes], userNotes: effectiveUserContext,
                 dishwareDiameterCm: diameter, dishDepthCm: depthCm, dishShape: shape,
                 pantryContext: effectivePantry, precomputedDecision: task.decisionResult,
                 thinkingLevel: config.thinkingLevel, maxOutputTokens: config.maxOutputTokens, language: config.language,
               )
             : await visionProvider.analyzeMealPhoto(
-                rawImageBytes: bytes, userContext: task.userContext,
+                rawImageBytes: analysisBytes, userContext: effectiveUserContext,
                 dishwareDiameterCm: diameter, dishDepthCm: depthCm, dishShape: shape,
                 pantryContext: effectivePantry, precomputedDecision: task.decisionResult,
                 thinkingLevel: config.thinkingLevel, maxOutputTokens: config.maxOutputTokens, language: config.language,
@@ -212,7 +219,7 @@ class AnalysisQueueService extends ChangeNotifier {
       } finally { pacingTimer?.cancel(); }
       task.extraFrameBytes = null;
 
-      await _updateProgress(task, 0.90, 'Calculando macronutrientes y guardando en SQLite...');
+      await _updateProgress(task, 0.90, l10n.queueSavingResult);
       final ingredientsSummary = analysis.items.isNotEmpty
           ? 'Ingredientes: ${analysis.items.map((e) => '${e.name} (${e.estimatedGrams.toStringAsFixed(0)}g)').join(', ')}'
           : null;
@@ -230,13 +237,13 @@ class AnalysisQueueService extends ChangeNotifier {
       task.status = AnalysisStatus.completed;
       task.isPartial = analysis.isPartial;
       task.resultMeal = meal;
-      await _updateProgress(task, 1.0, '¡Comida analizada y registrada!');
+      await _updateProgress(task, 1.0, l10n.queueCompleted);
       await NotificationService.instance.showMealAnalysisCompleted(mealName: meal.name, calories: meal.calories);
       await _refreshControllers();
     } catch (e) {
       task.status = AnalysisStatus.failed;
       task.error = AiErrorMapper.userFriendlyErrorMessage(e, providerName: activeProvider.displayName);
-      await _updateProgress(task, task.progress, 'Error al analizar la comida');
+      await _updateProgress(task, task.progress, l10n.queueFailed);
       await NotificationService.instance.showMealAnalysisFailed(error: task.error ?? 'Error desconocido');
       await _refreshControllers();
     }
@@ -250,7 +257,7 @@ class AnalysisQueueService extends ChangeNotifier {
     if (task == null) return;
     task.forceAnalyze = true;
     task.status = AnalysisStatus.queued;
-    await _updateProgress(task, 0.45, 'Reanudando análisis...');
+    await _updateProgress(task, 0.45, AnalysisQueueContextHelper.currentL10n().queueResuming);
     _triggerWorker();
   }
 
@@ -258,7 +265,7 @@ class AnalysisQueueService extends ChangeNotifier {
     final task = _findTask(taskId);
     if (task == null || task.imagePath.isEmpty) return null;
     return Meal(
-      id: task.id, name: 'Comida sin clasificar', mealType: task.mealType,
+      id: task.id, name: AnalysisQueueContextHelper.currentL10n().queueUnclassifiedMeal, mealType: task.mealType,
       date: task.date, imagePath: task.imagePath, extraImagePaths: task.extraImagePaths, notes: task.userContext,
     );
   }
@@ -266,13 +273,14 @@ class AnalysisQueueService extends ChangeNotifier {
   Future<void> retryTask(String taskId) async {
     final task = _findTask(taskId);
     if (task == null) return;
+    final l10n = AnalysisQueueContextHelper.currentL10n();
     if ((task.imagePath.isEmpty || !File(task.imagePath).existsSync()) && task.rawImageBytes == null) {
       task.status = AnalysisStatus.failed;
-      task.error = 'No se encontró el archivo de imagen para reintentar.';
+      task.error = l10n.queueRetryImageMissingError;
       notifyListeners(); await _persistTaskToDb(task); return;
     }
     task.status = AnalysisStatus.queued; task.error = null;
-    await _updateProgress(task, 0.05, 'En cola para reintento...');
+    await _updateProgress(task, 0.05, l10n.queueRetrying);
     _triggerWorker();
   }
   Future<void> _persistTaskToDb(AnalysisTask task) async {
