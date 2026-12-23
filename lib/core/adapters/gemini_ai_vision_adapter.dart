@@ -59,6 +59,7 @@ class GeminiAiVisionAdapter implements IAiVisionPort {
     String? thinkingLevel,
     int? maxOutputTokens,
     String language = 'es',
+    bool highDetail = false,
   }) async {
     final provider = await _resolveProvider(
       overrideModel: overrideModel,
@@ -77,6 +78,7 @@ class GeminiAiVisionAdapter implements IAiVisionPort {
       thinkingLevel: thinkingLevel,
       maxOutputTokens: maxOutputTokens,
       language: language,
+      highDetail: highDetail,
     );
   }
 
@@ -151,6 +153,7 @@ class GeminiAiVisionAdapter implements IAiVisionPort {
     String? thinkingLevel,
     int? maxOutputTokens,
     String language = 'es',
+    bool highDetail = false,
   }) async {
     final provider = await _resolveProvider(overrideModel: overrideModel);
     return await provider.analyzeVideoFramesMeal(
@@ -165,6 +168,7 @@ class GeminiAiVisionAdapter implements IAiVisionPort {
       thinkingLevel: thinkingLevel,
       maxOutputTokens: maxOutputTokens,
       language: language,
+      highDetail: highDetail,
     );
   }
 

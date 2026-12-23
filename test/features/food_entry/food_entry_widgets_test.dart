@@ -162,6 +162,45 @@ void main() {
       expect(button.onPressed, isNull);
       expect(pressed, isFalse);
     });
+
+    testWidgets('renders secondary HD button cleanly at 320dp in ES/EN and disables while busy', (tester) async {
+      tester.view.physicalSize = const Size(320, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      bool hdPressed = false;
+      Widget buildLocalized(Locale locale, {bool busy = false}) => MaterialApp(
+            locale: locale,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: Padding(
+                padding: const EdgeInsets.all(16),
+                child: MealAiReanalyzeButton(
+                  isReanalyzing: busy,
+                  onPressed: () {},
+                  onHighDetailPressed: () => hdPressed = true,
+                ),
+              ),
+            ),
+          );
+
+      await tester.pumpWidget(buildLocalized(const Locale('es')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Alta resolución'), findsOneWidget);
+      final hdFinder = find.byKey(const Key('reanalyze_high_detail_button'));
+      expect(tester.getSize(hdFinder).height, greaterThanOrEqualTo(48));
+      await tester.tap(hdFinder);
+      expect(hdPressed, isTrue);
+
+      await tester.pumpWidget(buildLocalized(const Locale('en'), busy: true));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('High detail'), findsOneWidget);
+      expect(tester.widget<OutlinedButton>(hdFinder).onPressed, isNull);
+    });
   });
 
   group('FoodItemsListCard Widget Tests', () {

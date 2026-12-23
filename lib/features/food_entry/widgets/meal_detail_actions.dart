@@ -119,6 +119,7 @@ Future<MealAnalysisResult?> reanalyzeMealWithAi({
   String? dishShape,
   String? pantryContext,
   String? language,
+  bool highDetail = false,
   GeminiVisionService? visionServiceOverride,
   Future<Uint8List> Function(String path)? fileBytesReader,
 }) async {
@@ -205,6 +206,7 @@ Future<MealAnalysisResult?> reanalyzeMealWithAi({
       thinkingLevel: thinkingLevel,
       maxOutputTokens: maxOutputTokens,
       language: effectiveLanguage,
+      highDetail: highDetail,
     );
 
     if (context.mounted) {

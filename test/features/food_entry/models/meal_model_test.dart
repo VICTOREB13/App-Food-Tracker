@@ -249,6 +249,38 @@ void main() {
       expect(decoded['razonamiento_volumetrico'], equals('Deducción de 1/4 de pollo con piel dorada'));
       expect(decoded['model_used'], equals('gemini-3.8-flash'));
     });
+
+    test('Meal alinea telemetria con reasoning alias, trim y rawJson anidado en constructor y recalculateFromItems', () {
+      final raw = json.encode({
+        'plato': 'Ceviche',
+        'model_used': '   ',
+        'thinking_level': '  HIGH  ',
+        'razonamiento_volumetrico': '   ',
+        'rawJson': json.encode({
+          'reasoning': '  Pescado blanco marinado en limón  ',
+          'decisionGateFailOpen': true,
+          'decisionGateReason': '  Timeout >5s  ',
+        }),
+      });
+      final item = FoodItem(name: 'Pescado', estimatedGrams: 180, calories: 210, protein: 38, carbs: 4, fat: 4);
+      final meal = Meal(name: 'Ceviche', items: [item], aiBreakdownJson: raw);
+
+      expect(meal.modelUsed, isNull);
+      expect(meal.thinkingLevel, equals('HIGH'));
+      var decoded = json.decode(meal.aiBreakdownJson!) as Map<String, dynamic>;
+      expect(decoded['razonamiento_volumetrico'], equals('Pescado blanco marinado en limón'));
+      expect(decoded['decision_gate_fail_open'], isTrue);
+      expect(decoded['decision_gate_reason'], equals('Timeout >5s'));
+
+      // Also verify recalculateFromItems directly from an un-normalized nested rawJson payload
+      final rawMeal = Meal(name: 'Ceviche', aiBreakdownJson: raw);
+      final recalculated = rawMeal.recalculateFromItems([item]);
+      decoded = json.decode(recalculated.aiBreakdownJson!) as Map<String, dynamic>;
+      expect(decoded['razonamiento_volumetrico'], equals('Pescado blanco marinado en limón'));
+      expect(decoded['decision_gate_fail_open'], isTrue);
+      expect(decoded['decision_gate_reason'], equals('Timeout >5s'));
+      expect(decoded.containsKey('model_used'), isFalse);
+    });
   });
 
   group('MealController calculateStreakFromDates Tests', () {

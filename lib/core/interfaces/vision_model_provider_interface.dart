@@ -19,6 +19,7 @@ abstract class IVisionModelProvider {
     String? thinkingLevel,
     int? maxOutputTokens,
     String language = 'es',
+    bool highDetail = false,
   });
 
   Future<MealAnalysisResult> reanalyzeWithIngredientSubstitution({
@@ -60,5 +61,6 @@ abstract class IVisionModelProvider {
     String? thinkingLevel,
     int? maxOutputTokens,
     String language = 'es',
+    bool highDetail = false,
   });
 }

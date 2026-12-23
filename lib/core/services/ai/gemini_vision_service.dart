@@ -70,9 +70,13 @@ class GeminiVisionService implements IVisionModelProvider {
   Future<Uint8List> _prepareImageBytes(Uint8List rawBytes, {bool highDetail = false}) => _imageProcessor.compressAndResizeAsync(
         rawBytes, targetMaxDimension: ImageProcessingService.resolveDimension(highDetail: highDetail), quality: 85,
       );
-  List<Map<String, dynamic>> _buildMediaParts(String prompt, List<Uint8List> media, String mimeType) =>
-      [{'text': prompt}, ...media.map((bytes) => {'inlineData': {'mimeType': mimeType, 'data': base64Encode(bytes)}})];
-
+  List<Map<String, dynamic>> _buildMediaParts(String prompt, List<Uint8List> media, String mimeType, {bool labelAngles = false, String language = 'es'}) => [
+        {'text': prompt},
+        for (var i = 0; i < media.length; i++) ...[
+          if (labelAngles && media.length >= 2) {'text': GeminiResilienceHelper.multiAngleFrameLabel(i, language: language)},
+          {'inlineData': {'mimeType': mimeType, 'data': base64Encode(media[i])}},
+        ],
+      ];
   Future<MealAnalysisResult> _dispatch({
     required String operation, required String? overrideModel, required String? effectiveMasterPrompt,
     required String? pantryContext, required String language, required List<Map<String, dynamic>> parts,
@@ -136,7 +140,8 @@ class GeminiVisionService implements IVisionModelProvider {
     );
     return _dispatch(
       operation: operation, overrideModel: overrideModel, effectiveMasterPrompt: effectivePrompt,
-      pantryContext: pantryContext, language: language, parts: _buildMediaParts(prompt, frames, 'image/jpeg'),
+      pantryContext: pantryContext, language: language,
+      parts: _buildMediaParts(prompt, frames, 'image/jpeg', labelAngles: operation == 'video_frames', language: language),
       thinkingLevel: thinking, maxOutputTokens: maxOutputTokens, mediaResolution: mediaResolution,
       decisionGateFailOpen: decision?.failOpen ?? false, decisionGateReason: decision?.reason, cacheKey: cacheKey,
     );

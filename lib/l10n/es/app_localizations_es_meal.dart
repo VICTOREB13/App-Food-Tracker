@@ -192,4 +192,8 @@ abstract class AppLocalizationsEsMeal extends AppLocalizationsEsDashboard {
   @override String get aiDecisionGateFallbackChip => 'AUTO → respaldo';
   @override String get aiAtwaterWarningTitle => 'Revisar calorías';
   @override String aiAtwaterWarningSummary(int count) => '$count ítem(s) con calorías inconsistentes';
+  @override String get queueIngredientsPrefix => 'Ingredientes';
+  @override String get queueUnknownError => 'Error desconocido';
+  @override String get aiDecisionGateNotice => 'Gate omitido: se usó análisis estándar.';
+  @override String get reanalyzeHighDetailAction => 'Alta resolución';
 }

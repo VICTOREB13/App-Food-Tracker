@@ -221,5 +221,52 @@ void main() {
       );
       expect(processor.recordedDimensions, equals([1024, 768, 768]));
     });
+
+    test('interleaves localized ES/EN angle labels for >=2 frames and omits for 1 frame', () async {
+      final capturedBodies = <Map<String, dynamic>>[];
+      final mockHttp = MockClient((request) async {
+        capturedBodies.add(jsonDecode(request.body) as Map<String, dynamic>);
+        return http.Response(
+          jsonEncode({
+            'choices': [
+              {'message': {'content': sampleMealJson}},
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+
+      final service = OpenAiCompatibleVisionService(
+        provider: AiInferenceProvider.openRouter,
+        apiKey: 'sk-or-key',
+        restClient: OpenAiCompatibleRestClient(client: mockHttp, telemetry: AiCacheTelemetry()),
+        responseCache: AiResponseCache(),
+        telemetry: AiCacheTelemetry(),
+        imageProcessor: _PassThroughImageProcessor(),
+      );
+
+      final frames = [Uint8List.fromList([1]), Uint8List.fromList([2]), Uint8List.fromList([3])];
+      await service.analyzeVideoFramesMeal(frameBytesList: frames, language: 'es');
+      var content = ((capturedBodies.last['messages'] as List)[1] as Map)['content'] as List;
+      expect(content.length, equals(7));
+      expect((content[1] as Map)['text'], equals('[Ángulo 1: vista cenital principal]'));
+      expect((content[2] as Map)['type'], equals('image_url'));
+      expect((content[3] as Map)['text'], equals('[Ángulo 2: vista lateral / altura]'));
+      expect((content[4] as Map)['type'], equals('image_url'));
+      expect((content[5] as Map)['text'], equals('[Ángulo 3: detalle cercano]'));
+      expect((content[6] as Map)['type'], equals('image_url'));
+
+      await service.analyzeVideoFramesMeal(frameBytesList: frames, language: 'en');
+      content = ((capturedBodies.last['messages'] as List)[1] as Map)['content'] as List;
+      expect((content[1] as Map)['text'], equals('[Angle 1: primary top-down view]'));
+      expect((content[3] as Map)['text'], equals('[Angle 2: side view / height]'));
+      expect((content[5] as Map)['text'], equals('[Angle 3: close-up detail]'));
+
+      await service.analyzeVideoFramesMeal(frameBytesList: [Uint8List.fromList([1])], language: 'es');
+      content = ((capturedBodies.last['messages'] as List)[1] as Map)['content'] as List;
+      expect(content.length, equals(2));
+      expect((content[1] as Map)['type'], equals('image_url'));
+    });
   });
 }

@@ -1,6 +1,6 @@
-import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:food_tracker/features/food_entry/models/food_item.dart';
+import 'package:food_tracker/features/food_entry/models/meal_breakdown_codec.dart';
 import 'package:food_tracker/features/food_entry/services/atwater_validator.dart';
 import 'package:food_tracker/features/food_entry/widgets/meal_ai_validation_chips.dart';
 import 'package:food_tracker/features/food_entry/widgets/meal_reasoning_card.dart';
@@ -24,66 +24,17 @@ class MealTelemetry {
     this.decisionGateReason,
   });
 
-  static String? _cleanJsonObject(String raw) {
-    var c = raw.trim();
-    if (c.isEmpty) return null;
-    final fence = RegExp(r'```(?:json)?\s*([\s\S]*?)\s*```').firstMatch(c);
-    if (fence != null) c = fence.group(1)!.trim();
-    final start = c.indexOf('{');
-    final end = c.lastIndexOf('}');
-    if (start != -1 && end > start) c = c.substring(start, end + 1).trim();
-    return c;
-  }
-
-  static String? _nonEmpty(Object? value) {
-    final text = value?.toString().trim();
-    return (text != null && text.isNotEmpty) ? text : null;
-  }
-
-  /// Safely parses model, reasoning, and Decision Gate fields from raw JSON.
+  /// Safely parses model, reasoning, and Decision Gate fields via [MealBreakdownCodec].
   static MealTelemetry parse(String? raw) {
-    if (raw == null || raw.trim().isEmpty) return const MealTelemetry();
-    try {
-      final cleaned = _cleanJsonObject(raw);
-      if (cleaned == null) return const MealTelemetry();
-      final decoded = json.decode(cleaned);
-      if (decoded is! Map<String, dynamic>) return const MealTelemetry();
-
-      var reasoning = _nonEmpty(decoded['razonamiento_volumetrico'] ?? decoded['reasoning']);
-      var gateFailOpen = decoded['decision_gate_fail_open'] == true ||
-          decoded['decisionGateFailOpen'] == true;
-      var gateReason = _nonEmpty(decoded['decision_gate_reason'] ?? decoded['decisionGateReason']);
-
-      final nestedRaw = decoded['rawJson']?.toString();
-      if (nestedRaw != null && (reasoning == null || !gateFailOpen || gateReason == null)) {
-        final nestedCleaned = _cleanJsonObject(nestedRaw);
-        if (nestedCleaned != null) {
-          try {
-            final nested = json.decode(nestedCleaned);
-            if (nested is Map<String, dynamic>) {
-              reasoning ??= _nonEmpty(nested['razonamiento_volumetrico'] ?? nested['reasoning']);
-              if (!gateFailOpen) {
-                gateFailOpen = nested['decision_gate_fail_open'] == true ||
-                    nested['decisionGateFailOpen'] == true;
-              }
-              gateReason ??=
-                  _nonEmpty(nested['decision_gate_reason'] ?? nested['decisionGateReason']);
-            }
-          } catch (_) {}
-        }
-      }
-
-      return MealTelemetry(
-        modelUsed: _nonEmpty(decoded['model_used'] ?? decoded['modelUsed']),
-        isFallback: decoded['is_fallback'] == true || decoded['isFallback'] == true,
-        thinkingLevel: _nonEmpty(decoded['thinking_level'] ?? decoded['thinkingLevel']),
-        reasoning: reasoning,
-        decisionGateFailOpen: gateFailOpen,
-        decisionGateReason: gateReason,
-      );
-    } catch (_) {
-      return const MealTelemetry();
-    }
+    final t = MealBreakdownCodec.parseTelemetry(raw);
+    return MealTelemetry(
+      modelUsed: t.modelUsed,
+      isFallback: t.isFallback,
+      thinkingLevel: t.thinkingLevel,
+      reasoning: t.reasoning,
+      decisionGateFailOpen: t.decisionGateFailOpen,
+      decisionGateReason: t.decisionGateReason,
+    );
   }
 }
 
@@ -148,6 +99,7 @@ class MealReasoningSection extends StatelessWidget {
               atwaterWarnings: atwaterWarnings,
               titleOverride: l10n.aiVolumetricReasoningTitle,
               atwaterTitleOverride: l10n.aiAtwaterWarningTitle,
+              gateNoticeOverride: l10n.aiDecisionGateNotice,
             ),
           ),
       ],

@@ -124,7 +124,7 @@ class _MealDetailViewState extends State<MealDetailView> {
     }
   }
 
-  Future<void> _reanalyzeWithAi() async {
+  Future<void> _reanalyzeWithAi({bool highDetail = false}) async {
     if (_isSaving || _imagePath == null) {
       return;
     }
@@ -135,6 +135,7 @@ class _MealDetailViewState extends State<MealDetailView> {
         context: context, imagePath: _imagePath,
         currentDishName: _nameController.text.trim(),
         currentNotes: _notesController.text.trim(), currentItems: _items,
+        highDetail: highDetail,
       );
       if (analysis != null && mounted) {
         _progressTimer?.cancel();
@@ -260,7 +261,7 @@ class _MealDetailViewState extends State<MealDetailView> {
         children: [
           MealImageCard(imagePath: _imagePath, extraImagePaths: _extraImagePaths, dishName: _nameController.text, onPickImage: _pickImage, isAnalyzing: _isReanalyzing, analysisStage: _analysisStage, analysisProgress: _analysisProgress),
           if (_imagePath != null)
-            Padding(padding: const EdgeInsets.only(top: 10), child: MealAiReanalyzeButton(isReanalyzing: _isReanalyzing, onPressed: _reanalyzeWithAi)),
+            Padding(padding: const EdgeInsets.only(top: 10), child: MealAiReanalyzeButton(isReanalyzing: _isReanalyzing, onPressed: () => _reanalyzeWithAi(), onHighDetailPressed: () => _reanalyzeWithAi(highDetail: true))),
           const SizedBox(height: 16),
           MealMacroChipsRow(calories: _calories, protein: _protein, carbs: _carbs, fat: _fat),
           const SizedBox(height: 8),

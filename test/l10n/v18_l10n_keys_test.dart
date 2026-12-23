@@ -48,6 +48,15 @@ void main() {
         'aiDecisionGateFallbackChip': l10n.aiDecisionGateFallbackChip,
         'aiAtwaterWarningTitle': l10n.aiAtwaterWarningTitle,
         'aiAtwaterWarningSummary': l10n.aiAtwaterWarningSummary(2),
+        'queueIngredientsPrefix': l10n.queueIngredientsPrefix,
+        'queueUnknownError': l10n.queueUnknownError,
+        'aiDecisionGateNotice': l10n.aiDecisionGateNotice,
+        'reanalyzeHighDetailAction': l10n.reanalyzeHighDetailAction,
+        'clearPortionMemoryAction': l10n.clearPortionMemoryAction,
+        'portionMemoryClearedMessage': l10n.portionMemoryClearedMessage,
+        'dbWalLabel': l10n.dbWalLabel,
+        'dbHealthOkLabel': l10n.dbHealthOkLabel,
+        'dbHealthWarningLabel': l10n.dbHealthWarningLabel,
       };
 
   group('v1.8 ES/EN L10n keys', () {
@@ -56,7 +65,7 @@ void main() {
       final en = collectV18Values(AppLocalizationsEn());
 
       expect(es.keys, equals(en.keys));
-      expect(es.length, equals(23));
+      expect(es.length, equals(32));
 
       for (final entry in es.entries) {
         final value = entry.value.trim();
