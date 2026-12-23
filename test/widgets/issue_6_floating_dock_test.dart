@@ -6,7 +6,6 @@ import 'package:food_tracker/core/ui/components/ve_floating_bottom_dock.dart';
 import 'package:food_tracker/features/dashboard/widgets/dashboard_fab_menu.dart';
 import 'package:food_tracker/features/dashboard/widgets/recommendations/recommendation_diagnostic_card.dart';
 import 'package:food_tracker/features/dashboard/widgets/recommendations/recommendation_dish_card.dart';
-import 'package:food_tracker/features/food_entry/models/food_item.dart';
 import 'package:food_tracker/features/food_entry/widgets/food_items_list_card.dart';
 import 'package:food_tracker/features/food_entry/widgets/meal_nutrition_notice_banner.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';

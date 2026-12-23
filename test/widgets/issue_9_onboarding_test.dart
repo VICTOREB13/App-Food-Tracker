@@ -201,22 +201,22 @@ void main() {
 
     testWidgets('OnboardingBiometricsStep keeps 3 TextFields and opens wheel picker button', (tester) async {
       setNarrowViewport(tester);
-      int age = 28;
-      double height = 175;
-      double weight = 75;
+      int currentAge = 28;
+      double currentHeight = 175;
+      double currentWeight = 75;
 
       await tester.pumpWidget(
         wrapApp(
           theme: AppTheme.lightTheme,
           child: OnboardingBiometricsStep(
             gender: 'male',
-            age: age,
-            height: height,
-            weight: weight,
-            onChanged: ({gender, age: a, height: h, weight: w}) {
-              if (a != null) age = a;
-              if (h != null) height = h;
-              if (w != null) weight = w;
+            age: currentAge,
+            height: currentHeight,
+            weight: currentWeight,
+            onChanged: ({gender, age, height, weight}) {
+              if (age != null) currentAge = age;
+              if (height != null) currentHeight = height;
+              if (weight != null) currentWeight = weight;
             },
           ),
         ),
@@ -231,7 +231,7 @@ void main() {
       expect(find.text('Elegir edad'), findsOneWidget);
       await tester.tap(find.text('Confirmar'));
       await tester.pumpAndSettle();
-      expect(age, equals(28));
+      expect(currentAge, equals(28));
     });
 
     testWidgets('ActivityStep, GoalStep, and BottomNav render at 320dp in light and dark with zero overflow', (tester) async {
