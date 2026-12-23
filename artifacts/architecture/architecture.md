@@ -9,7 +9,7 @@ tags: [proyecto, arquitectura, local-first, hexagonal, vsa, micro-mvc, sqlite-wa
 
 # Arquitectura
 
-**Victor Engineer - Food Tracker** es un monolito modular local-first en Flutter. Su código se organiza en tres raíces: `lib/core/` (infraestructura, contratos y adaptadores), `lib/features/` (siete rebanadas verticales con Micro-MVC) y `lib/l10n/` (localización bilingüe ES/EN). Última release publicada: **v1.6.0** (`AppConstants.appVersion` y `pubspec.yaml`); cambios de **v1.7.0** y refactorización de tests/CI integrados en `main`.
+**Victor Engineer - Food Tracker** es un monolito modular local-first en Flutter. Su código se organiza en tres raíces: `lib/core/` (infraestructura, contratos y adaptadores), `lib/features/` (siete rebanadas verticales con Micro-MVC) y `lib/l10n/` (localización bilingüe ES/EN). Versión vigente: **v1.7.1**.
 
 ## Topología
 
@@ -194,7 +194,7 @@ Las decisiones siguientes son las vigentes en `main`.
 - `SecureStorageService` (`lib/core/services/storage/secure_storage_service.dart`) guarda claves de Gemini y USDA, modelo seleccionado, prompt maestro, metas diarias y modo de almacenamiento con `flutter_secure_storage` (`EncryptedSharedPreferences` en Android, Keychain en iOS). No existen claves embebidas en el código.
 - `EncryptedStorageAdapter` implementa `ISecureStoragePort`; `AccessibleStorageResolver` (`lib/core/services/storage/accessible_storage_resolver.dart`) resuelve directorios de exportación accesibles (`/Documents/FoodTracker`).
 - Android fija `applicationId` y `namespace` en `com.victorengineer.foodtracker`, usa un Keystore RSA 2048 permanente (`lib/assets/keystore/release.keystore`) y `useLegacyPackaging = false` para alineación de páginas de 16 KB; los accesos al Keystore tienen timeouts defensivos de 2 s con caída a SQLite local.
-- `AppConstants.appVersion` (`lib/core/constants/app_constants.dart`) lee `APP_VERSION` en compilación (valor por defecto alineado con `pubspec.yaml`; actualmente `1.6.0` hasta el corte de release).
+- `AppConstants.appVersion` (`lib/core/constants/app_constants.dart`) lee `APP_VERSION` en compilación con valor por defecto `1.7.1`, en sintonía con `pubspec.yaml`.
 
 ### ADR-14 · Localización bilingüe ES/EN 100 % Pure Dart
 

@@ -14,6 +14,10 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ## [Unreleased]
 
+- Sin cambios pendientes.
+
+## [1.7.1] - 2026-12-23
+
 ### Added
 - **Changelog Timeline y actualización visual (#16, PR #18):** `ChangelogParser`, `ReleasesCacheStore` (TTL 15 min), `ChangelogSectionsView`, `ChangelogTimelineTile`, `ChangelogTimelineView` y plantilla `<details>` en `release.yml`.
 - **Multi-proveedor BYOK (#14, PR #20):** soporte para `OpenRouter`, `OpenCode Go` y `OpenCode API` junto a `Google Gemini`, con almacenamiento cifrado por proveedor y omisión de `DecisionGateService` fuera de Gemini.
@@ -24,6 +28,7 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 - **Decision Gate v2 y caché de inferencia (#13, #17, PR #18):** migración a `gemini-decision-2`, `AiResponseCache` (LRU 32 + SHA-256 puro en Dart), `AiCacheTelemetry`, `GeminiPayloadCodec`, `AiErrorMapper` y orden determinista en `PantryDao`.
 - **Fundaciones UI Slices A–D (PR #19):** contraste WCAG AA (`AppColors.textForAccent`), `ThemeManager.isEffectiveDark`, correcciones de 320 dp, fugas de controladores y `4/4/9 % kcal` en métricas.
 - **Arquitectura de pruebas Hexagonal/VSA y CI/CD rápido (PR #23):** suite consolidada de 137 → 101 archivos, arnés compartido en `test/support/`, caché Pub/Gradle, `--coverage` bajo demanda y ejecución de las 7 suites Canonical Triad en CI (`flutter test` 203s → 70s, 828/828 PASS).
+- **Versión:** salto directo a `1.7.1` en `pubspec.yaml`, `package.json` y `AppConstants.appVersion` consolidando todo el ciclo `v1.7.0` más la refactorización de tests y CI/CD.
 
 ### Fixed
 - Corregido `UnsupportedError` en el buffer de muestras de `WavelogsBottomSheet` (`growable: true`, PR #22).

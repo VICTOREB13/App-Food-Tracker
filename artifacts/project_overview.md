@@ -8,7 +8,7 @@ tags: [proyecto, overview, local-first, flutter, sqlite-wal, gemini, nutricion, 
 
 # Victor Engineer - Food Tracker
 
-Aplicación móvil y de escritorio **local-first** para registrar comidas y controlar macronutrientes y micronutrientes sin báscula. Está construida en **Flutter** sobre **SQLite en modo WAL** y usa IA multimodal únicamente bajo demanda explícita. Última release publicada: **v1.6.0**; cambios de **v1.7.0** (y refactorización de tests/CI **v1.7.1**) integrados en `main` listos para release.
+Aplicación móvil y de escritorio **local-first** para registrar comidas y controlar macronutrientes y micronutrientes sin báscula. Está construida en **Flutter** sobre **SQLite en modo WAL** y usa IA multimodal únicamente bajo demanda explícita. Versión vigente: **v1.7.1**.
 
 ## Alcance
 
