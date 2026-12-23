@@ -1,83 +1,17 @@
-import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:food_tracker/core/models/daily_goals.dart';
+import 'package:food_tracker/core/models/storage_mode.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
 
-class FakeFlutterSecureStorage extends Fake implements FlutterSecureStorage {
-  final Map<String, String> _data = {};
-  bool shouldThrow = false;
-  bool shouldHang = false;
-
-  @override
-  Future<String?> read({
-    required String key,
-    AppleOptions? iOptions,
-    AndroidOptions? aOptions,
-    LinuxOptions? lOptions,
-    WebOptions? webOptions,
-    AppleOptions? mOptions,
-    WindowsOptions? wOptions,
-  }) async {
-    if (shouldThrow) throw Exception('Simulated storage failure');
-    if (shouldHang) return Completer<String?>().future;
-    return _data[key];
-  }
-
-  @override
-  Future<void> write({
-    required String key,
-    required String? value,
-    AppleOptions? iOptions,
-    AndroidOptions? aOptions,
-    LinuxOptions? lOptions,
-    WebOptions? webOptions,
-    AppleOptions? mOptions,
-    WindowsOptions? wOptions,
-  }) async {
-    if (shouldThrow) throw Exception('Simulated storage failure');
-    if (value != null) {
-      _data[key] = value;
-    } else {
-      _data.remove(key);
-    }
-  }
-
-  @override
-  Future<void> delete({
-    required String key,
-    AppleOptions? iOptions,
-    AndroidOptions? aOptions,
-    LinuxOptions? lOptions,
-    WebOptions? webOptions,
-    AppleOptions? mOptions,
-    WindowsOptions? wOptions,
-  }) async {
-    if (shouldThrow) throw Exception('Simulated storage failure');
-    _data.remove(key);
-  }
-
-  @override
-  Future<void> deleteAll({
-    AppleOptions? iOptions,
-    AndroidOptions? aOptions,
-    LinuxOptions? lOptions,
-    WebOptions? webOptions,
-    AppleOptions? mOptions,
-    WindowsOptions? wOptions,
-  }) async {
-    if (shouldThrow) throw Exception('Simulated storage failure');
-    _data.clear();
-  }
-}
+import '../support/fake_secure_storage.dart';
 
 void main() {
   group('SecureStorageService Unit Tests', () {
-    late FakeFlutterSecureStorage fakeStorage;
+    late FakeSecureStorage fakeStorage;
     late SecureStorageService service;
 
     setUp(() {
-      fakeStorage = FakeFlutterSecureStorage();
+      fakeStorage = FakeSecureStorage();
       service = SecureStorageService.withStorage(fakeStorage);
       SecureStorageService.setMockInstance(service);
     });
@@ -173,6 +107,24 @@ void main() {
       expect(apiKey, isNull);
       expect(onboarding, isFalse);
       expect(goals.calories, equals(2000.0));
+    });
+  });
+
+  group('StorageMode enum', () {
+    test('fromString parses private correctly', () {
+      expect(StorageMode.fromString('private'), equals(StorageMode.private));
+    });
+
+    test('fromString defaults to public for null, empty or unknown strings', () {
+      expect(StorageMode.fromString(null), equals(StorageMode.public));
+      expect(StorageMode.fromString(''), equals(StorageMode.public));
+      expect(StorageMode.fromString('public'), equals(StorageMode.public));
+      expect(StorageMode.fromString('other'), equals(StorageMode.public));
+    });
+
+    test('name matches expected enum strings', () {
+      expect(StorageMode.public.name, equals('public'));
+      expect(StorageMode.private.name, equals('private'));
     });
   });
 }

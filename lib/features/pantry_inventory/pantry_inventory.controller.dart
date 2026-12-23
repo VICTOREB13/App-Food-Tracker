@@ -127,10 +127,16 @@ class PantryInventoryController extends ChangeNotifier {
       if (item.matchKeywords != null && item.matchKeywords!.trim().isNotEmpty) {
         final kwList = item.matchKeywords!.toLowerCase().split(',');
         for (final kw in kwList) {
-          if (lower.contains(kw.trim())) return item;
+          final trimmed = kw.trim();
+          if (trimmed.isEmpty) continue;
+          final pattern = RegExp(
+            '(?<![a-z0-9áéíóúüñ])${RegExp.escape(trimmed)}(?![a-z0-9áéíóúüñ])',
+          );
+          if (pattern.hasMatch(lower)) return item;
         }
       }
-      if (lower.contains(item.name.toLowerCase())) {
+      final nameLower = item.name.trim().toLowerCase();
+      if (nameLower.isNotEmpty && lower.contains(nameLower)) {
         return item;
       }
     }

@@ -131,9 +131,11 @@ class Meal {
   static String _sanitizeMealType(String? raw) {
     if (raw == null) return 'Almuerzo';
     final trimmed = raw.trim();
+    final lower = trimmed.toLowerCase();
     for (final valid in validMealTypes) {
-      if (valid.toLowerCase() == trimmed.toLowerCase()) return valid;
+      if (valid.toLowerCase() == lower) return valid;
     }
+    if (lower == 'merienda') return 'Snack';
     return 'Almuerzo';
   }
 

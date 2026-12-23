@@ -2,6 +2,12 @@ name: Quality Gate & CI Pipeline
 
 on:
   workflow_dispatch:
+    inputs:
+      with_coverage:
+        description: 'Collect lcov coverage report'
+        required: false
+        type: boolean
+        default: false
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -11,6 +17,7 @@ jobs:
   quality_gate:
     name: Quality Gate (Analyze & Test)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     steps:
       - name: Descargar Código
@@ -28,6 +35,16 @@ jobs:
           channel: 'stable'
           cache: true
 
+      - name: Caché de Dependencias Pub
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.pub-cache/hosted
+            ~/.pub-cache/git
+          key: ${{ runner.os }}-pub-${{ hashFiles('pubspec.lock', 'pubspec.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pub-
+
       - name: Restaurar Dependencias
         run: flutter pub get
 
@@ -35,10 +52,15 @@ jobs:
         run: flutter analyze
 
       - name: Ejecutar Pruebas Unitarias y Cobertura (Coverage)
-        run: flutter test --coverage
+        run: |
+          if [ "${{ inputs.with_coverage }}" = "true" ]; then
+            flutter test test lib/features --concurrency=$(nproc) --reporter compact --coverage
+          else
+            flutter test test lib/features --concurrency=$(nproc) --reporter compact
+          fi
 
       - name: Subir Reporte de Cobertura (Artifact)
-        if: always()
+        if: always() && inputs.with_coverage == true
         uses: actions/upload-artifact@v4
         with:
           name: lcov-coverage-report
