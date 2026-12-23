@@ -176,7 +176,10 @@ Future<MealAnalysisResult?> reanalyzeMealWithAi({
         depth ??= defDish?.depthCm;
         shape ??= defDish?.shape;
       }
-      pantryCtx ??= await DatabaseService.instance.pantryDao.getPantryPromptContext();
+      final pantryHint = '$currentDishName $currentNotes'.trim();
+      pantryCtx ??= await DatabaseService.instance.getRelevantPantryPromptContext(
+        contextHint: pantryHint.isEmpty ? null : pantryHint,
+      );
     } catch (_) {}
     final effectivePantry = (pantryCtx != null && pantryCtx.trim().isNotEmpty) ? pantryCtx : null;
 

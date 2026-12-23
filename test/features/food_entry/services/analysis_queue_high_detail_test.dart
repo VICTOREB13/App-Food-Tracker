@@ -17,6 +17,7 @@ import 'package:food_tracker/features/food_entry/models/food_item.dart';
 import 'package:food_tracker/features/food_entry/models/meal_analysis_result.dart';
 import 'package:food_tracker/features/food_entry/services/analysis_queue_service.dart';
 import 'package:food_tracker/features/food_entry/services/image_processing_service.dart';
+import 'package:food_tracker/features/pantry_inventory/models/pantry_item.dart';
 import 'package:food_tracker/features/settings_profile/settings_profile.controller.dart';
 
 class _MemStorage extends Fake implements FlutterSecureStorage {
@@ -61,6 +62,7 @@ class _SpyGate extends Fake implements DecisionGateService {
 
 class _SpyVision extends Fake implements GeminiVisionService {
   bool? lastHighDetail;
+  String? lastPantryContext;
   bool shouldThrow = false;
   MealAnalysisResult _sample() => MealAnalysisResult(
         dishName: 'Estofado',
@@ -76,6 +78,7 @@ class _SpyVision extends Fake implements GeminiVisionService {
     String language = 'es', bool highDetail = false,
   }) async {
     lastHighDetail = highDetail;
+    lastPantryContext = pantryContext;
     if (shouldThrow) throw Exception('boom');
     return _sample();
   }
@@ -231,6 +234,41 @@ void main() {
       await AnalysisQueueService.instance.dismissTask(waiting.id);
       expect(waiting.rawImageBytes, isNull);
       expect(waiting.extraFrameBytes, isNull);
+    });
+
+    test('forwards userContext to relevance-ranked pantry prompt context', () async {
+      for (var i = 0; i < 40; i++) {
+        await DatabaseService.instance.pantryDao.insertPantryItem(
+          PantryItem(
+            id: 'pv-$i',
+            name: 'Item Verificado ${i.toString().padLeft(2, '0')}',
+            calories: 100,
+            isVerifiedByUser: true,
+          ),
+        );
+      }
+      await DatabaseService.instance.pantryDao.insertPantryItem(
+        PantryItem(
+          id: 'p-match',
+          name: 'Proteína ON',
+          brand: 'Optimum',
+          calories: 120,
+          protein: 24,
+        ),
+      );
+      gate.nextResult = const DecisionGateResult(
+        isFood: true, imageQuality: 'high', dishComplexity: 'simple', mealCategory: 'snack',
+      );
+      final task = await AnalysisQueueService.instance.enqueueMealAnalysis(
+        rawImageBytes: Uint8List.fromList([7, 8, 9]),
+        mealType: 'Snack',
+        date: DateTime(2026, 10, 4),
+        userContext: 'batido proteina optimum',
+      );
+      await waitFor(task);
+
+      expect(task.status, equals(AnalysisStatus.completed));
+      expect(vision.lastPantryContext, contains('Proteína ON'));
     });
   });
 }
