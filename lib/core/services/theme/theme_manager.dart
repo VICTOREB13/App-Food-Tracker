@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'app_typography.dart';
+
+export 'app_theme_data.dart';
 
 class ThemeManager extends ChangeNotifier {
   static final ThemeManager instance = ThemeManager._();
@@ -9,6 +10,8 @@ class ThemeManager extends ChangeNotifier {
   ThemeMode _themeMode = ThemeMode.dark;
   ThemeMode get themeMode => _themeMode;
   bool get isDarkMode => _themeMode == ThemeMode.dark;
+  bool isEffectiveDark(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark;
 
   static const String _prefKey = 'preferred_theme_mode';
 
@@ -72,10 +75,35 @@ class AppColors {
       isDark(context) ? const Color(0xFFFAFAFA) : const Color(0xFF09090B);
 
   static Color textSecondary(BuildContext context) =>
-      isDark(context) ? const Color(0xFFA1A1AA) : const Color(0xFF71717A);
+      isDark(context) ? const Color(0xFFA1A1AA) : const Color(0xFF52525B);
 
   static Color textMuted(BuildContext context) =>
-      isDark(context) ? const Color(0xFF71717A) : const Color(0xFFA1A1AA);
+      isDark(context) ? const Color(0xFF94949E) : const Color(0xFF52525B);
+
+  static Color textForAccent(BuildContext context, Color accent) {
+    if (isDark(context)) return accent;
+    if (accent == protein || accent == success) return const Color(0xFF047857);
+    if (accent == carbs || accent == carbsAmber) return const Color(0xFFB45309);
+    if (accent == fat || accent == fatSapphire) return const Color(0xFF0369A1);
+    if (accent == water) return const Color(0xFF0E7490);
+    if (accent == caloriesFlame) return const Color(0xFFC2410C);
+    if (accent == primary ||
+        accent == crimson ||
+        accent == calories ||
+        accent == proteinCoral) {
+      return const Color(0xFFB91C1C);
+    }
+    if (accent == portion || accent == aiAccent) return const Color(0xFF6D28D9);
+    return accent;
+  }
+
+  static const Color aiAccent = Color(0xFF8B5CF6);
+  static Color aiSurface(BuildContext context) =>
+      isDark(context) ? const Color(0xFF1E1B2E) : const Color(0xFFF5F3FF);
+  static Color aiBorder(BuildContext context) =>
+      isDark(context) ? const Color(0xFF3B2F63) : const Color(0xFFDDD6FE);
+  static Color aiText(BuildContext context) =>
+      isDark(context) ? const Color(0xFFC4B5FD) : const Color(0xFF5B21B6);
 
   static const Color primary = Color(0xFFEF4444);
   static const Color primaryLight = Color(0xFFEF4444);
@@ -97,164 +125,4 @@ class AppColors {
   static const double cardRadius = 22.0;
   static const double pillRadius = 32.0;
   static const double iconRadius = 14.0;
-}
-
-class AppTheme {
-  static ThemeData get darkTheme {
-    return ThemeData(
-      brightness: Brightness.dark,
-      fontFamily: AppTypography.family,
-      scaffoldBackgroundColor: const Color(0xFF09090B),
-      colorScheme: const ColorScheme.dark(
-        primary: Color(0xFFEF4444),
-        secondary: Color(0xFF10B981),
-        secondaryContainer: Color(0x26EF4444),
-        surface: Color(0xFF121215),
-        error: Color(0xFFEF4444),
-        onPrimary: Colors.white,
-        onSurface: Color(0xFFFAFAFA),
-      ),
-      chipTheme: ChipThemeData(
-        backgroundColor: Colors.transparent,
-        selectedColor: const Color(0x26EF4444),
-        secondarySelectedColor: const Color(0x26EF4444),
-        side: const BorderSide(color: Color(0xFF27272A)),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        labelStyle: AppTypography.body(fontSize: 12),
-        showCheckmark: false,
-      ),
-      cardTheme: CardThemeData(
-        color: const Color(0xFF121215),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppColors.cardRadius),
-          side: const BorderSide(color: Color(0xFF27272A), width: 1),
-        ),
-        elevation: 0,
-        margin: EdgeInsets.zero,
-      ),
-      appBarTheme: const AppBarTheme(
-        backgroundColor: Color(0xFF09090B),
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        centerTitle: false,
-        iconTheme: IconThemeData(color: Color(0xFFFAFAFA)),
-      ),
-      dividerTheme: const DividerThemeData(
-        color: Color(0xFF27272A),
-        thickness: 1,
-        space: 1,
-      ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: const Color(0xFF121215),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: Color(0xFF27272A)),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: Color(0xFF27272A)),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: Color(0xFFEF4444), width: 1.5),
-        ),
-      ),
-      snackBarTheme: SnackBarThemeData(
-        backgroundColor: const Color(0xFF18181B),
-        contentTextStyle: AppTypography.body(color: const Color(0xFFFAFAFA), fontSize: 13),
-        actionTextColor: const Color(0xFFEF4444),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: const BorderSide(color: Color(0xFF27272A), width: 1),
-        ),
-        behavior: SnackBarBehavior.floating,
-      ),
-      textTheme: AppTypography.buildTextTheme(
-        primary: const Color(0xFFFAFAFA),
-        secondary: const Color(0xFFA1A1AA),
-        muted: const Color(0xFF71717A),
-      ),
-    );
-  }
-
-  static ThemeData get lightTheme {
-    return ThemeData(
-      brightness: Brightness.light,
-      fontFamily: AppTypography.family,
-      scaffoldBackgroundColor: const Color(0xFFFAFAFA),
-      colorScheme: const ColorScheme.light(
-        primary: Color(0xFFEF4444),
-        secondary: Color(0xFF10B981),
-        secondaryContainer: Color(0x26EF4444),
-        surface: Color(0xFFFFFFFF),
-        error: Color(0xFFEF4444),
-        onPrimary: Colors.white,
-        onSurface: Color(0xFF09090B),
-      ),
-      chipTheme: ChipThemeData(
-        backgroundColor: Colors.transparent,
-        selectedColor: const Color(0x26EF4444),
-        secondarySelectedColor: const Color(0x26EF4444),
-        side: const BorderSide(color: Color(0xFFE4E4E7)),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        labelStyle: AppTypography.body(fontSize: 12),
-        showCheckmark: false,
-      ),
-      cardTheme: CardThemeData(
-        color: const Color(0xFFFFFFFF),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppColors.cardRadius),
-          side: const BorderSide(color: Color(0xFFE4E4E7), width: 1),
-        ),
-        elevation: 0,
-        margin: EdgeInsets.zero,
-      ),
-      appBarTheme: const AppBarTheme(
-        backgroundColor: Color(0xFFFAFAFA),
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        centerTitle: false,
-        iconTheme: IconThemeData(color: Color(0xFF09090B)),
-      ),
-      dividerTheme: const DividerThemeData(
-        color: Color(0xFFE4E4E7),
-        thickness: 1,
-        space: 1,
-      ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: const Color(0xFFFFFFFF),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: Color(0xFFE4E4E7)),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: Color(0xFFE4E4E7)),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: Color(0xFFEF4444), width: 1.5),
-        ),
-      ),
-      snackBarTheme: SnackBarThemeData(
-        backgroundColor: const Color(0xFF18181B),
-        contentTextStyle: AppTypography.body(color: const Color(0xFFFAFAFA), fontSize: 13),
-        actionTextColor: const Color(0xFFEF4444),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: const BorderSide(color: Color(0xFFE4E4E7), width: 1),
-        ),
-        behavior: SnackBarBehavior.floating,
-      ),
-      textTheme: AppTypography.buildTextTheme(
-        primary: const Color(0xFF09090B),
-        secondary: const Color(0xFF71717A),
-        muted: const Color(0xFFA1A1AA),
-      ),
-    );
-  }
 }

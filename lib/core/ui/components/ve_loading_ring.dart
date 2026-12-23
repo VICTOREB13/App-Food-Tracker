@@ -29,9 +29,12 @@ class VeLoadingRing extends StatefulWidget {
 class _VeLoadingRingState extends State<VeLoadingRing>
     with TickerProviderStateMixin {
   late final AnimationController _rotationController;
-  AnimationController? _progressController;
+  late final AnimationController _progressController;
+  late final CurvedAnimation _curvedProgress;
+  late final Listenable _mergedAnimation;
   Animation<double>? _progressAnimation;
   double _currentProgress = 0.0;
+  bool _disableAnimations = false;
 
   @override
   void initState() {
@@ -40,27 +43,58 @@ class _VeLoadingRingState extends State<VeLoadingRing>
       vsync: this,
       duration: const Duration(milliseconds: 1400),
     );
-
-    if (widget.progress != null) {
-      _currentProgress = widget.progress!.clamp(0.0, 1.0);
-      _setupProgressAnimation(_currentProgress, _currentProgress);
-    } else {
-      _rotationController.repeat();
-    }
-  }
-
-  void _setupProgressAnimation(double from, double to) {
-    _progressController?.dispose();
     _progressController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 350),
     );
-    _progressAnimation = Tween<double>(begin: from, end: to).animate(
-      CurvedAnimation(parent: _progressController!, curve: Curves.easeOutCubic),
-    )..addListener(() {
-        if (mounted) setState(() {});
-      });
-    _progressController!.forward();
+    _curvedProgress = CurvedAnimation(
+      parent: _progressController,
+      curve: Curves.easeOutCubic,
+    );
+    _mergedAnimation = Listenable.merge([
+      _rotationController,
+      _progressController,
+    ]);
+
+    if (widget.progress != null) {
+      _currentProgress = widget.progress!.clamp(0.0, 1.0);
+      _progressAnimation = Tween<double>(
+        begin: _currentProgress,
+        end: _currentProgress,
+      ).animate(_curvedProgress);
+      _progressController.value = 1.0;
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _disableAnimations = MediaQuery.disableAnimationsOf(context);
+    _syncRotationState();
+  }
+
+  void _syncRotationState() {
+    if (widget.progress != null || _disableAnimations) {
+      if (_rotationController.isAnimating) {
+        _rotationController.stop();
+      }
+      return;
+    }
+    if (!_rotationController.isAnimating) {
+      _rotationController.repeat();
+    }
+  }
+
+  void _animateProgress(double from, double to) {
+    _progressAnimation = Tween<double>(
+      begin: from,
+      end: to,
+    ).animate(_curvedProgress);
+    if (_disableAnimations || (to - from).abs() <= 0.001) {
+      _progressController.value = 1.0;
+    } else {
+      _progressController.forward(from: 0.0);
+    }
   }
 
   @override
@@ -68,29 +102,26 @@ class _VeLoadingRingState extends State<VeLoadingRing>
     super.didUpdateWidget(oldWidget);
 
     if (widget.progress != null) {
-      if (_rotationController.isAnimating) {
-        _rotationController.stop();
-      }
+      _syncRotationState();
       final newTarget = widget.progress!.clamp(0.0, 1.0);
       final currentVal = _progressAnimation?.value ?? _currentProgress;
       if (oldWidget.progress == null || (newTarget - currentVal).abs() > 0.001) {
-        _setupProgressAnimation(currentVal, newTarget);
         _currentProgress = newTarget;
+        _animateProgress(currentVal, newTarget);
       }
     } else {
-      _progressController?.dispose();
-      _progressController = null;
+      _progressController.stop();
       _progressAnimation = null;
-      if (!_rotationController.isAnimating) {
-        _rotationController.repeat();
-      }
+      _currentProgress = 0.0;
+      _syncRotationState();
     }
   }
 
   @override
   void dispose() {
+    _curvedProgress.dispose();
+    _progressController.dispose();
     _rotationController.dispose();
-    _progressController?.dispose();
     super.dispose();
   }
 
@@ -101,30 +132,36 @@ class _VeLoadingRingState extends State<VeLoadingRing>
         (Theme.of(context).brightness == Brightness.dark
             ? Colors.white.withValues(alpha: 0.15)
             : Colors.black.withValues(alpha: 0.08));
+    final progressValue = widget.progress?.clamp(0.0, 1.0);
 
-    final effectiveProgress = widget.progress != null
-        ? (_progressAnimation?.value ?? _currentProgress)
-        : null;
-
-    return SizedBox(
-      width: widget.size,
-      height: widget.size,
-      child: AnimatedBuilder(
-        animation: _rotationController,
-        builder: (context, _) {
-          return CustomPaint(
-            painter: _VeLoadingRingPainter(
-              progress: effectiveProgress,
-              animationValue: _rotationController.value,
-              color: effectiveColor,
-              trackColor: effectiveTrack,
-              strokeWidth: widget.strokeWidth,
-            ),
-            child: widget.child != null
-                ? Center(child: widget.child)
-                : null,
-          );
-        },
+    return Semantics(
+      label: progressValue != null
+          ? '${(progressValue * 100).round()}%'
+          : 'Loading',
+      child: RepaintBoundary(
+        child: SizedBox(
+          width: widget.size,
+          height: widget.size,
+          child: AnimatedBuilder(
+            animation: _mergedAnimation,
+            builder: (context, child) {
+              final effectiveProgress = widget.progress != null
+                  ? (_progressAnimation?.value ?? _currentProgress)
+                  : null;
+              return CustomPaint(
+                painter: _VeLoadingRingPainter(
+                  progress: effectiveProgress,
+                  animationValue: _rotationController.value,
+                  color: effectiveColor,
+                  trackColor: effectiveTrack,
+                  strokeWidth: widget.strokeWidth,
+                ),
+                child: child,
+              );
+            },
+            child: widget.child != null ? Center(child: widget.child) : null,
+          ),
+        ),
       ),
     );
   }
@@ -151,7 +188,6 @@ class _VeLoadingRingPainter extends CustomPainter {
     final radius = (math.min(size.width, size.height) - strokeWidth) / 2;
     if (radius <= 0) return;
 
-    // 1. Pista circular de fondo
     final trackPaint = Paint()
       ..color = trackColor
       ..style = PaintingStyle.stroke
@@ -160,7 +196,6 @@ class _VeLoadingRingPainter extends CustomPainter {
 
     canvas.drawCircle(center, radius, trackPaint);
 
-    // 2. Arco activo
     final arcPaint = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
@@ -170,14 +205,12 @@ class _VeLoadingRingPainter extends CustomPainter {
     final rect = Rect.fromCircle(center: center, radius: radius);
 
     if (progress != null) {
-      // Modo determinado: arco que crece suavemente desde la parte superior
       const startAngle = -math.pi / 2;
       final sweepAngle = (progress!.clamp(0.0, 1.0)) * 2 * math.pi;
       if (sweepAngle > 0) {
         canvas.drawArc(rect, startAngle, sweepAngle, false, arcPaint);
       }
     } else {
-      // Modo indeterminado: rotación continua fluida inspirada en anillo de carga.mp4
       final startAngle = animationValue * 2 * math.pi;
       final sweepWave = (math.sin(animationValue * 2 * math.pi) + 1.0) / 2.0;
       final sweepAngle = (0.35 * math.pi) + (sweepWave * 0.90 * math.pi);
