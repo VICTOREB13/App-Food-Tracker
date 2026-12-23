@@ -9,7 +9,7 @@ tags: [proyecto, arquitectura, local-first, hexagonal, vsa, micro-mvc, sqlite-wa
 
 # Arquitectura
 
-**Victor Engineer - Food Tracker** es un monolito modular local-first en Flutter. Su código se organiza en tres raíces: `lib/core/` (infraestructura, contratos y adaptadores), `lib/features/` (siete rebanadas verticales con Micro-MVC) y `lib/l10n/` (localización bilingüe ES/EN). Versión vigente: **v1.7.1**.
+**Victor Engineer - Food Tracker** es un monolito modular local-first en Flutter. Su código se organiza en tres raíces: `lib/core/` (infraestructura, contratos y adaptadores), `lib/features/` (siete rebanadas verticales con Micro-MVC) y `lib/l10n/` (localización bilingüe ES/EN). Versión vigente: **v1.8.1**.
 
 ## Topología
 
@@ -123,7 +123,7 @@ Las decisiones siguientes son las vigentes en `main`.
 ### ADR-04 · Local-first y SQLite WAL con inicialización memoizada
 
 - Todo el estado transaccional es local; la red solo se invoca bajo demanda explícita (visión Gemini, códigos de barras, comprobación de actualizaciones).
-- `DatabaseConnectionFactory` (`lib/core/database/daos/database_connection_factory.dart`) abre la base `app_food_tracker.db` en la versión 4 del esquema y aplica `PRAGMA journal_mode = WAL;`, `PRAGMA synchronous = NORMAL;` y `PRAGMA foreign_keys = ON;`.
+- `DatabaseConnectionFactory` (`lib/core/database/daos/database_connection_factory.dart`) abre la base `app_food_tracker.db` en la versión 6 del esquema y aplica `PRAGMA busy_timeout = 5000;`, `PRAGMA journal_mode = WAL;`, `PRAGMA synchronous = NORMAL;` y `PRAGMA foreign_keys = ON;`.
 - `DatabaseService` (`lib/core/database/database_service.dart`) memoiza la inicialización en `_initFuture` para impedir carreras en arranques en frío simultáneos y limpia el futuro ante error.
 - `DatabaseSchema` (`lib/core/database/daos/database_schema.dart`) ejecuta migraciones idempotentes. Tablas de dominio: `meals`, `meal_items`, `pantry_items`, `weight_logs`, `user_profile`, `calibrated_dishware`, `meal_templates` y `fasting_logs`, con columnas de micronutrientes `fiber`, `sodium` y `sugar` e índices B-Tree para fecha, tipo de comida, despensa y ayuno.
 - `AnalysisQueueService` gestiona su propia tabla `analysis_queue` con retención limitada de tareas completadas.
@@ -182,19 +182,20 @@ Las decisiones siguientes son las vigentes en `main`.
 - `OfflineFoodEstimatorService` (`lib/features/food_entry/services/offline_food_estimator_service.dart`) resuelve estimaciones locales con un catálogo normalizado de más de 50 alimentos por 100 g en pocos milisegundos y sin consumo de tokens.
 - `NutritionLabelScannerService` (`lib/core/services/nutrition/nutrition_label_scanner_service.dart`) analiza etiquetas nutricionales mediante `GeminiRestClient` con el mismo pipeline de imagen de 768 px.
 
-### ADR-12 · Respaldo JSON normalizado, auto-reparable y transaccional
+### ADR-12 · Respaldo JSON v3 completo (8 tablas), auto-reparable y transaccional
 
-- `BackupService` y `BackupNormalizer` viven en `lib/features/data_backup/services/`; la selección de archivos usa el selector nativo SAF mediante `file_picker` y `JsonFilePickerDialog`.
-- `BackupNormalizer` decodifica y normaliza en `Isolate.run`, acepta mapas o listas crudas, traduce claves legadas (`comidas`, `despensa`, `perfil`, `pesos`, `plantillas`, `ayuno`, `vajilla`) y produce el mapa canónico.
+- `BackupService`, `BackupNormalizer` y `BackupSnapshotHelper` viven en `lib/features/data_backup/services/`; la selección de archivos usa el selector nativo SAF mediante `file_picker` y `JsonFilePickerDialog`.
+- `BackupSnapshotHelper.buildExportSnapshot` exporta el esquema v3 (`version: '3.0.0'`, `schema_version: 3`) cubriendo las 8 tablas de negocio (`meals`, `meal_images`, `pantry_items`, `weight_logs`, `user_profile`, `fasting_logs`, `calibrated_dishware`, `meal_templates`) y `BackupMetadata` registra sus 4 nuevos contadores opcionales.
+- `BackupNormalizer` decodifica y normaliza en `Isolate.run`, acepta mapas o listas crudas, traduce claves legadas (`comidas`, `despensa`, `perfil`, `pesos`, `plantillas`, `ayuno`, `vajilla`), elimina spreads crudos `...i` en normalizadores v3 para evitar fugas de alias camelCase y produce el mapa canónico compatible con v1/v2/v3.
 - `_tryRepairTruncatedJson` cierra cadenas sin terminar, descarta separadores huérfanos y equilibra llaves y corchetes en orden LIFO para rescatar respaldos cortados.
-- La restauración escribe por lotes con `txn.batch()` y `batch.commit(noResult: true)` usando `ConflictAlgorithm.replace`, dentro de una transacción con salvaguarda del estado previo.
+- `BackupSnapshotHelper.restoreSnapshot` ejecuta una única transacción con `txn.batch()` y `batch.commit(noResult: true)` (`ConflictAlgorithm.replace`): filtra columnas contra el esquema real, preserva `meal_images` en respaldos v1/v2 o reemplaza validando FK en v3 (saneando `id` vacíos), reconstruye `meal_items` bajo `foreign_keys = ON`, aplica invariante de fila única activa/por defecto en `fasting_logs` y `calibrated_dishware`, y puebla `pantry_items.search_text` mediante `TextNormalizer.buildPantrySearchText`.
 
 ### ADR-13 · Seguridad BYOK, custodia en hardware e identidad Android
 
 - `SecureStorageService` (`lib/core/services/storage/secure_storage_service.dart`) guarda claves de Gemini y USDA, modelo seleccionado, prompt maestro, metas diarias y modo de almacenamiento con `flutter_secure_storage` (`EncryptedSharedPreferences` en Android, Keychain en iOS). No existen claves embebidas en el código.
 - `EncryptedStorageAdapter` implementa `ISecureStoragePort`; `AccessibleStorageResolver` (`lib/core/services/storage/accessible_storage_resolver.dart`) resuelve directorios de exportación accesibles (`/Documents/FoodTracker`).
 - Android fija `applicationId` y `namespace` en `com.victorengineer.foodtracker`, usa un Keystore RSA 2048 permanente (`lib/assets/keystore/release.keystore`) y `useLegacyPackaging = false` para alineación de páginas de 16 KB; los accesos al Keystore tienen timeouts defensivos de 2 s con caída a SQLite local.
-- `AppConstants.appVersion` (`lib/core/constants/app_constants.dart`) lee `APP_VERSION` en compilación con valor por defecto `1.7.1`, en sintonía con `pubspec.yaml`.
+- `AppConstants.appVersion` (`lib/core/constants/app_constants.dart`) lee `APP_VERSION` en compilación con valor por defecto `1.8.1`, en sintonía con `pubspec.yaml`.
 
 ### ADR-14 · Localización bilingüe ES/EN 100 % Pure Dart
 
@@ -250,13 +251,16 @@ Las decisiones siguientes son las vigentes en `main`.
 
 - `AppShellView` (`lib/features/dashboard/app_shell.view.dart`) aloja `VeFloatingBottomDock` (`lib/core/ui/components/ve_floating_bottom_dock.dart`, 4 pestañas con `IndexedStack` perezoso).
 - `WavelogsBottomSheet` (`lib/features/dashboard/widgets/voice/wavelogs_bottom_sheet.dart`) usa `IVoiceAudioRecorder` (`lib/features/dashboard/services/voice_audio_recorder_service.dart`) conectado al canal nativo Android `VoiceRecorderHandler.kt` (`com.victorengineer.foodtracker/voice_recorder`, `MediaRecorder` AAC 16 kHz / 32 kbps, límite 180 s / 2 MB, permiso runtime `RECORD_AUDIO` y degradación limpia si se deniega).
-- **Arquitectura de pruebas y CI/CD:** las carpetas horizontales legadas fueron eliminadas; `test/` es ahora un espejo completo de `lib/` (`test/app/`, `test/core/{database,di,errors,models,services/*,ui}/`, `test/features/<slice>/{controllers,models,services,screens,widgets}/`, `test/l10n/`, `test/support/`), con `101` archivos `*_test.dart` en `test/` + `7` suites Canonical Triad co-localizadas en `lib/features/*/*_test.dart` (`872/872 PASS` en CI).
+- **Arquitectura de pruebas y CI/CD:** las carpetas horizontales legadas fueron eliminadas; `test/` es ahora un espejo completo de `lib/` (`test/app/`, `test/core/{database,di,errors,models,services/*,ui}/`, `test/features/<slice>/{controllers,models,services,screens,widgets}/`, `test/l10n/`, `test/support/`), junto con las `7` suites Canonical Triad co-localizadas en `lib/features/*/*_test.dart` (`911/911 PASS` en CI en `v1.8.1`).
 
-### ADR-22 · SQLite v5, persistencia multi-imagen y precisión de inferencia
+### ADR-22 · SQLite v6, persistencia multi-imagen, mantenimiento WAL y precisión de inferencia
 
-- `DatabaseConnectionFactory` abre SQLite en versión `5`: tabla `meal_images` (`ON DELETE CASCADE`, índice `(meal_id, sort_order)`), columna `meals.date_key` indexada, `analysis_queue` integrada en `DatabaseSchema` con `extra_image_paths` e índice `(status, created_at)`, índices `idx_meals_image_path`, `idx_pantry_barcode`, `idx_pantry_brand` e `idx_fasting_logs_active`, migraciones parciales seguras (`_tableExists`), escapado `LIKE` (`ESCAPE '\'`) en `PantryDao` y caché `Expando` de columnas (sin cachear tablas vacías).
-- `DataBackupController.restoreBackup` filtra columnas contra el esquema real y preserva filas `meal_images` ante `ConflictAlgorithm.replace` con `foreign_keys = ON`.
-- `AnalysisQueueService` guarda los 2–3 ángulos en disco antes de invocar la IA, localiza todas sus etapas vía `AppLocalizations`, reanuda desde disco, actualiza el ángulo principal a `1024 px` en platos `complex`/`extreme` e inyecta contexto de `CorrectionMemoryService` (`SharedPreferences`, LRU 20 sanitizado). `MealDetailView` integra `MealReasoningSection` (`MealTelemetry.parse`, `MealAiValidationChips`, `MealReasoningCard` colapsable y `AtwaterValidator.validateItems`) y difiere `recordCorrection` hasta `_saveMeal()`.
+- `DatabaseConnectionFactory` abre SQLite en versión `6` con `PRAGMA busy_timeout = 5000;`: tabla `meal_images` (`ON DELETE CASCADE`, índice `(meal_id, sort_order)`), columna `meals.date_key` indexada, `analysis_queue` integrada en `DatabaseSchema` con `extra_image_paths` e índice `(status, created_at)`, columna `pantry_items.search_text` con backfill e índice `idx_pantry_search_text`, índices únicos parciales `idx_fasting_logs_single_active` e `idx_dishware_single_default` (con deduplicación previa y guardas de existencia en `FastingDao`/`DishwareDao`), migraciones parciales seguras (`_tableExists`), escapado `LIKE` (`ESCAPE '\'`) en `PantryDao` y caché `Expando` de columnas (sin cachear tablas vacías). Total: 10 tablas y 21 índices.
+- `TextNormalizer` (`lib/core/utils/text_normalizer.dart`) normaliza tildes/diacríticos y tokeniza búsquedas locales en `PantryDao` y en `BackupSnapshotHelper.restoreSnapshot`. `MealDao.getDailyMacroAggregates(start, end)` entrega agregados diarios `DailyMacroAggregate` (`lib/core/models/daily_macro_aggregate.dart`) con rangos seguros ante cambios de horario (DST) y `getMealsOlderThanWithImages` incluye filas huérfanas de `meal_images` (`OR EXISTS`).
+- `DatabaseMaintenanceHelper` (`lib/core/database/daos/database_maintenance_helper.dart`) ejecuta `wal_checkpoint(TRUNCATE)` antes y después de `VACUUM`, `PRAGMA optimize` y `PRAGMA quick_check`; `DatabaseMaintenanceCard` muestra pills de tamaño WAL e integridad y un botón para limpiar `CorrectionMemoryService`.
+- `IVisionModelProvider`, `IAiVisionPort` y `GeminiAiVisionAdapter` exponen `bool highDetail = false` para evitar doble recompresión `768 <-> 1024 px` en `AnalysisQueueService` (que conserva `rawImageBytes` tras `waitingConfirmation`, valida estado en `confirmAndAnalyze` y limpia buffers en `catch`/`dismissTask`). `GeminiResilienceHelper.multiAngleFrameLabel` intercala etiquetas posicionales antes de cada ángulo en `GeminiVisionService` y `OpenAiCompatibleVisionService`.
+- `AnalysisQueueService` y `MealDetailActions` consumen `DatabaseService.instance.getRelevantPantryPromptContext(contextHint: ...)` para priorizar ítems de despensa coincidentes con la comida actual. `MealBreakdownCodec` (`lib/features/food_entry/models/meal_breakdown_codec.dart`) centraliza codificación/decodificación de `aiBreakdownJson` con paridad total respecto a `MealTelemetry.parse`.
+- `AnalysisQueueService` guarda los 2–3 ángulos en disco antes de invocar la IA y localiza todas sus etapas vía `AppLocalizations`. `MealDetailView` integra `MealReasoningSection` (`MealTelemetry.parse`, `MealAiValidationChips`, `MealReasoningCard` colapsable y `AtwaterValidator.validateItems`), `MealAiReanalyzeButton` (reanálisis estándar y HD) y difiere `recordCorrection` hasta `_saveMeal()`.
 - `MealImageCard` y `FoodImageViewerScreen` renderizan carrusel `PageView` con badge `1/3` y `TransformationController` con bloqueo de scroll cuando el zoom supera `1.01`.
 
 ## Flujos clave

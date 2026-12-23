@@ -16,22 +16,22 @@ Documentos relacionados: [Arquitectura](./architecture.md) · [Sistema de Diseñ
 
 ## Índice
 
-- [Persistencia Local SQLite v5 y Puertos](./api/sqlite_persistence.md)
+- [Persistencia Local SQLite v6 y Puertos](./api/sqlite_persistence.md)
 - [Gemini REST API y Decision Gate](./api/gemini_ai.md)
 - [Servicios Externos y Canales Nativos](./api/external_services.md)
 
 ## Dominios
 
-### Persistencia Local SQLite v5 y Puertos
+### Persistencia Local SQLite v6 y Puertos
 
-- [Persistencia Local SQLite v5 y Puertos](./api/sqlite_persistence.md): esquema relacional SQLite versión 5 con 10 tablas (`meal_images` y `analysis_queue` integradas), 18 índices, `date_key`, escapado `LIKE`, caché `Expando` y pragmas `journal_mode = WAL`, `synchronous = NORMAL` y `foreign_keys = ON`.
-- Migraciones incrementales (`oldVersion < 2`, `< 3`, `< 4`, `< 5`), modelos de dominio inmutables (`MealImage` incluido) y los 5 puertos hexagonales con sus adaptadores.
-- Contratos internos de claves seguras, respaldo JSON local y localización.
+- [Persistencia Local SQLite v6 y Puertos](./api/sqlite_persistence.md): esquema relacional SQLite versión 6 con 10 tablas (`meal_images` y `analysis_queue` integradas), 21 índices (incluyendo `idx_pantry_search_text` y 2 índices únicos parciales), `date_key`, `search_text`, `PRAGMA busy_timeout = 5000`, `DailyMacroAggregate`, mantenimiento WAL (`DatabaseMaintenanceHelper`), Backup v3 de 8 tablas y pragmas `journal_mode = WAL`, `synchronous = NORMAL` y `foreign_keys = ON`.
+- Migraciones incrementales (`oldVersion < 2` hasta `< 6`), modelos de dominio inmutables (`MealImage`, `DailyMacroAggregate`, `BackupMetadata` v3) y los 5 puertos hexagonales (`highDetail` en `IAiVisionPort`).
+- Contratos internos de claves seguras, respaldo JSON v3 y localización.
 
 ### Gemini REST API y Decision Gate
 
 - [Gemini REST API y Decision Gate](./api/gemini_ai.md): cliente `GeminiRestClient` sobre `https://generativelanguage.googleapis.com/v1beta` con streaming SSE y respaldo unario.
-- Decision Gate con `gemini-decision-2` (solo Gemini en modo `AUTO`), caché LRU local + caché remota consciente de modelo, telemetría de tokens cacheados y flujos multimodales (foto, voz, sustitución y multiángulo).
+- Decision Gate con `gemini-decision-2` (solo Gemini en modo `AUTO`), `highDetail` sin doble recompresión, etiquetas posicionales multiángulo (`multiAngleFrameLabel`), `MealBreakdownCodec`, `CorrectionMemoryService` y ranking de despensa (`getRelevantPantryPromptContext`).
 - Proveedores BYOK compatibles con OpenAI (`OpenRouter`, `OpenCode Go` y `OpenCode API`) vía `OpenAiCompatibleRestClient`.
 - Cola de análisis `AnalysisQueueService`, resiliencia con hasta 3 intentos y asesor longitudinal de patrones.
 

@@ -14,14 +14,28 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ## [Unreleased]
 
+- Sin cambios pendientes.
+
+## [1.8.1] - 2026-12-23
+
 ### Added
+- **SQLite v6, búsqueda sin tildes y mantenimiento WAL (#35, PR #38):** `PRAGMA busy_timeout = 5000`, `TextNormalizer` (`lib/core/utils/text_normalizer.dart`), columna `pantry_items.search_text` con backfill e índice `idx_pantry_search_text`, índices únicos parciales `idx_fasting_logs_single_active` e `idx_dishware_single_default` (con deduplicación y guardas de existencia en `FastingDao`/`DishwareDao`), `DailyMacroAggregate` (`getDailyMacroAggregates` seguro ante DST), `DatabaseMaintenanceHelper` (`wal_checkpoint(TRUNCATE)` pre y post-`VACUUM`, `PRAGMA optimize`, `runQuickCheck()` y tamaño WAL) y `getRelevantPantryPromptContext({contextHint})`.
+- **Backup v3 completo para las 8 tablas (#36, PR #39, PR #41):** `BackupSnapshotHelper` exporta y restaura `schema_version: 3` (`meals`, `meal_images`, `pantry_items`, `weight_logs`, `user_profile`, `fasting_logs`, `calibrated_dishware`, `meal_templates`), `BackupMetadata` añade 4 nuevos contadores opcionales y la restauración puebla `pantry_items.search_text`, valida claves foráneas en `meal_images`, reconstruye `meal_items` y preserva invariantes de fila única activa/por defecto.
+- **Reanálisis HD, etiquetas multiángulo y controles de salud BD (#37, PR #40, PR #41):** parámetro `bool highDetail = false` en `IVisionModelProvider`, `IAiVisionPort` y `GeminiAiVisionAdapter`; etiquetas posicionales `GeminiResilienceHelper.multiAngleFrameLabel` en `GeminiVisionService` y `OpenAiCompatibleVisionService`; `MealAiReanalyzeButton` (`Alta resolución` con contraste WCAG AA `#B91C1C`); `DatabaseMaintenanceCard` con pills `WAL`/integridad y botón para limpiar `CorrectionMemoryService`; 9 getters ES/EN nuevos.
 - **SQLite v5 y carrusel multi-imagen persistente (#25, PR #30):** tabla `meal_images` (`ON DELETE CASCADE`), `meals.date_key`, `analysis_queue` integrada en `DatabaseSchema` con `extra_image_paths`, 7 nuevos índices, escapado `LIKE` (`ESCAPE '\'`), caché `Expando` de columnas, hidratación por lotes y carrusel `PageView` con zoom seguro en `MealImageCard` / `FoodImageViewerScreen`.
 - **Precisión de inferencia IA (#26, PR #31, PR #32):** paridad real ES/EN de prompts (grasa oculta, porciones compartidas, anti-200 g, triangulación multiángulo sin doble conteo), telemetría `decisionGateFailOpen`/`Reason` con bypass de caché, `AtwaterValidator` informativo, `CorrectionMemoryService` (`SharedPreferences`, LRU 20 sanitizado), resolución adaptativa `1024 px` (`MEDIA_RESOLUTION_HIGH`) y `MealReasoningSection` / `MealReasoningCard` colapsable.
 - **Grabación de voz nativa Android y cola localizada (#27, PR #29, PR #32):** `VoiceRecorderHandler.kt` (`com.victorengineer.foodtracker/voice_recorder`, `MediaRecorder` AAC 16 kHz / 32 kbps, límite 180 s / 2 MB, `RECORD_AUDIO` en manifest y `release.yml`), 23 getters bilingües ES/EN y cableado completo en `AnalysisQueueService`.
 
 ### Changed
-- **Espejo completo de `test/` Hexagonal/VSA (#28, PR #33):** eliminadas las 5 carpetas heredadas (`controllers/`, `screens/`, `models/`, `services/`, `widgets/`) migrando los `103` archivos `.dart` (`101` `*_test.dart` + `2` support) a `test/app/`, `test/core/`, `test/features/<slice>/`, `test/l10n/` y `test/support/` (`872/872 PASS` en CI).
-- **Respaldo y poda multi-imagen (PR #30, PR #32):** `DataBackupController.restoreBackup` preserva filas `meal_images` y filtra columnas pre-v5; `MealController.deleteMeal` e `ImageProcessingService.pruneOldMealPhotos` eliminan todos los ángulos (`allImagePaths`).
+- **Eliminación de doble recompresión y cableado cross-slice (#37, PR #40, PR #41):** `AnalysisQueueService` evita doble recompresión `768 <-> 1024 px`, conserva `rawImageBytes` durante `waitingConfirmation`, valida estado en `confirmAndAnalyze`, limpia buffers en `catch`/`dismissTask` y usa `getRelevantPantryPromptContext(contextHint: ...)` junto a `MealDetailActions`.
+- **Extracción de `MealBreakdownCodec` (#37, PR #40):** `meal.dart` reducido a `241 LoC` con paridad total respecto a `MealTelemetry.parse` (alias `reasoning` y `rawJson` anidado).
+- **Normalizador Backup v3 endurecido (#36, PR #39):** eliminado spread crudo `...i` en normalizadores v3 de `BackupNormalizer` evitando fugas de alias camelCase; compatibilidad total v1/v2/v3.
+- **Espejo completo de `test/` Hexagonal/VSA (#28, PR #33):** eliminadas las 5 carpetas heredadas (`controllers/`, `screens/`, `models/`, `services/`, `widgets/`) migrando los `103` archivos `.dart` a `test/app/`, `test/core/`, `test/features/<slice>/`, `test/l10n/` y `test/support/` (`911/911 PASS` en CI en `v1.8.1`).
+- **Versión:** consolidado todo el ciclo `v1.8.0` + `v1.8.1` directamente en `1.8.1` (`pubspec.yaml`, `package.json` y `AppConstants.appVersion`).
+
+### Fixed
+- **Poda de imágenes huérfanas y respaldo multi-imagen (PR #30, PR #32, PR #38):** `MealDao.getMealsOlderThanWithImages` incluye referencias huérfanas en `meal_images` (`OR EXISTS`); `MealController.deleteMeal` e `ImageProcessingService.pruneOldMealPhotos` eliminan todos los ángulos (`allImagePaths`); `BackupSnapshotHelper.restoreSnapshot` sanea `meal_images.id` vacíos.
+- **Correcciones de estabilidad en pruebas (PR #40):** sustituido `pumpAndSettle()` por `pump()` en `food_entry_widgets_test.dart` mientras gira `VeLoadingRing`.
 
 ## [1.7.1] - 2026-12-23
 
