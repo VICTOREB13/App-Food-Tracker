@@ -96,6 +96,8 @@ class DatabaseMaintenanceCard extends StatelessWidget {
                     ),
                     child: Text(
                       '${l10n.dbWalLabel}: ${stats['wal_size_kb']} KB',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: AppTypography.body(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,

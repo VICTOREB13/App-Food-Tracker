@@ -35,7 +35,7 @@ class MealAiReanalyzeButton extends StatelessWidget {
         style: AppTypography.body(fontSize: 13, fontWeight: FontWeight.w600),
       ),
       style: OutlinedButton.styleFrom(
-        foregroundColor: AppColors.primary,
+        foregroundColor: AppColors.textForAccent(context, AppColors.primary),
         side: const BorderSide(color: AppColors.primary),
         minimumSize: hasHighDetail ? const Size(0, 48) : const Size.fromHeight(44),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),

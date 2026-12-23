@@ -236,7 +236,7 @@ class AnalysisQueueService extends ChangeNotifier {
       await NotificationService.instance.showMealAnalysisCompleted(mealName: meal.name, calories: meal.calories);
       await _refreshControllers();
     } catch (e) {
-      task.rawImageBytes = null;
+      task.rawImageBytes = null; task.extraFrameBytes = null;
       task.status = AnalysisStatus.failed;
       task.error = AiErrorMapper.userFriendlyErrorMessage(e, providerName: activeProvider.displayName);
       await _updateProgress(task, task.progress, l10n.queueFailed);
@@ -250,7 +250,7 @@ class AnalysisQueueService extends ChangeNotifier {
 
   Future<void> confirmAndAnalyze(String taskId) async {
     final task = _findTask(taskId);
-    if (task == null) return;
+    if (task == null || task.status != AnalysisStatus.waitingConfirmation) return;
     task.forceAnalyze = true;
     task.status = AnalysisStatus.queued;
     await _updateProgress(task, 0.45, AnalysisQueueContextHelper.currentL10n().queueResuming);

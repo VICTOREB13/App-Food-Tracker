@@ -110,7 +110,11 @@ void main() {
       tempDir = await Directory.systemTemp.createTemp('queue_hd_test_');
       db = await databaseFactoryFfi.openDatabase(
         inMemoryDatabasePath,
-        options: OpenDatabaseOptions(version: 1, onCreate: (d, _) => DatabaseSchema.createAllTables(d)),
+        options: OpenDatabaseOptions(
+          version: 1,
+          singleInstance: false,
+          onCreate: (d, _) => DatabaseSchema.createAllTables(d),
+        ),
       );
       DatabaseService.instance.setDatabaseForTesting(db);
       FoodEntryController.resetInstance();
@@ -141,7 +145,6 @@ void main() {
       SettingsProfileController.resetInstance();
       FoodEntryController.resetInstance();
       DashboardController.resetInstance();
-      await db.close();
       await DatabaseService.instance.closeForTesting();
       if (await tempDir.exists()) await tempDir.delete(recursive: true);
     });
