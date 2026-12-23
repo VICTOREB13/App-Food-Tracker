@@ -22,50 +22,44 @@ class MealMicronutrientChipsRow extends StatelessWidget {
     }
 
     final l10n = AppLocalizations.of(context);
-    final isDark = AppColors.isDark(context);
+    final fiberColor = AppColors.textForAccent(context, AppColors.protein);
+    final sodiumColor = AppColors.textForAccent(context, AppColors.carbs);
+    final sugarColor = AppColors.textForAccent(context, AppColors.portion);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF18181B) : const Color(0xFFF4F4F5),
+        color: AppColors.surfaceSubtle(context),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
           color: AppColors.border(context),
         ),
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 6,
+        alignment: WrapAlignment.spaceAround,
         children: [
           _buildPill(
             context,
             icon: Icons.grass_rounded,
             label: l10n.fiber,
             value: '${fiber.toStringAsFixed(1)}g',
-            color: const Color(0xFF10B981),
-          ),
-          Container(
-            width: 1,
-            height: 20,
-            color: AppColors.border(context),
+            color: fiberColor,
           ),
           _buildPill(
             context,
             icon: Icons.grain_rounded,
             label: l10n.sodium,
             value: '${sodium.toStringAsFixed(0)}mg',
-            color: const Color(0xFFF59E0B),
-          ),
-          Container(
-            width: 1,
-            height: 20,
-            color: AppColors.border(context),
+            color: sodiumColor,
           ),
           _buildPill(
             context,
             icon: Icons.cookie_outlined,
             label: l10n.sugar,
             value: '${sugar.toStringAsFixed(1)}g',
-            color: const Color(0xFFEC4899),
+            color: sugarColor,
           ),
         ],
       ),
@@ -94,7 +88,7 @@ class MealMicronutrientChipsRow extends StatelessWidget {
         ),
         Text(
           value,
-          style: AppTypography.body(
+          style: AppTypography.numeric(
             fontSize: 11,
             fontWeight: FontWeight.w700,
             color: AppColors.textPrimary(context),

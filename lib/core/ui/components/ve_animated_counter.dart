@@ -26,7 +26,7 @@ class VeAnimatedCounter extends StatelessWidget {
       builder: (context, animValue, child) {
         final text = formatter != null
             ? formatter!(animValue)
-            : animValue.toInt().toString();
+            : animValue.round().toString();
         return Text(text, style: style);
       },
     );

@@ -46,6 +46,10 @@ class WeightTrendBentoCard extends StatelessWidget {
       trendColor = AppColors.textSecondary(context);
     }
 
+    final trendTextColor = delta == null
+        ? AppColors.textSecondary(context)
+        : AppColors.textForAccent(context, trendColor);
+
     return VeCard(
       padding: const EdgeInsets.all(18),
       child: Column(
@@ -68,31 +72,37 @@ class WeightTrendBentoCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 10),
-              Text(
-                l10n.weightTrendHeader,
-                style: AppTypography.body(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1.0,
-                  color: AppColors.textSecondary(context),
+              Flexible(
+                child: Text(
+                  l10n.weightTrendHeader,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.body(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.0,
+                    color: AppColors.textSecondary(context),
+                  ),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 16),
 
-          // Primary Stats Row
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
+          // Primary Stats (wraps cleanly at 320 dp)
+          Wrap(
+            spacing: 16,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.end,
             children: [
-              // Current Weight
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
                     l10n.currentWeightHeader,
                     style: AppTypography.body(
-                      fontSize: 10,
+                      fontSize: 11,
                       fontWeight: FontWeight.w600,
                       letterSpacing: 0.5,
                       color: AppColors.textSecondary(context),
@@ -100,6 +110,7 @@ class WeightTrendBentoCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Row(
+                    mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.baseline,
                     textBaseline: TextBaseline.alphabetic,
                     children: [
@@ -107,7 +118,7 @@ class WeightTrendBentoCard extends StatelessWidget {
                         currentWeight != null
                             ? currentWeight.toStringAsFixed(1)
                             : '--',
-                        style: AppTypography.display(
+                        style: AppTypography.numeric(
                           fontSize: 28,
                           fontWeight: FontWeight.w800,
                           color: AppColors.textPrimary(context),
@@ -127,17 +138,15 @@ class WeightTrendBentoCard extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(width: 24),
-
-              // Start Weight (if >= 2 logs)
-              if (startWeight != null && sorted.length >= 2) ...[
+              if (startWeight != null && sorted.length >= 2)
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
                       l10n.startWeightHeader,
                       style: AppTypography.body(
-                        fontSize: 10,
+                        fontSize: 11,
                         fontWeight: FontWeight.w600,
                         letterSpacing: 0.5,
                         color: AppColors.textSecondary(context),
@@ -146,7 +155,7 @@ class WeightTrendBentoCard extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       '${startWeight.toStringAsFixed(1)} kg',
-                      style: AppTypography.display(
+                      style: AppTypography.numeric(
                         fontSize: 18,
                         fontWeight: FontWeight.w700,
                         color: AppColors.textSecondary(context),
@@ -154,11 +163,7 @@ class WeightTrendBentoCard extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(width: 24),
-              ],
-
-              // Net Delta
-              if (delta != null) ...[
+              if (delta != null)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                   decoration: BoxDecoration(
@@ -168,45 +173,65 @@ class WeightTrendBentoCard extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(trendIcon, size: 16, color: trendColor),
+                      Icon(trendIcon, size: 16, color: trendTextColor),
                       const SizedBox(width: 4),
                       Text(
                         '${delta >= 0 ? '+' : ''}${delta.toStringAsFixed(1)} kg',
-                        style: AppTypography.display(
+                        style: AppTypography.numeric(
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
-                          color: trendColor,
+                          color: trendTextColor,
                         ),
                       ),
                     ],
                   ),
                 ),
-              ],
             ],
           ),
           const SizedBox(height: 16),
 
           // CustomPainter Chart Container
-          SizedBox(
-            height: 170,
-            width: double.infinity,
-            child: CustomPaint(
-              painter: WeightLineChartPainter(
-                logs: logs,
-                lineColor: AppColors.primary,
-                gradientColor: AppColors.primary,
-                gridColor: AppColors.border(context),
-                labelStyle: AppTypography.body(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.textSecondary(context),
+          Semantics(
+            label: _buildChartSemanticsLabel(l10n, currentWeight, startWeight, delta),
+            child: RepaintBoundary(
+              child: SizedBox(
+                height: 170,
+                width: double.infinity,
+                child: CustomPaint(
+                  painter: WeightLineChartPainter(
+                    logs: logs,
+                    lineColor: AppColors.primary,
+                    gradientColor: AppColors.primary,
+                    gridColor: AppColors.border(context),
+                    labelStyle: AppTypography.numeric(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.textSecondary(context),
+                    ),
+                    emptyPlaceholderText: l10n.noWeightLogsInRange,
+                  ),
                 ),
-                emptyPlaceholderText: l10n.noWeightLogsInRange,
               ),
             ),
           ),
         ],
       ),
     );
+  }
+
+  String _buildChartSemanticsLabel(
+    AppLocalizations l10n,
+    double? currentWeight,
+    double? startWeight,
+    double? delta,
+  ) {
+    if (currentWeight == null) {
+      return '${l10n.weightTrendHeader}: ${l10n.noWeightLogsInRange}';
+    }
+    if (startWeight != null && delta != null) {
+      final sign = delta >= 0 ? '+' : '';
+      return '${l10n.weightTrendHeader}: ${currentWeight.toStringAsFixed(1)} kg, ${l10n.startWeightHeader} ${startWeight.toStringAsFixed(1)} kg ($sign${delta.toStringAsFixed(1)} kg)';
+    }
+    return '${l10n.weightTrendHeader}: ${currentWeight.toStringAsFixed(1)} kg';
   }
 }

@@ -27,40 +27,50 @@ class MealTileCard extends StatelessWidget {
         '${meal.carbs.toStringAsFixed(0)}g C · '
         '${meal.fat.toStringAsFixed(0)}g $fatUnit';
     final notes = meal.notes?.trim() ?? '';
-    final hasImage = meal.imagePath != null &&
-        meal.imagePath!.isNotEmpty &&
-        File(meal.imagePath!).existsSync();
+    final imagePath = meal.imagePath?.trim() ?? '';
+    final hasImagePath = imagePath.isNotEmpty;
+    final borderRadius = BorderRadius.circular(12);
 
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          decoration: BoxDecoration(
-            color: AppColors.surfaceSubtle(context),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppColors.border(context)),
-          ),
-          child: IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Container(width: 4, color: style.accent),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+    return DecoratedBox(
+      decoration: BoxDecoration(borderRadius: borderRadius),
+      child: Material(
+        color: AppColors.surface(context),
+        borderRadius: borderRadius,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: borderRadius,
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: borderRadius,
+              border: Border.all(color: AppColors.border(context)),
+            ),
+            child: ClipRRect(
+              borderRadius: borderRadius,
+              child: Stack(
+                children: [
+                  Positioned(
+                    left: 0,
+                    top: 0,
+                    bottom: 0,
+                    width: 4,
+                    child: ColoredBox(color: style.accent),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 8, 10, 8),
                     child: Row(
                       children: [
-                        if (hasImage)
+                        if (hasImagePath)
                           ClipRRect(
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: borderRadius,
                             child: Image.file(
-                              File(meal.imagePath!),
+                              File(imagePath),
                               width: 52,
                               height: 52,
+                              cacheWidth: 156,
                               fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => _buildFallbackIcon(style),
+                              errorBuilder: (_, __, ___) =>
+                                  _buildFallbackIcon(style),
                             ),
                           )
                         else
@@ -128,8 +138,8 @@ class MealTileCard extends StatelessWidget {
                       ],
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

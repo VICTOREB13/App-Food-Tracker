@@ -49,40 +49,56 @@ class _VeBounceableState extends State<VeBounceable>
   }
 
   void _onTapDown(TapDownDetails details) {
-    if (widget.onTap != null) {
+    if (widget.onTap != null && !MediaQuery.disableAnimationsOf(context)) {
       _controller.forward();
     }
   }
 
   void _onTapUp(TapUpDetails details) {
     if (widget.onTap != null) {
-      _controller.reverse();
+      if (MediaQuery.disableAnimationsOf(context)) {
+        if (_controller.value != 0.0) _controller.reset();
+      } else {
+        _controller.reverse();
+      }
       widget.onTap!();
     }
   }
 
   void _onTapCancel() {
     if (widget.onTap != null) {
-      _controller.reverse();
+      if (MediaQuery.disableAnimationsOf(context)) {
+        if (_controller.value != 0.0) _controller.reset();
+      } else {
+        _controller.reverse();
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return MouseRegion(
-      cursor: widget.onTap != null ? SystemMouseCursors.click : MouseCursor.defer,
-      child: GestureDetector(
-        behavior: widget.behavior,
-        onTapDown: _onTapDown,
-        onTapUp: _onTapUp,
-        onTapCancel: _onTapCancel,
-        child: AnimatedBuilder(
-          animation: _scaleAnimation,
-          builder: (context, child) => Transform.scale(
-            scale: _scaleAnimation.value,
-            child: child,
-          ),
-          child: widget.child,
+    final isInteractive = widget.onTap != null;
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    return Semantics(
+      button: isInteractive,
+      enabled: isInteractive,
+      child: MouseRegion(
+        cursor: isInteractive ? SystemMouseCursors.click : MouseCursor.defer,
+        child: GestureDetector(
+          behavior: widget.behavior,
+          onTapDown: _onTapDown,
+          onTapUp: _onTapUp,
+          onTapCancel: _onTapCancel,
+          child: disableAnimations
+              ? widget.child
+              : AnimatedBuilder(
+                  animation: _scaleAnimation,
+                  builder: (context, child) => Transform.scale(
+                    scale: _scaleAnimation.value,
+                    child: child,
+                  ),
+                  child: widget.child,
+                ),
         ),
       ),
     );

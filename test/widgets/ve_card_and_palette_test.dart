@@ -75,6 +75,55 @@ void main() {
       expect(decoration.color, const Color(0xFF121215));
       expect((decoration.border as Border).top.color, const Color(0xFF27272A));
     });
+
+    testWidgets('tappable VeCard paints surface on Material and preserves ripple', (tester) async {
+      var tapped = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Scaffold(
+            body: VeCard(
+              onTap: () => tapped = true,
+              child: const Text('Tap me'),
+            ),
+          ),
+        ),
+      );
+
+      final material = tester.widget<Material>(
+        find.descendant(
+          of: find.byType(VeCard),
+          matching: find.byType(Material),
+        ),
+      );
+      expect(material.color, const Color(0xFFFFFFFF));
+
+      final container = tester.widget<Container>(
+        find.descendant(
+          of: find.byType(InkWell),
+          matching: find.byType(Container),
+        ),
+      );
+      final decoration = container.decoration as BoxDecoration;
+      expect(decoration.color, isNull);
+      expect((decoration.border as Border).top.color, const Color(0xFFE4E4E7));
+
+      final outerBox = tester.widget<DecoratedBox>(
+        find
+            .descendant(
+              of: find.byType(VeCard),
+              matching: find.byType(DecoratedBox),
+            )
+            .first,
+      );
+      final outerDecoration = outerBox.decoration as BoxDecoration;
+      expect(outerDecoration.color, isNull);
+      expect(outerDecoration.boxShadow, isNotNull);
+
+      await tester.tap(find.text('Tap me'));
+      await tester.pump();
+      expect(tapped, isTrue);
+    });
   });
 
   group('MealAccentPalette tests', () {

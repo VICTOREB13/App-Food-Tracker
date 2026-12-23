@@ -33,8 +33,8 @@ class FoodImageViewerScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final file = File(imagePath);
-    final exists = file.existsSync();
+    final path = imagePath.trim();
+    final hasPath = path.isNotEmpty;
     final displayName = (dishName != null && dishName!.trim().isNotEmpty)
         ? dishName!.trim()
         : l10n.inspectDishTitle;
@@ -46,16 +46,17 @@ class FoodImageViewerScreen extends StatelessWidget {
           children: [
             // Interactive Pan & Zoom Area
             Positioned.fill(
-              child: exists
+              child: hasPath
                   ? InteractiveViewer(
                       minScale: 0.5,
                       maxScale: 5.0,
                       clipBehavior: Clip.none,
                       child: Center(
                         child: Hero(
-                          tag: 'meal_image_inspect_$imagePath',
+                          tag: 'meal_image_inspect_$path',
                           child: Image.file(
-                            file,
+                            File(path),
+                            cacheWidth: 1600,
                             fit: BoxFit.contain,
                             errorBuilder: (_, __, ___) => _buildErrorWidget(context),
                           ),

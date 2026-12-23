@@ -1,7 +1,8 @@
 import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
-import 'package:food_tracker/features/biometrics_weight/models/weight_log.dart';
+import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
+import 'package:food_tracker/features/biometrics_weight/models/weight_log.dart';
 import 'weight_chart_render_utils.dart';
 
 /// Hardware-accelerated CustomPainter for smooth 60/120 FPS weight trend visualization.
@@ -10,7 +11,7 @@ class WeightLineChartPainter extends CustomPainter {
   final Color lineColor;
   final Color gradientColor;
   final Color gridColor;
-  final TextStyle labelStyle;
+  final TextStyle? labelStyle;
   final String? emptyPlaceholderText;
 
   const WeightLineChartPainter({
@@ -18,20 +19,30 @@ class WeightLineChartPainter extends CustomPainter {
     this.lineColor = AppColors.primary,
     this.gradientColor = AppColors.primary,
     this.gridColor = const Color(0xFF27272A),
-    this.labelStyle = const TextStyle(fontSize: 10, color: Color(0xFFA1A1AA), fontWeight: FontWeight.w500),
+    this.labelStyle,
     this.emptyPlaceholderText,
   });
+
+  TextStyle get _effectiveLabelStyle =>
+      labelStyle ??
+      AppTypography.numeric(
+        fontSize: 10,
+        color: const Color(0xFFA1A1AA),
+        fontWeight: FontWeight.w500,
+      );
 
   @override
   void paint(Canvas canvas, Size size) {
     if (size.width <= 0 || size.height <= 0) return;
+
+    final effectiveStyle = _effectiveLabelStyle;
 
     // Edge Case: 0 logs (draws subtle empty placeholder/text)
     if (logs.isEmpty) {
       WeightChartRenderUtils.paintEmptyState(
         canvas,
         size,
-        labelStyle,
+        effectiveStyle,
         placeholderText: emptyPlaceholderText,
       );
       return;
@@ -45,24 +56,19 @@ class WeightLineChartPainter extends CustomPainter {
         log: logs.first,
         lineColor: lineColor,
         gridColor: gridColor,
-        labelStyle: labelStyle,
+        labelStyle: effectiveStyle,
       );
       return;
     }
 
     // Standard Case: 2+ logs (smooth cubic Bézier trend chart)
-    _paintMultiLogChart(canvas, size);
+    _paintMultiLogChart(canvas, size, effectiveStyle);
   }
 
-  void _paintMultiLogChart(Canvas canvas, Size size) {
-    const paddingLeft = 44.0;
+  void _paintMultiLogChart(Canvas canvas, Size size, TextStyle effectiveStyle) {
     const paddingRight = 16.0;
     const paddingTop = 18.0;
     const paddingBottom = 24.0;
-
-    final chartWidth = size.width - paddingLeft - paddingRight;
-    final chartHeight = size.height - paddingTop - paddingBottom;
-    if (chartWidth <= 0 || chartHeight <= 0) return;
 
     // Sort ascending by date to guarantee chronological monotonicity
     final sorted = List<WeightLog>.from(logs)
@@ -85,20 +91,37 @@ class WeightLineChartPainter extends CustomPainter {
       maxWeight = maxWeight + pad;
     }
 
+    // Measure Y-axis label widths dynamically so 100.0+ kg never clips
+    final yLevels = [maxWeight, (minWeight + maxWeight) / 2, minWeight];
+    final yPainters = <TextPainter>[];
+    double maxLabelWidth = 0.0;
+    for (final level in yLevels) {
+      final painter = TextPainter(
+        text: TextSpan(text: '${level.toStringAsFixed(1)} kg', style: effectiveStyle),
+        textAlign: TextAlign.right,
+        textDirection: TextDirection.ltr,
+      )..layout();
+      if (painter.width > maxLabelWidth) maxLabelWidth = painter.width;
+      yPainters.add(painter);
+    }
+
+    final paddingLeft = (maxLabelWidth + 8.0).clamp(44.0, 60.0);
+    final chartWidth = size.width - paddingLeft - paddingRight;
+    final chartHeight = size.height - paddingTop - paddingBottom;
+    if (chartWidth <= 0 || chartHeight <= 0) return;
+
     final weightRange = maxWeight - minWeight;
 
     // Draw horizontal grid lines and Y-axis labels at min, mid, and max
     final gridPaint = Paint()..color = gridColor.withValues(alpha: 0.5)..strokeWidth = 1.0..style = PaintingStyle.stroke;
-    for (final level in [maxWeight, (minWeight + maxWeight) / 2, minWeight]) {
-      final yFraction = (level - minWeight) / weightRange;
+    for (int i = 0; i < yLevels.length; i++) {
+      final yFraction = (yLevels[i] - minWeight) / weightRange;
       final yPos = paddingTop + chartHeight * (1.0 - yFraction);
       canvas.drawLine(Offset(paddingLeft, yPos), Offset(size.width - paddingRight, yPos), gridPaint);
 
-      final textPainter = TextPainter(
-        text: TextSpan(text: '${level.toStringAsFixed(1)} kg', style: labelStyle),
-        textAlign: TextAlign.right, textDirection: TextDirection.ltr,
-      )..layout();
-      textPainter.paint(canvas, Offset(paddingLeft - textPainter.width - 4, yPos - (textPainter.height / 2)));
+      final textPainter = yPainters[i];
+      final labelX = math.max(0.0, paddingLeft - textPainter.width - 4);
+      textPainter.paint(canvas, Offset(labelX, yPos - (textPainter.height / 2)));
     }
 
     // Map log points to canvas coordinates
@@ -166,10 +189,10 @@ class WeightLineChartPainter extends CustomPainter {
     final firstDateStr = '${sorted.first.date.day.toString().padLeft(2, '0')}/${sorted.first.date.month.toString().padLeft(2, '0')}';
     final lastDateStr = '${sorted.last.date.day.toString().padLeft(2, '0')}/${sorted.last.date.month.toString().padLeft(2, '0')}';
 
-    final firstDatePainter = TextPainter(text: TextSpan(text: firstDateStr, style: labelStyle), textAlign: TextAlign.left, textDirection: TextDirection.ltr)..layout();
+    final firstDatePainter = TextPainter(text: TextSpan(text: firstDateStr, style: effectiveStyle), textAlign: TextAlign.left, textDirection: TextDirection.ltr)..layout();
     firstDatePainter.paint(canvas, Offset(points.first.dx, baselineY + 6));
 
-    final lastDatePainter = TextPainter(text: TextSpan(text: lastDateStr, style: labelStyle), textAlign: TextAlign.right, textDirection: TextDirection.ltr)..layout();
+    final lastDatePainter = TextPainter(text: TextSpan(text: lastDateStr, style: effectiveStyle), textAlign: TextAlign.right, textDirection: TextDirection.ltr)..layout();
     lastDatePainter.paint(canvas, Offset(points.last.dx - lastDatePainter.width, baselineY + 6));
   }
 

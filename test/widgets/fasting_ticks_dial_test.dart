@@ -8,8 +8,8 @@ void main() {
     testWidgets('renders inactive 0% state in light and dark themes', (tester) async {
       for (final theme in [AppTheme.lightTheme, AppTheme.darkTheme]) {
         final expectedMuted = theme.brightness == Brightness.dark
-            ? const Color(0xFF71717A)
-            : const Color(0xFFA1A1AA);
+            ? const Color(0xFF94949E)
+            : const Color(0xFF52525B);
 
         await tester.pumpWidget(
           MaterialApp(

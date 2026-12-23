@@ -41,81 +41,14 @@ class _DishwareSettingsScreenState extends State<DishwareSettingsScreen> {
   }
 
   Future<void> _showAddEditDialog([CalibratedDishware? existing]) async {
-    final nameCtrl = TextEditingController(text: existing?.name ?? '');
-    final diameterCtrl = TextEditingController(text: existing != null ? existing.diameterCm.toStringAsFixed(1) : '26.0');
-    final depthCtrl = TextEditingController(text: existing != null ? existing.depthCm.toStringAsFixed(1) : '2.5');
-    bool isDefault = existing?.isDefault ?? (_dishwareList.isEmpty);
-
-    final l10n = AppLocalizations.of(context);
     final saved = await showDialog<bool>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDlgState) => AlertDialog(
-          backgroundColor: AppColors.surface(context),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: AppColors.border(context))),
-          title: Text(existing == null ? l10n.calibrateDishTitle : l10n.editDishTitle, style: AppTypography.display(fontWeight: FontWeight.w700)),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: nameCtrl,
-                  decoration: InputDecoration(labelText: l10n.dishNameWithExample),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: diameterCtrl,
-                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        decoration: InputDecoration(labelText: l10n.diameterLabel, suffixText: 'cm'),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: TextField(
-                        controller: depthCtrl,
-                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        decoration: InputDecoration(labelText: l10n.depthLabel, suffixText: 'cm'),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(l10n.useAsDefaultReference, style: AppTypography.body(fontSize: 12)),
-                  value: isDefault,
-                  onChanged: (val) => setDlgState(() => isDefault = val ?? false),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(l10n.cancel)),
-            ElevatedButton(
-              onPressed: () async {
-                final name = nameCtrl.text.trim();
-                final diameter = double.tryParse(diameterCtrl.text.trim()) ?? 26.0;
-                final depth = double.tryParse(depthCtrl.text.trim()) ?? 2.0;
-                if (name.isEmpty) return;
-
-                final dishware = CalibratedDishware(
-                  id: existing?.id, name: name, diameterCm: diameter, depthCm: depth, isDefault: isDefault,
-                );
-                await FoodEntryController.instance.saveDishware(dishware);
-                if (isDefault) await FoodEntryController.instance.setDefaultDishware(dishware.id);
-                if (ctx.mounted) Navigator.of(ctx).pop(true);
-              },
-              child: Text(l10n.save),
-            ),
-          ],
-        ),
+      builder: (_) => _DishwareEditorDialog(
+        existing: existing,
+        defaultChecked: existing?.isDefault ?? _dishwareList.isEmpty,
       ),
     );
-
-    if (saved == true) _loadDishware();
+    if (saved == true && mounted) _loadDishware();
   }
 
   Future<void> _deleteDishware(CalibratedDishware item) async {
@@ -246,3 +179,102 @@ class _DishwareSettingsScreenState extends State<DishwareSettingsScreen> {
 
 /// Canonical VSA alias for DishwareSettingsScreen
 typedef DishwareSettingsView = DishwareSettingsScreen;
+
+class _DishwareEditorDialog extends StatefulWidget {
+  final CalibratedDishware? existing;
+  final bool defaultChecked;
+
+  const _DishwareEditorDialog({required this.existing, required this.defaultChecked});
+
+  @override
+  State<_DishwareEditorDialog> createState() => _DishwareEditorDialogState();
+}
+
+class _DishwareEditorDialogState extends State<_DishwareEditorDialog> {
+  late final TextEditingController _nameCtrl;
+  late final TextEditingController _diameterCtrl;
+  late final TextEditingController _depthCtrl;
+  late bool _isDefault;
+
+  @override
+  void initState() {
+    super.initState();
+    final e = widget.existing;
+    _nameCtrl = TextEditingController(text: e?.name ?? '');
+    _diameterCtrl = TextEditingController(text: e != null ? e.diameterCm.toStringAsFixed(1) : '26.0');
+    _depthCtrl = TextEditingController(text: e != null ? e.depthCm.toStringAsFixed(1) : '2.5');
+    _isDefault = widget.defaultChecked;
+  }
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _diameterCtrl.dispose();
+    _depthCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final name = _nameCtrl.text.trim();
+    if (name.isEmpty) return;
+    final dishware = CalibratedDishware(
+      id: widget.existing?.id,
+      name: name,
+      diameterCm: double.tryParse(_diameterCtrl.text.trim()) ?? 26.0,
+      depthCm: double.tryParse(_depthCtrl.text.trim()) ?? 2.0,
+      isDefault: _isDefault,
+    );
+    await FoodEntryController.instance.saveDishware(dishware);
+    if (_isDefault) await FoodEntryController.instance.setDefaultDishware(dishware.id);
+    if (mounted) Navigator.of(context).pop(true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return AlertDialog(
+      backgroundColor: AppColors.surface(context),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: AppColors.border(context))),
+      title: Text(widget.existing == null ? l10n.calibrateDishTitle : l10n.editDishTitle, style: AppTypography.display(fontWeight: FontWeight.w700)),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(controller: _nameCtrl, decoration: InputDecoration(labelText: l10n.dishNameWithExample)),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _diameterCtrl,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    decoration: InputDecoration(labelText: l10n.diameterLabel, suffixText: 'cm'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: TextField(
+                    controller: _depthCtrl,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    decoration: InputDecoration(labelText: l10n.depthLabel, suffixText: 'cm'),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(l10n.useAsDefaultReference, style: AppTypography.body(fontSize: 12)),
+              value: _isDefault,
+              onChanged: (val) => setState(() => _isDefault = val ?? false),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(l10n.cancel)),
+        ElevatedButton(onPressed: _save, child: Text(l10n.save)),
+      ],
+    );
+  }
+}
