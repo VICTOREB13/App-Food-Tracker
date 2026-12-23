@@ -14,6 +14,7 @@ class AiProviderSelectorCard extends StatefulWidget {
   final List<GeminiModelInfo> models;
   final bool isLoadingModels;
   final bool isOnlineModels;
+  final bool embedded;
   final ValueChanged<AiInferenceProvider> onSelectProvider;
   final ValueChanged<String> onSaveApiKey;
   final ValueChanged<String> onSelectModel;
@@ -27,6 +28,7 @@ class AiProviderSelectorCard extends StatefulWidget {
     required this.models,
     this.isLoadingModels = false,
     this.isOnlineModels = false,
+    this.embedded = false,
     required this.onSelectProvider,
     required this.onSaveApiKey,
     required this.onSelectModel,
@@ -182,10 +184,9 @@ class _AiProviderSelectorCardState extends State<AiProviderSelectorCard> {
     final matching = widget.models.where((m) => m.name == widget.selectedModel);
     final modelLabel = matching.isNotEmpty ? matching.first.displayName : widget.selectedModel;
 
-    return VeCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
           Row(children: [
             Icon(Icons.hub_outlined, size: 20, color: aiFg),
             const SizedBox(width: 8),
@@ -230,7 +231,7 @@ class _AiProviderSelectorCardState extends State<AiProviderSelectorCard> {
           ),
           if (!isGemini) _buildOpenAiControls(context, l10n, hasKey, dangerFg, modelLabel),
         ],
-      ),
-    );
+      );
+    return widget.embedded ? Padding(padding: const EdgeInsets.all(16), child: content) : VeCard(child: content);
   }
 }

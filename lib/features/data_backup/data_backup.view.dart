@@ -17,6 +17,7 @@ class DataBackupView extends StatelessWidget {
   final Future<File> Function()? onExportFile;
   final Future<Map<String, int>> Function(File)? onImportFile;
   final DataBackupController? controller;
+  final bool embedded;
 
   const DataBackupView({
     super.key,
@@ -25,6 +26,7 @@ class DataBackupView extends StatelessWidget {
     this.onExportFile,
     this.onImportFile,
     this.controller,
+    this.embedded = false,
   });
 
   DataBackupController get _controller => controller ?? DataBackupController.instance;
@@ -197,10 +199,9 @@ class DataBackupView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return VeCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
           Row(
             children: [
               const Icon(Icons.sync_alt_outlined, size: 20, color: AppColors.protein),
@@ -254,7 +255,7 @@ class DataBackupView extends StatelessWidget {
             ],
           ),
         ],
-      ),
-    );
+      );
+    return embedded ? Padding(padding: const EdgeInsets.all(16), child: content) : VeCard(child: content);
   }
 }

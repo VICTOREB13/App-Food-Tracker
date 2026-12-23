@@ -205,5 +205,13 @@ abstract class AppLocalizationsEnSettings extends AppLocalizationsEnProfile {
   @override String get providerRefreshModelsTooltip => 'Refresh models';
   @override String get providerOfflineModelsNote => 'Offline catalog';
   @override String get providerOnlineModelsNote => 'Online catalog';
+
+  @override String get settingsGroupProfileGoals => 'Profile & Goals';
+  @override String get settingsGroupAiProviders => 'AI & Providers';
+  @override String get settingsGroupAppData => 'App & Data';
+  @override String get thinkingLevelLabel => 'THINKING LEVEL';
+  @override String get maxOutputTokensLabel => 'MAX OUTPUT TOKENS';
+  @override String get themeSystemDarkSuffix => 'System (Dark)';
+  @override String get themeSystemLightSuffix => 'System (Light)';
 }
 

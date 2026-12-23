@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:food_tracker/core/services/theme/app_typography.dart';
-import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
+import 'package:food_tracker/l10n/app_localizations.dart';
 
 /// Helper to simulate smooth, realistic pacing during Gemini Vision analysis (up to 60-90s)
 /// without premature jumps, keeping users visually engaged across distinct stages.
@@ -23,13 +23,15 @@ class MealAnalysisPacing {
     if (currentProgress < 0.45) return (currentProgress + 0.0078).clamp(0.0, 0.45);
     if (currentProgress < 0.70) return (currentProgress + 0.0057).clamp(0.0, 0.70);
     if (currentProgress < 0.85) return (currentProgress + 0.0038).clamp(0.0, 0.85);
-    if (currentProgress < maxPacingProgress) return (currentProgress + 0.0025).clamp(0.0, maxPacingProgress);
+    if (currentProgress < maxPacingProgress) {
+      return (currentProgress + 0.0025).clamp(0.0, maxPacingProgress);
+    }
     return maxPacingProgress;
   }
 }
 
 /// Interactive banner displayed in AnalysisProgressBanner when DecisionGate detects
-/// non-food or low quality, offering '[Tomar otra foto]' or '[Analizar de todos modos]'.
+/// non-food or low quality, offering retake or analyze anyway actions.
 class DecisionGateWarningBanner extends StatelessWidget {
   final bool isFood;
   final String imageQuality;
@@ -46,12 +48,12 @@ class DecisionGateWarningBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final isDark = AppColors.isDark(context);
     final warningColor = !isFood ? AppColors.caloriesFlame : AppColors.carbs;
-    final title = !isFood ? 'No parece comida' : 'Calidad de imagen baja';
-    final subtitle = !isFood
-        ? 'No se detectaron alimentos claros en la toma.'
-        : 'La imagen parece borrosa o poco iluminada.';
+    final warningText = AppColors.textForAccent(context, warningColor);
+    final title = !isFood ? l10n.decisionNotFoodTitle : l10n.decisionLowQualityTitle;
+    final subtitle = !isFood ? l10n.decisionNotFoodSubtitle : l10n.decisionLowQualitySubtitle;
 
     return Container(
       margin: const EdgeInsets.only(top: 8),
@@ -66,12 +68,16 @@ class DecisionGateWarningBanner extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.warning_amber_rounded, size: 16, color: warningColor),
+              Icon(Icons.warning_amber_rounded, size: 16, color: warningText),
               const SizedBox(width: 6),
-              Text(
-                title,
-                style: AppTypography.body(
-                  fontSize: 12, fontWeight: FontWeight.w700, color: warningColor,
+              Expanded(
+                child: Text(
+                  title,
+                  style: AppTypography.body(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: warningText,
+                  ),
                 ),
               ),
             ],
@@ -82,32 +88,42 @@ class DecisionGateWarningBanner extends StatelessWidget {
             style: AppTypography.body(fontSize: 11, color: AppColors.textSecondary(context)),
           ),
           const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              TextButton(
-                style: TextButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  foregroundColor: AppColors.textPrimary(context),
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                TextButton(
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(0, 40),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    foregroundColor: AppColors.textPrimary(context),
+                  ),
+                  onPressed: onRetakePhoto,
+                  child: Text(
+                    l10n.decisionRetakePhoto,
+                    style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.w600),
+                  ),
                 ),
-                onPressed: onRetakePhoto,
-                child: Text('Tomar otra foto', style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.w600)),
-              ),
-              const SizedBox(width: 8),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  elevation: 0,
-                  backgroundColor: warningColor,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    minimumSize: const Size(0, 40),
+                    elevation: 0,
+                    backgroundColor: warningColor,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  ),
+                  onPressed: onAnalyzeAnyway,
+                  child: Text(
+                    l10n.decisionAnalyzeAnyway,
+                    style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.w700),
+                  ),
                 ),
-                onPressed: onAnalyzeAnyway,
-                child: Text('Analizar de todos modos', style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.bold)),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),
@@ -121,11 +137,14 @@ class MealAnalysisPartialWarningChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final isDark = AppColors.isDark(context);
+    final warningText = AppColors.textForAccent(context, AppColors.caloriesFlame);
+
     return Tooltip(
-      message: 'La respuesta se recuperó parcialmente de un corte de red.',
+      message: l10n.aiPartialTooltip,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
         decoration: BoxDecoration(
           color: AppColors.caloriesFlame.withValues(alpha: isDark ? 0.16 : 0.08),
           borderRadius: BorderRadius.circular(10),
@@ -134,12 +153,14 @@ class MealAnalysisPartialWarningChip extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.warning_amber_rounded, size: 12, color: AppColors.caloriesFlame),
+            Icon(Icons.warning_amber_rounded, size: 12, color: warningText),
             const SizedBox(width: 4),
             Text(
-              'Análisis parcial',
+              l10n.aiPartialAnalysis,
               style: AppTypography.body(
-                fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.caloriesFlame,
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: warningText,
               ),
             ),
           ],

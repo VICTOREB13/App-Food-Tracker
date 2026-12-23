@@ -7,11 +7,13 @@ import 'package:food_tracker/core/ui/components/ve_card.dart';
 class ApiKeyInputCard extends StatefulWidget {
   final String? currentApiKey;
   final ValueChanged<String> onSaveApiKey;
+  final bool embedded;
 
   const ApiKeyInputCard({
     super.key,
     required this.currentApiKey,
     required this.onSaveApiKey,
+    this.embedded = false,
   });
 
   @override
@@ -47,10 +49,9 @@ class _ApiKeyInputCardState extends State<ApiKeyInputCard> {
     final l10n = AppLocalizations.of(context);
     final hasKey = widget.currentApiKey != null && widget.currentApiKey!.isNotEmpty;
 
-    return VeCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
           Row(
             children: [
               const Icon(Icons.key_outlined, size: 20, color: AppColors.primary),
@@ -141,7 +142,7 @@ class _ApiKeyInputCardState extends State<ApiKeyInputCard> {
             ],
           ),
         ],
-      ),
-    );
+      );
+    return widget.embedded ? Padding(padding: const EdgeInsets.all(16), child: content) : VeCard(child: content);
   }
 }

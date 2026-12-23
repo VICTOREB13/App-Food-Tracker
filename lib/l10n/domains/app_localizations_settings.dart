@@ -205,5 +205,13 @@ abstract class AppLocalizationsSettings extends AppLocalizationsProfile {
   String get providerRefreshModelsTooltip;
   String get providerOfflineModelsNote;
   String get providerOnlineModelsNote;
+
+  String get settingsGroupProfileGoals;
+  String get settingsGroupAiProviders;
+  String get settingsGroupAppData;
+  String get thinkingLevelLabel;
+  String get maxOutputTokensLabel;
+  String get themeSystemDarkSuffix;
+  String get themeSystemLightSuffix;
 }
 

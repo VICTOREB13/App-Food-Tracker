@@ -136,4 +136,36 @@ abstract class AppLocalizationsEnMeal extends AppLocalizationsEnDashboard {
   @override String get pantryLowStock => 'Low stock';
   @override String get pantrySearchHint => 'Search pantry or brand...';
   @override String pantryMacroSummary(String calories, String protein, String carbs, String fat) => '$calories kcal • P: ${protein}g • C: ${carbs}g • F: ${fat}g';
+
+  @override String get aiHabitsDiagnosisTitle => 'AI Habits Diagnosis';
+  @override String get aiRefreshAuditTooltip => 'Refresh audit';
+  @override String get aiPeriodLabel => 'Period:';
+  @override String get aiInsufficientData => 'Not enough data';
+  @override String get aiSummaryHeader => 'PERIOD SUMMARY';
+  @override String get aiFatCardTitle => 'FATS & OILS';
+  @override String get aiProteinCardTitle => 'PROTEIN & GOALS';
+  @override String get aiFiberCardTitle => 'FIBER & VEGGIES';
+  @override String get aiSodiumCardTitle => 'SODIUM CONTROL';
+  @override String get aiHandMenuTitle => 'VISUAL MENU (HAND METHOD)';
+  @override String get aiHandMenuSubtitle => 'Portions: fist (carbs), palm (protein), thumb (fats)';
+  @override String get aiSwapsTitle => 'SWAPS & SNACKS';
+  @override String get aiSwapsSubtitle => 'Practical, easy local alternatives:';
+  @override String get aiPartialAnalysis => 'Partial analysis';
+  @override String get aiPartialTooltip => 'Response partially recovered after a network interruption.';
+  @override String get aiFallbackModelTooltip => 'Fallback model used after a network interruption';
+  @override String get aiActiveModelTooltip => 'Active inference model';
+  @override String aiEffortBadge(String base, String effort) => '$base · Effort: $effort';
+  @override String aiFallbackLabel(String name) => 'Fallback: $name';
+  @override String get aiEffortVeryHigh => 'Very High';
+  @override String get aiEffortHigh => 'High';
+  @override String get aiEffortMedium => 'Medium';
+  @override String get aiEffortLow => 'Low';
+  @override String get aiEffortMinimal => 'Minimal';
+  @override String get aiEffortAuto => 'Auto';
+  @override String get decisionNotFoodTitle => 'Does not look like food';
+  @override String get decisionLowQualityTitle => 'Low image quality';
+  @override String get decisionNotFoodSubtitle => 'No clear food was detected in the photo.';
+  @override String get decisionLowQualitySubtitle => 'The photo looks blurry or poorly lit.';
+  @override String get decisionRetakePhoto => 'Retake photo';
+  @override String get decisionAnalyzeAnyway => 'Analyze anyway';
 }

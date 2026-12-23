@@ -8,60 +8,62 @@ import 'package:food_tracker/core/services/theme/theme_manager.dart';
 import 'package:food_tracker/core/ui/components/ve_card.dart';
 
 class SettingsNavigationCard extends StatelessWidget {
-  const SettingsNavigationCard({super.key});
+  final bool embedded;
+
+  const SettingsNavigationCard({super.key, this.embedded = false});
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return VeCard(
-      child: Column(
-        children: [
-          _buildTile(
-            context,
-            icon: Icons.person_outline,
-            iconColor: AppColors.primary,
-            title: l10n.navProfileTitle,
-            subtitle: l10n.navProfileSubtitle,
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const UserProfileView()),
-            ),
+    final dividerIndent = embedded ? 16.0 : 0.0;
+    final content = Column(
+      children: [
+        _buildTile(
+          context,
+          icon: Icons.person_outline,
+          iconColor: AppColors.primary,
+          title: l10n.navProfileTitle,
+          subtitle: l10n.navProfileSubtitle,
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const UserProfileView()),
           ),
-          Divider(color: AppColors.border(context), height: 1),
-          _buildTile(
-            context,
-            icon: Icons.straighten_rounded,
-            iconColor: AppColors.calories,
-            title: l10n.navDishwareTitle,
-            subtitle: l10n.navDishwareSubtitle,
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const DishwareSettingsScreen()),
-            ),
+        ),
+        Divider(color: AppColors.border(context), height: 1, indent: dividerIndent, endIndent: dividerIndent),
+        _buildTile(
+          context,
+          icon: Icons.straighten_rounded,
+          iconColor: AppColors.calories,
+          title: l10n.navDishwareTitle,
+          subtitle: l10n.navDishwareSubtitle,
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const DishwareSettingsScreen()),
           ),
-          Divider(color: AppColors.border(context), height: 1),
-          _buildTile(
-            context,
-            icon: Icons.kitchen_outlined,
-            iconColor: AppColors.protein,
-            title: l10n.navPantryTitle,
-            subtitle: l10n.navPantrySubtitle,
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const PantryInventoryView()),
-            ),
+        ),
+        Divider(color: AppColors.border(context), height: 1, indent: dividerIndent, endIndent: dividerIndent),
+        _buildTile(
+          context,
+          icon: Icons.kitchen_outlined,
+          iconColor: AppColors.protein,
+          title: l10n.navPantryTitle,
+          subtitle: l10n.navPantrySubtitle,
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const PantryInventoryView()),
           ),
-          Divider(color: AppColors.border(context), height: 1),
-          _buildTile(
-            context,
-            icon: Icons.auto_fix_high_rounded,
-            iconColor: AppColors.carbs,
-            title: l10n.navOnboardingTitle,
-            subtitle: l10n.navOnboardingSubtitle,
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const OnboardingView()),
-            ),
+        ),
+        Divider(color: AppColors.border(context), height: 1, indent: dividerIndent, endIndent: dividerIndent),
+        _buildTile(
+          context,
+          icon: Icons.auto_fix_high_rounded,
+          iconColor: AppColors.carbs,
+          title: l10n.navOnboardingTitle,
+          subtitle: l10n.navOnboardingSubtitle,
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const OnboardingView()),
           ),
-        ],
-      ),
+        ),
+      ],
     );
+    return embedded ? content : VeCard(child: content);
   }
 
   Widget _buildTile(
@@ -76,7 +78,7 @@ class SettingsNavigationCard extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+        padding: EdgeInsets.symmetric(horizontal: embedded ? 16 : 12, vertical: 14),
         child: Row(
           children: [
             Container(

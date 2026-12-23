@@ -8,8 +8,9 @@ import 'package:food_tracker/core/ui/components/ve_card.dart';
 /// Bento card for dynamic runtime language selection (Español / English).
 class LanguageSelectorCard extends StatelessWidget {
   final SettingsController? controller;
+  final bool embedded;
 
-  const LanguageSelectorCard({super.key, this.controller});
+  const LanguageSelectorCard({super.key, this.controller, this.embedded = false});
 
   @override
   Widget build(BuildContext context) {
@@ -23,10 +24,9 @@ class LanguageSelectorCard extends StatelessWidget {
             Localizations.localeOf(context).languageCode;
         final isSpanish = currentCode == 'es';
 
-        return VeCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+        final content = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
               Row(
                 children: [
                   const Icon(Icons.language_rounded, color: AppColors.primary, size: 20),
@@ -73,8 +73,8 @@ class LanguageSelectorCard extends StatelessWidget {
                 ],
               ),
             ],
-          ),
-        );
+          );
+        return embedded ? Padding(padding: const EdgeInsets.all(16), child: content) : VeCard(child: content);
       },
     );
   }

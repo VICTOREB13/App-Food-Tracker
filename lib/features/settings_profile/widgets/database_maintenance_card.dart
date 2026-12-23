@@ -8,12 +8,14 @@ class DatabaseMaintenanceCard extends StatelessWidget {
   final Map<String, dynamic> stats;
   final bool isLoading;
   final VoidCallback onOptimize;
+  final bool embedded;
 
   const DatabaseMaintenanceCard({
     super.key,
     required this.stats,
     required this.isLoading,
     required this.onOptimize,
+    this.embedded = false,
   });
 
   @override
@@ -23,10 +25,9 @@ class DatabaseMaintenanceCard extends StatelessWidget {
     final pantryCount = stats['pantry_count'] ?? 0;
     final fileSizeKb = stats['file_size_kb'] ?? '0.0';
 
-    return VeCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
           Row(
             children: [
               const Icon(Icons.storage_outlined, size: 20, color: AppColors.carbs),
@@ -93,8 +94,8 @@ class DatabaseMaintenanceCard extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
+      );
+    return embedded ? Padding(padding: const EdgeInsets.all(16), child: content) : VeCard(child: content);
   }
 
   Widget _buildStatTile(BuildContext context, {required String label, required String value}) {

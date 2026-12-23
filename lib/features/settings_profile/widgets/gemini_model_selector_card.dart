@@ -14,6 +14,7 @@ class GeminiModelSelectorCard extends StatefulWidget {
   final List<GeminiModelInfo>? models;
   final bool isLoading;
   final bool isOnline;
+  final bool embedded;
   final ValueChanged<String>? onSelectModel;
   final Future<void> Function()? onRefresh;
 
@@ -24,6 +25,7 @@ class GeminiModelSelectorCard extends StatefulWidget {
     this.models,
     this.isLoading = false,
     this.isOnline = false,
+    this.embedded = false,
     this.onSelectModel,
     this.onRefresh,
   });
@@ -97,28 +99,27 @@ class _GeminiModelSelectorCardState extends State<GeminiModelSelectorCard> {
     final hasKey = widget.apiKey != null && widget.apiKey!.trim().isNotEmpty;
 
     if (!hasKey) {
-      return VeCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(children: [
-              const Icon(Icons.psychology_outlined, size: 20, color: AppColors.primary),
-              const SizedBox(width: 8),
-              Text(l10n.aiModelHeader, style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.0, color: AppColors.textSecondary(context))),
+      final emptyContent = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            const Icon(Icons.psychology_outlined, size: 20, color: AppColors.primary),
+            const SizedBox(width: 8),
+            Text(l10n.aiModelHeader, style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.0, color: AppColors.textSecondary(context))),
+          ]),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: AppColors.surfaceSubtle(context), borderRadius: BorderRadius.circular(10), border: Border.all(color: AppColors.border(context))),
+            child: Row(children: [
+              const Icon(Icons.info_outline, size: 20, color: AppColors.carbs),
+              const SizedBox(width: 10),
+              Expanded(child: Text(l10n.enterGeminiKeyToSelect, style: AppTypography.body(fontSize: 12, color: AppColors.textSecondary(context), fontWeight: FontWeight.w500))),
             ]),
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(color: AppColors.surfaceSubtle(context), borderRadius: BorderRadius.circular(10), border: Border.all(color: AppColors.border(context))),
-              child: Row(children: [
-                const Icon(Icons.info_outline, size: 20, color: AppColors.carbs),
-                const SizedBox(width: 10),
-                Expanded(child: Text(l10n.enterGeminiKeyToSelect, style: AppTypography.body(fontSize: 12, color: AppColors.textSecondary(context), fontWeight: FontWeight.w500))),
-              ]),
-            ),
-          ],
-        ),
+          ),
+        ],
       );
+      return widget.embedded ? Padding(padding: const EdgeInsets.all(16), child: emptyContent) : VeCard(child: emptyContent);
     }
 
     final effectiveList = (widget.models != null && widget.models!.isNotEmpty) ? widget.models! : GeminiModelService.fallbackModels;
@@ -130,125 +131,125 @@ class _GeminiModelSelectorCardState extends State<GeminiModelSelectorCard> {
     final inputLimit = currentModelInfo.inputTokenLimit > 0 ? currentModelInfo.inputTokenLimit : 1048576;
     final contextRatio = (2100 / inputLimit).clamp(0.001, 1.0);
 
-    return VeCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.psychology_outlined, size: 20, color: AppColors.primary),
-              const SizedBox(width: 8),
-              Expanded(child: Text(l10n.aiModelHeader, style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.0, color: AppColors.textSecondary(context)))),
-              if (widget.isLoading)
-                const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary))
-              else
-                IconButton(icon: const Icon(Icons.refresh, size: 18), tooltip: l10n.refreshModelsTooltip, padding: EdgeInsets.zero, constraints: const BoxConstraints(), color: AppColors.textSecondary(context), onPressed: widget.onRefresh),
-            ],
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Icon(Icons.psychology_outlined, size: 20, color: AppColors.primary),
+            const SizedBox(width: 8),
+            Expanded(child: Text(l10n.aiModelHeader, style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.0, color: AppColors.textSecondary(context)))),
+            if (widget.isLoading)
+              const SizedBox(width: 48, height: 48, child: Center(child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary))))
+            else
+              IconButton(icon: const Icon(Icons.refresh, size: 18), tooltip: l10n.refreshModelsTooltip, color: AppColors.textSecondary(context), onPressed: widget.onRefresh),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Row(children: [
+          Container(width: 7, height: 7, decoration: BoxDecoration(shape: BoxShape.circle, color: widget.isOnline ? AppColors.protein : AppColors.carbs)),
+          const SizedBox(width: 6),
+          Expanded(child: Text(widget.isOnline ? l10n.onlineModelsFromStudio : l10n.offlineModeDefaultModels, style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.w500, color: AppColors.textForAccent(context, widget.isOnline ? AppColors.protein : AppColors.carbs)))),
+        ]),
+        const SizedBox(height: 12),
+        InkWell(
+          onTap: () async {
+            final selected = await ModelPickerBottomSheet.show(context, currentModel: effectiveSelected, models: effectiveList);
+            if (selected != null && widget.onSelectModel != null) {
+              widget.onSelectModel!(selected);
+            }
+          },
+          borderRadius: BorderRadius.circular(10),
+          child: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: AppColors.surfaceSubtle(context), borderRadius: BorderRadius.circular(10), border: Border.all(color: AppColors.border(context))),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  Expanded(child: Text(currentModelInfo.displayName, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTypography.display(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.textPrimary(context)))),
+                  if (activeBadge != null) ...[
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                      decoration: BoxDecoration(color: activeBadgeColor.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(4), border: Border.all(color: activeBadgeColor.withValues(alpha: 0.3), width: 0.5)),
+                      child: Text(activeBadge, style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.textForAccent(context, activeBadgeColor))),
+                    ),
+                  ],
+                ]),
+                if (currentModelInfo.hasUsefulDescription) ...[
+                  const SizedBox(height: 4),
+                  Text(currentModelInfo.description, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppTypography.body(fontSize: 11, color: AppColors.textSecondary(context), height: 1.3)),
+                ],
+                const SizedBox(height: 6),
+                Row(children: [
+                  Expanded(child: Text('ID: ${currentModelInfo.name}', overflow: TextOverflow.ellipsis, style: AppTypography.mono(fontSize: 11, color: AppColors.textMuted(context)))),
+                  const SizedBox(width: 6),
+                  Text('~2.1k / ${(inputLimit / 1024).round()}k tokens', style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.textForAccent(context, AppColors.primary))),
+                ]),
+                const SizedBox(height: 4),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(2),
+                  child: LinearProgressIndicator(value: contextRatio, minHeight: 3, backgroundColor: AppColors.border(context), valueColor: const AlwaysStoppedAnimation<Color>(AppColors.primary)),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 6),
-          Row(children: [
-            Container(width: 7, height: 7, decoration: BoxDecoration(shape: BoxShape.circle, color: widget.isOnline ? AppColors.protein : AppColors.carbs)),
-            const SizedBox(width: 6),
-            Text(widget.isOnline ? l10n.onlineModelsFromStudio : l10n.offlineModeDefaultModels, style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.w500, color: widget.isOnline ? AppColors.protein : AppColors.carbs)),
-          ]),
-          const SizedBox(height: 12),
-          InkWell(
-            onTap: () async {
+        ),
+        const SizedBox(height: 12),
+        Text(l10n.thinkingLevelLabel, style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.5, color: AppColors.textSecondary(context))),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 6,
+          children: _thinkingLevels.map((lvl) {
+            final isSel = _thinkingLevel == lvl;
+            return ChoiceChip(
+              label: Text(lvl, style: AppTypography.body(fontSize: 11, fontWeight: isSel ? FontWeight.w700 : FontWeight.w500, color: isSel ? Colors.white : AppColors.textSecondary(context))),
+              selected: isSel, onSelected: (_) => _updateThinkingLevel(lvl),
+              selectedColor: AppColors.primary, backgroundColor: AppColors.surfaceSubtle(context),
+              side: BorderSide(color: isSel ? AppColors.primary : AppColors.border(context)),
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
+              visualDensity: VisualDensity.compact, showCheckmark: false,
+            );
+          }).toList(),
+        ),
+        const SizedBox(height: 10),
+        Text(l10n.maxOutputTokensLabel, style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.5, color: AppColors.textSecondary(context))),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 6,
+          children: _outputTokenOptions.entries.map((entry) {
+            final isSel = _maxOutputTokens == entry.value;
+            return ChoiceChip(
+              label: Text(entry.key, style: AppTypography.body(fontSize: 11, fontWeight: isSel ? FontWeight.w700 : FontWeight.w500, color: isSel ? Colors.white : AppColors.textSecondary(context))),
+              selected: isSel, onSelected: (_) => _updateMaxOutputTokens(entry.value),
+              selectedColor: AppColors.protein, backgroundColor: AppColors.surfaceSubtle(context),
+              side: BorderSide(color: isSel ? AppColors.protein : AppColors.border(context)),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 0),
+              visualDensity: VisualDensity.compact, showCheckmark: false,
+            );
+          }).toList(),
+        ),
+        const SizedBox(height: 12),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: () async {
               final selected = await ModelPickerBottomSheet.show(context, currentModel: effectiveSelected, models: effectiveList);
               if (selected != null && widget.onSelectModel != null) {
                 widget.onSelectModel!(selected);
               }
             },
-            borderRadius: BorderRadius.circular(10),
-            child: Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(color: AppColors.surfaceSubtle(context), borderRadius: BorderRadius.circular(10), border: Border.all(color: AppColors.border(context))),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(children: [
-                    Expanded(child: Text(currentModelInfo.displayName, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTypography.display(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.textPrimary(context)))),
-                    if (activeBadge != null) ...[
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                        decoration: BoxDecoration(color: activeBadgeColor.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(4), border: Border.all(color: activeBadgeColor.withValues(alpha: 0.3), width: 0.5)),
-                        child: Text(activeBadge, style: AppTypography.body(fontSize: 9, fontWeight: FontWeight.w700, color: activeBadgeColor)),
-                      ),
-                    ],
-                  ]),
-                  if (currentModelInfo.hasUsefulDescription) ...[
-                    const SizedBox(height: 4),
-                    Text(currentModelInfo.description, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppTypography.body(fontSize: 11, color: AppColors.textSecondary(context), height: 1.3)),
-                  ],
-                  const SizedBox(height: 6),
-                  Row(children: [
-                    Expanded(child: Text('ID: ${currentModelInfo.name}', overflow: TextOverflow.ellipsis, style: AppTypography.mono(fontSize: 10, color: AppColors.textMuted(context)))),
-                    Text('~2.1k / ${(inputLimit / 1024).round()}k tokens', style: AppTypography.body(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.primary)),
-                  ]),
-                  const SizedBox(height: 4),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(2),
-                    child: LinearProgressIndicator(value: contextRatio, minHeight: 3, backgroundColor: AppColors.border(context), valueColor: const AlwaysStoppedAnimation<Color>(AppColors.primary)),
-                  ),
-                ],
-              ),
+            style: OutlinedButton.styleFrom(
+              side: BorderSide(color: AppColors.border(context)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              padding: const EdgeInsets.symmetric(vertical: 8),
             ),
+            icon: const Icon(Icons.tune_rounded, size: 16, color: AppColors.primary),
+            label: Text(l10n.exploreAndChangeModel, style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w600)),
           ),
-          const SizedBox(height: 12),
-          Text('NIVEL DE PENSAMIENTO', style: AppTypography.body(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 0.5, color: AppColors.textSecondary(context))),
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 6,
-            children: _thinkingLevels.map((lvl) {
-              final isSel = _thinkingLevel == lvl;
-              return ChoiceChip(
-                label: Text(lvl, style: AppTypography.body(fontSize: 10, fontWeight: isSel ? FontWeight.w700 : FontWeight.w500, color: isSel ? Colors.white : AppColors.textSecondary(context))),
-                selected: isSel, onSelected: (_) => _updateThinkingLevel(lvl),
-                selectedColor: AppColors.primary, backgroundColor: AppColors.surfaceSubtle(context),
-                side: BorderSide(color: isSel ? AppColors.primary : AppColors.border(context)),
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
-                visualDensity: VisualDensity.compact, showCheckmark: false,
-              );
-            }).toList(),
-          ),
-          const SizedBox(height: 10),
-          Text('TOKENS MÁXIMOS DE SALIDA', style: AppTypography.body(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 0.5, color: AppColors.textSecondary(context))),
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 6,
-            children: _outputTokenOptions.entries.map((entry) {
-              final isSel = _maxOutputTokens == entry.value;
-              return ChoiceChip(
-                label: Text(entry.key, style: AppTypography.body(fontSize: 10, fontWeight: isSel ? FontWeight.w700 : FontWeight.w500, color: isSel ? Colors.white : AppColors.textSecondary(context))),
-                selected: isSel, onSelected: (_) => _updateMaxOutputTokens(entry.value),
-                selectedColor: AppColors.protein, backgroundColor: AppColors.surfaceSubtle(context),
-                side: BorderSide(color: isSel ? AppColors.protein : AppColors.border(context)),
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 0),
-                visualDensity: VisualDensity.compact, showCheckmark: false,
-              );
-            }).toList(),
-          ),
-          const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              onPressed: () async {
-                final selected = await ModelPickerBottomSheet.show(context, currentModel: effectiveSelected, models: effectiveList);
-                if (selected != null && widget.onSelectModel != null) {
-                  widget.onSelectModel!(selected);
-                }
-              },
-              style: OutlinedButton.styleFrom(
-                side: BorderSide(color: AppColors.border(context)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                padding: const EdgeInsets.symmetric(vertical: 8),
-              ),
-              icon: const Icon(Icons.tune_rounded, size: 16, color: AppColors.primary),
-              label: Text(l10n.exploreAndChangeModel, style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w600)),
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
+    return widget.embedded ? Padding(padding: const EdgeInsets.all(16), child: content) : VeCard(child: content);
   }
 }

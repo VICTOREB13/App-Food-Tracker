@@ -205,5 +205,13 @@ abstract class AppLocalizationsEsSettings extends AppLocalizationsEsProfile {
   @override String get providerRefreshModelsTooltip => 'Actualizar modelos';
   @override String get providerOfflineModelsNote => 'Catálogo offline';
   @override String get providerOnlineModelsNote => 'Catálogo en línea';
+
+  @override String get settingsGroupProfileGoals => 'Perfil y Metas';
+  @override String get settingsGroupAiProviders => 'IA y Proveedores';
+  @override String get settingsGroupAppData => 'App y Datos';
+  @override String get thinkingLevelLabel => 'NIVEL DE PENSAMIENTO';
+  @override String get maxOutputTokensLabel => 'TOKENS MÁXIMOS DE SALIDA';
+  @override String get themeSystemDarkSuffix => 'Sistema (Oscuro)';
+  @override String get themeSystemLightSuffix => 'Sistema (Claro)';
 }
 
