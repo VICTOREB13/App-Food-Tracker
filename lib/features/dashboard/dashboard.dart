@@ -1,5 +1,6 @@
 import 'dashboard.view.dart';
 
+export 'app_shell.view.dart';
 export 'dashboard.model.dart';
 export 'dashboard.controller.dart';
 export 'dashboard.view.dart';

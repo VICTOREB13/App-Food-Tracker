@@ -198,7 +198,7 @@ class _NutriTrackerAppState extends State<NutriTrackerApp> {
           home: AnimatedSwitcher(
             duration: const Duration(milliseconds: 250),
             child: _hasCompletedOnboarding
-                ? const DashboardView(key: ValueKey('dashboard'))
+                ? const AppShellView(key: ValueKey('dashboard'))
                 : OnboardingView(
                     key: const ValueKey('onboarding'),
                     onCompleted: () {

@@ -69,5 +69,14 @@ abstract class AppLocalizationsDashboard extends AppLocalizationsCore {
   String get copyPromptAction;
   String get dashboardTitle;
   String get dashboardSubtitle;
+  String get navPantryTab;
+  String get fabMultiAngleTitle;
+  String get fabMultiAngleSubtitle;
+  String get aiDiagnosticTooltip;
+  String aiDeepAuditAction(int days);
+  String get macroFatShort;
+  String get mealNoticeHighCaloriesAndFat;
+  String mealNoticeHighCalories(String calories);
+  String mealNoticeHighFat(String fat);
 }
 

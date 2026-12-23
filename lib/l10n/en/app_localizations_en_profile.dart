@@ -106,4 +106,26 @@ abstract class AppLocalizationsEnProfile extends AppLocalizationsEnMetrics {
   @override String get bmrAtRestLabel => 'BMR (At rest)';
   @override String get tdeeTotalExpenseLabel => 'TDEE (Total expenditure)';
   @override String get mifflinStJeorSubtitle => 'Mifflin-St Jeor & Master Prompt';
+
+  @override String get defaultUserName => 'Member';
+  @override String onboardingStoriesSemantics(String current, String total) => 'Step $current of $total';
+  @override String get trustSealLocalTitle => 'Local-first';
+  @override String get trustSealByokTitle => 'Your API key';
+  @override String get trustSealPrivateTitle => 'Private data';
+  @override String get permissionsPrimerTitle => 'Optional permissions';
+  @override String get permissionsPrimerSubtitle => 'Enable only what you need later.';
+  @override String get permissionsCameraTitle => 'Camera';
+  @override String get permissionsCameraDesc => 'Scan dishes and labels fast.';
+  @override String get permissionsMicTitle => 'Microphone';
+  @override String get permissionsMicDesc => 'Dictate meals by voice.';
+  @override String get permissionsNotifTitle => 'Notifications';
+  @override String get permissionsNotifDesc => 'Meal and fasting reminders.';
+  @override String get permissionsAiPrivacyNote => 'Photos leave device only when you run AI.';
+  @override String get permissionsStatusPlanned => 'Planned';
+  @override String get permissionsStatusSkipped => 'Later';
+  @override String get permissionsReviewAction => 'Permissions';
+  @override String get wheelPickerAgeTitle => 'Select age';
+  @override String get wheelPickerHeightTitle => 'Select height';
+  @override String get wheelPickerWeightTitle => 'Select weight';
+  @override String get wheelPickerOpenHint => 'Open wheel';
 }

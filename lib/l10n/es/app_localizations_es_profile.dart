@@ -106,4 +106,26 @@ abstract class AppLocalizationsEsProfile extends AppLocalizationsEsMetrics {
   @override String get bmrAtRestLabel => 'TMB (En reposo)';
   @override String get tdeeTotalExpenseLabel => 'TDEE (Gasto total)';
   @override String get mifflinStJeorSubtitle => 'Mifflin-St Jeor & Prompt Maestro';
+
+  @override String get defaultUserName => 'Comensal';
+  @override String onboardingStoriesSemantics(String current, String total) => 'Paso $current de $total';
+  @override String get trustSealLocalTitle => 'Local-first';
+  @override String get trustSealByokTitle => 'Tu clave API';
+  @override String get trustSealPrivateTitle => 'Datos privados';
+  @override String get permissionsPrimerTitle => 'Permisos opcionales';
+  @override String get permissionsPrimerSubtitle => 'Activa solo lo que necesites.';
+  @override String get permissionsCameraTitle => 'Cámara';
+  @override String get permissionsCameraDesc => 'Escanea platos y etiquetas.';
+  @override String get permissionsMicTitle => 'Micrófono';
+  @override String get permissionsMicDesc => 'Dicta comidas por voz.';
+  @override String get permissionsNotifTitle => 'Notificaciones';
+  @override String get permissionsNotifDesc => 'Recordatorios de comida y ayuno.';
+  @override String get permissionsAiPrivacyNote => 'Las fotos solo salen si usas IA.';
+  @override String get permissionsStatusPlanned => 'Previsto';
+  @override String get permissionsStatusSkipped => 'Luego';
+  @override String get permissionsReviewAction => 'Permisos';
+  @override String get wheelPickerAgeTitle => 'Elegir edad';
+  @override String get wheelPickerHeightTitle => 'Elegir estatura';
+  @override String get wheelPickerWeightTitle => 'Elegir peso';
+  @override String get wheelPickerOpenHint => 'Abrir rueda';
 }

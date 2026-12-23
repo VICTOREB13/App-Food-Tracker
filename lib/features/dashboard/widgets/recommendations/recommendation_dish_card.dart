@@ -37,6 +37,8 @@ class RecommendationDishCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   dish.name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: AppTypography.display(fontSize: 14, fontWeight: FontWeight.w700),
                 ),
               ),
@@ -64,7 +66,7 @@ class RecommendationDishCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            '${dish.calories.round()} kcal • P: ${dish.protein.round()}g • C: ${dish.carbs.round()}g • G: ${dish.fat.round()}g',
+            '${dish.calories.round()} kcal • P: ${dish.protein.round()}g • C: ${dish.carbs.round()}g • ${l10n.macroFatShort}: ${dish.fat.round()}g',
             style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primary),
           ),
           const SizedBox(height: 4),

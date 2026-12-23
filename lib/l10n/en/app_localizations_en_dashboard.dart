@@ -69,5 +69,14 @@ abstract class AppLocalizationsEnDashboard extends AppLocalizationsEnCore {
   @override String get copyPromptAction => 'Copy Master Prompt';
   @override String get dashboardTitle => 'Food Tracker';
   @override String get dashboardSubtitle => 'Victor Engineer';
+  @override String get navPantryTab => 'Pantry';
+  @override String get fabMultiAngleTitle => 'Multi-Angle';
+  @override String get fabMultiAngleSubtitle => '2-3 photos 3D';
+  @override String get aiDiagnosticTooltip => 'AI Diagnostic';
+  @override String aiDeepAuditAction(int days) => 'Deep AI Audit (${days}d)';
+  @override String get macroFatShort => 'F';
+  @override String get mealNoticeHighCaloriesAndFat => 'High caloric density and fat content in this meal.';
+  @override String mealNoticeHighCalories(String calories) => 'High caloric density in this meal ($calories kcal).';
+  @override String mealNoticeHighFat(String fat) => 'High fat content in this meal ($fat g).';
 }
 

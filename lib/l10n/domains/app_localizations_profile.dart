@@ -106,4 +106,26 @@ abstract class AppLocalizationsProfile extends AppLocalizationsMetrics {
   String get bmrAtRestLabel;
   String get tdeeTotalExpenseLabel;
   String get mifflinStJeorSubtitle;
+
+  String get defaultUserName;
+  String onboardingStoriesSemantics(String current, String total);
+  String get trustSealLocalTitle;
+  String get trustSealByokTitle;
+  String get trustSealPrivateTitle;
+  String get permissionsPrimerTitle;
+  String get permissionsPrimerSubtitle;
+  String get permissionsCameraTitle;
+  String get permissionsCameraDesc;
+  String get permissionsMicTitle;
+  String get permissionsMicDesc;
+  String get permissionsNotifTitle;
+  String get permissionsNotifDesc;
+  String get permissionsAiPrivacyNote;
+  String get permissionsStatusPlanned;
+  String get permissionsStatusSkipped;
+  String get permissionsReviewAction;
+  String get wheelPickerAgeTitle;
+  String get wheelPickerHeightTitle;
+  String get wheelPickerWeightTitle;
+  String get wheelPickerOpenHint;
 }

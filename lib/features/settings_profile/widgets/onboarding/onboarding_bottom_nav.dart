@@ -28,6 +28,9 @@ class OnboardingBottomNav extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final isLastStep = currentStep == 3;
+    final isActive = isValid || isLastStep;
+    final inactiveBg = AppColors.surfaceSubtle(context);
+    final inactiveFg = AppColors.textSecondary(context);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
@@ -48,6 +51,8 @@ class OnboardingBottomNav extends StatelessWidget {
               ),
               child: Text(
                 l10n.back,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: AppTypography.body(fontWeight: FontWeight.w600, fontSize: 14),
               ),
             ),
@@ -61,19 +66,20 @@ class OnboardingBottomNav extends StatelessWidget {
                       ? onFinish
                       : (isValid ? onNext : onInvalidTap)),
               style: ElevatedButton.styleFrom(
-                backgroundColor: (isValid || isLastStep)
-                    ? AppColors.primary
-                    : AppColors.primary.withValues(alpha: 0.45),
-                foregroundColor: Colors.white,
+                backgroundColor: isActive ? AppColors.primary : inactiveBg,
+                foregroundColor: isActive ? Colors.white : inactiveFg,
+                disabledBackgroundColor: inactiveBg,
+                disabledForegroundColor: inactiveFg,
+                side: isActive ? BorderSide.none : BorderSide(color: AppColors.border(context)),
                 elevation: 0,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 padding: const EdgeInsets.symmetric(vertical: 14),
               ),
               child: isSaving
-                  ? const SizedBox(
+                  ? SizedBox(
                       width: 20,
                       height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      child: CircularProgressIndicator(strokeWidth: 2, color: inactiveFg),
                     )
                   : FittedBox(
                       fit: BoxFit.scaleDown,
@@ -83,13 +89,10 @@ class OnboardingBottomNav extends StatelessWidget {
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Text(
-                              isLastStep
-                                  ? l10n.saveAndStart
-                                  : l10n.continueButton,
-                              style: AppTypography.display(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 15,
-                              ),
+                              isLastStep ? l10n.saveAndStart : l10n.continueButton,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.display(fontWeight: FontWeight.w700, fontSize: 15),
                             ),
                             const SizedBox(width: 6),
                             Icon(

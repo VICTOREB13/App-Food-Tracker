@@ -69,5 +69,14 @@ abstract class AppLocalizationsEsDashboard extends AppLocalizationsEsCore {
   @override String get copyPromptAction => 'Copiar Master Prompt';
   @override String get dashboardTitle => 'Food Tracker';
   @override String get dashboardSubtitle => 'Victor Engineer';
+  @override String get navPantryTab => 'Despensa';
+  @override String get fabMultiAngleTitle => 'Multi-Ángulo';
+  @override String get fabMultiAngleSubtitle => '2-3 fotos 3D';
+  @override String get aiDiagnosticTooltip => 'Diagnóstico IA';
+  @override String aiDeepAuditAction(int days) => 'Auditoría Profunda con IA (${days}d)';
+  @override String get macroFatShort => 'G';
+  @override String get mealNoticeHighCaloriesAndFat => 'Alta densidad calórica y contenido graso en esta comida.';
+  @override String mealNoticeHighCalories(String calories) => 'Alta densidad calórica en esta comida ($calories kcal).';
+  @override String mealNoticeHighFat(String fat) => 'Alto contenido graso en esta comida ($fat g).';
 }
 

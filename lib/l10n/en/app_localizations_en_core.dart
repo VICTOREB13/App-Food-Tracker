@@ -195,4 +195,13 @@ abstract class AppLocalizationsEnCore extends AppLocalizations {
   @override String get thirtyDaysLabel => '30 days';
   @override String get ninetyDaysLabel => '90 days';
   @override String get fifteenDaysLabel => '15 days';
+  @override String get wavelogsTitle => 'Voice Dictation';
+  @override String get wavelogsStartAction => 'Record';
+  @override String get wavelogsStopAction => 'Stop';
+  @override String get wavelogsRecordingStatus => 'Recording audio';
+  @override String get wavelogsDictationFallbackNotice => 'Mic audio unavailable. Type or use keyboard dictation.';
+  @override String get wavelogsReadyStatus => 'Ready to record';
+  @override String get wavelogsAnalyzeAction => 'Analyze with AI';
+  @override String get wavelogsCancelAction => 'Cancel';
+  @override String get wavelogsTranscriptHint => 'E.g. 2 eggs, 1 toast and coffee';
 }
