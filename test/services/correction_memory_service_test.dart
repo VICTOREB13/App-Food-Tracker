@@ -94,5 +94,23 @@ void main() {
       expect(await service.getEntries(), isEmpty);
       expect(prefs.getString(CorrectionMemoryService.storageKey), isNull);
     });
+
+    test('rejects correctedGrams < 0.1, preserves 2 decimals under 10g, and strips control chars in fromJson/prompt', () async {
+      expect(await service.recordCorrection('Sal', 1.0, 0.05), isFalse);
+      expect(await service.recordCorrection('Aceite', 0.5, 0.15), isTrue);
+      final oil = (await service.getEntries()).single;
+      expect(oil.avgGrams, equals(0.15));
+
+      await prefs.setString(
+        CorrectionMemoryService.storageKey,
+        '[{"name":"Pollo\\u0000\\u001b\\nasado\\u007f","normalizedKey":"pollo asado","avgGrams":145.5,"count":3,"updatedAtIso":"2026-12-01T12:00:00Z"}]',
+      );
+      final loaded = (await service.getEntries()).single;
+      expect(loaded.name, equals('Pollo asado'));
+      final prompt = await service.buildPromptContext(language: 'es');
+      expect(prompt, contains('- Pollo asado: ~146 g (ajustado 3x)'));
+      expect(prompt, isNot(contains('\u0000')));
+      expect(prompt, isNot(contains('\u001b')));
+    });
   });
 }

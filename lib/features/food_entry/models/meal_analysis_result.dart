@@ -86,8 +86,11 @@ class MealAnalysisResult {
     final String? effectiveReasoning = (data['razonamiento_volumetrico'] ?? data['reasoning'])?.toString();
     final bool effectiveGateFailOpen =
         data['decision_gate_fail_open'] == true || data['decisionGateFailOpen'] == true || decisionGateFailOpen;
-    final rawGateReason = (data['decision_gate_reason'] ?? data['decisionGateReason'] ?? decisionGateReason)?.toString().trim();
-    final String? effectiveGateReason = (rawGateReason != null && rawGateReason.isNotEmpty) ? rawGateReason : null;
+    final jsonGateReason = (data['decision_gate_reason'] ?? data['decisionGateReason'])?.toString().trim();
+    final argGateReason = decisionGateReason?.trim();
+    final String? effectiveGateReason = (jsonGateReason != null && jsonGateReason.isNotEmpty)
+        ? jsonGateReason
+        : ((argGateReason != null && argGateReason.isNotEmpty) ? argGateReason : null);
 
     final List<FoodItem> parsedItems = [];
     final dynamic itemsList = data['items'] ?? data['ingredientes'] ?? data['alimentos'] ??

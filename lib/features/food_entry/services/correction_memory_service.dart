@@ -29,7 +29,7 @@ class CorrectionMemoryEntry {
 
   static CorrectionMemoryEntry? fromJson(dynamic raw) {
     if (raw is! Map) return null;
-    final name = raw['name']?.toString().trim() ?? '';
+    final name = CorrectionMemoryService._sanitizeDisplayName(raw['name']?.toString() ?? '');
     final key = raw['normalizedKey']?.toString().trim() ?? '';
     final avgRaw = raw['avgGrams'];
     final countRaw = raw['count'];
@@ -64,6 +64,7 @@ class CorrectionMemoryService {
   static const String storageKey = 'correction_memory_v1';
   static const int maxEntries = 20;
   static const double minRelativeChange = 0.10;
+  static const double minGrams = 0.1;
   static const int minCountForPrompt = 2;
   static const int _maxNameLength = 80;
 
@@ -101,10 +102,13 @@ class CorrectionMemoryService {
   }
 
   static String _sanitizeDisplayName(String raw) {
-    final cleaned = raw.replaceAll(RegExp(r'[\r\n\t]+'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+    final cleaned = raw.replaceAll(RegExp(r'[\x00-\x1F\x7F]+'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
     if (cleaned.length <= _maxNameLength) return cleaned;
     return cleaned.substring(0, _maxNameLength).trim();
   }
+
+  static double _roundGrams(double grams) =>
+      grams < 10.0 ? double.parse(grams.toStringAsFixed(2)) : double.parse(grams.toStringAsFixed(1));
 
   /// Loads persisted entries sorted by most recently updated first.
   Future<List<CorrectionMemoryEntry>> getEntries() async {
@@ -136,7 +140,7 @@ class CorrectionMemoryService {
     if (!originalGrams.isFinite ||
         !correctedGrams.isFinite ||
         originalGrams <= 0 ||
-        correctedGrams <= 0) {
+        correctedGrams < minGrams) {
       return false;
     }
     final relativeDelta = (correctedGrams - originalGrams).abs() / originalGrams;
@@ -157,7 +161,7 @@ class CorrectionMemoryService {
       current.add(CorrectionMemoryEntry(
         name: displayName,
         normalizedKey: key,
-        avgGrams: double.parse(nextAvg.toStringAsFixed(1)),
+        avgGrams: _roundGrams(nextAvg),
         count: nextCount,
         updatedAtIso: nowIso,
       ));
@@ -165,7 +169,7 @@ class CorrectionMemoryService {
       current.add(CorrectionMemoryEntry(
         name: displayName,
         normalizedKey: key,
-        avgGrams: double.parse(correctedGrams.toStringAsFixed(1)),
+        avgGrams: _roundGrams(correctedGrams),
         count: 1,
         updatedAtIso: nowIso,
       ));
@@ -206,10 +210,12 @@ class CorrectionMemoryService {
         : 'Referencias previas de porciones ajustadas (solo guía; prioriza la foto actual):');
 
     for (final entry in eligible.take(maxItems)) {
+      final safeName = _sanitizeDisplayName(entry.name);
+      if (safeName.isEmpty) continue;
       final grams = entry.avgGrams.round();
       buffer.write(isEn
-          ? '\n- ${entry.name}: ~$grams g (adjusted ${entry.count}x)'
-          : '\n- ${entry.name}: ~$grams g (ajustado ${entry.count}x)');
+          ? '\n- $safeName: ~$grams g (adjusted ${entry.count}x)'
+          : '\n- $safeName: ~$grams g (ajustado ${entry.count}x)');
     }
     return buffer.toString();
   }

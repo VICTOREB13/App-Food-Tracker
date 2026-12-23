@@ -121,22 +121,23 @@ class GeminiVisionService implements IVisionModelProvider {
     DecisionGateResult? decision;
     if (manualThinking == null) {
       decision = precomputedDecision ?? await _decisionGate.evaluatePhoto(photoBytes: frames.first, userNotes: userNotes);
-      if (decision.failOpen) debugPrint('GeminiVisionService: AUTO DecisionGate failOpen (${decision.reason ?? "unknown"})');
+      if (decision.failOpen) { final reason = decision.reason ?? 'unknown'; debugPrint('GeminiVisionService: AUTO DecisionGate failOpen ($reason)'); }
     }
     final complexity = decision?.dishComplexity.toLowerCase().trim();
     final useHighDetail = highDetail || complexity == 'complex' || complexity == 'extreme';
     if (useHighDetail && !highDetail) frames[0] = await _prepareImageBytes(rawFrames.first, highDetail: true);
     final thinking = manualThinking ?? decision!.recommendedThinkingLevel;
+    final mediaResolution = useHighDetail ? 'MEDIA_RESOLUTION_HIGH' : 'MEDIA_RESOLUTION_MEDIUM';
     final cacheKey = AiResponseCache.buildMealKey(
       operation: operation, model: initialModel, language: language, thinkingLevel: thinking,
       masterPrompt: effectivePrompt, pantryContext: pantryContext, userContext: userNotes,
-      dishwareDiameterCm: dishwareDiameterCm, dishDepthCm: dishDepthCm, dishShape: dishShape, mediaPayloads: frames,
+      dishwareDiameterCm: dishwareDiameterCm, dishDepthCm: dishDepthCm, dishShape: dishShape,
+      mediaPayloads: frames, extraKey: mediaResolution,
     );
     return _dispatch(
       operation: operation, overrideModel: overrideModel, effectiveMasterPrompt: effectivePrompt,
       pantryContext: pantryContext, language: language, parts: _buildMediaParts(prompt, frames, 'image/jpeg'),
-      thinkingLevel: thinking, maxOutputTokens: maxOutputTokens,
-      mediaResolution: useHighDetail ? 'MEDIA_RESOLUTION_HIGH' : 'MEDIA_RESOLUTION_MEDIUM',
+      thinkingLevel: thinking, maxOutputTokens: maxOutputTokens, mediaResolution: mediaResolution,
       decisionGateFailOpen: decision?.failOpen ?? false, decisionGateReason: decision?.reason, cacheKey: cacheKey,
     );
   }

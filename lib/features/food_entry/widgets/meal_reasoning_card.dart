@@ -57,7 +57,7 @@ class _MealReasoningCardState extends State<MealReasoningCard> {
     final isEn = (Localizations.maybeLocaleOf(context)?.languageCode ?? 'es').toLowerCase().startsWith('en');
     final aiText = AppColors.aiText(context), aiBorder = AppColors.aiBorder(context);
     final title = widget.titleOverride ?? (isEn ? 'AI reasoning' : 'Razonamiento IA');
-    final warnColor = AppColors.textForAccent(context, AppColors.carbs);
+    final warnColor = AppColors.isDark(context) ? AppColors.carbs : const Color(0xFF92400E);
 
     return VeCard(
       padding: EdgeInsets.zero,
@@ -70,12 +70,15 @@ class _MealReasoningCardState extends State<MealReasoningCard> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _buildHeader(title, aiText, warnColor, hasAtwater, hasMargin),
+            _buildHeader(title, isEn, aiText, warnColor, hasAtwater, hasMargin),
             AnimatedCrossFade(
               firstChild: const SizedBox.shrink(),
-              secondChild: _buildBody(
-                context, isEn, aiBorder, warnColor,
-                trimmedReasoning, hasReasoning, hasMargin, hasGateFallback, hasAtwater,
+              secondChild: ExcludeFocus(
+                excluding: !_isExpanded,
+                child: _buildBody(
+                  context, isEn, aiBorder, warnColor,
+                  trimmedReasoning, hasReasoning, hasMargin, hasGateFallback, hasAtwater,
+                ),
               ),
               crossFadeState: _isExpanded ? CrossFadeState.showSecond : CrossFadeState.showFirst,
               duration: const Duration(milliseconds: 200),
@@ -87,11 +90,18 @@ class _MealReasoningCardState extends State<MealReasoningCard> {
     );
   }
 
-  Widget _buildHeader(String title, Color aiText, Color warnColor, bool hasAtwater, bool hasMargin) {
+  Widget _buildHeader(
+    String title, bool isEn, Color aiText, Color warnColor, bool hasAtwater, bool hasMargin,
+  ) {
+    final semanticLabel = hasAtwater
+        ? '$title, ${isEn ? 'calorie warning' : 'revisar calorías'}'
+        : (hasMargin && !_isExpanded ? '$title, ±${widget.calorieErrorMargin} kcal' : title);
     return Semantics(
       button: true,
       expanded: _isExpanded,
-      label: title,
+      excludeSemantics: true,
+      label: semanticLabel,
+      onTap: _toggle,
       child: Material(
         color: Colors.transparent,
         child: InkWell(
@@ -119,8 +129,14 @@ class _MealReasoningCardState extends State<MealReasoningCard> {
                     Icon(Icons.warning_amber_rounded, size: 16, color: warnColor),
                   ] else if (hasMargin && !_isExpanded) ...[
                     const SizedBox(width: 6),
-                    Text('±${widget.calorieErrorMargin} kcal',
-                      style: AppTypography.numeric(fontSize: 11, fontWeight: FontWeight.w600, color: aiText)),
+                    Flexible(
+                      child: Text(
+                        '±${widget.calorieErrorMargin} kcal',
+                        style: AppTypography.numeric(fontSize: 11, fontWeight: FontWeight.w600, color: aiText),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
                   ],
                   const SizedBox(width: 4),
                   AnimatedRotation(

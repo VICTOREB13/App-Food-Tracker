@@ -58,17 +58,23 @@ void main() {
 
       expect(find.text('Razonamiento IA'), findsOneWidget);
       expect(find.byIcon(Icons.warning_amber_rounded), findsWidgets);
-      expect(find.bySemanticsLabel('Razonamiento IA'), findsOneWidget);
+      expect(find.bySemanticsLabel('Razonamiento IA, revisar calorías'), findsOneWidget);
       expect(tester.getSize(find.byType(InkWell)).height, greaterThanOrEqualTo(48));
 
       final initialCrossFade = tester.widget<AnimatedCrossFade>(find.byType(AnimatedCrossFade));
       expect(initialCrossFade.crossFadeState, equals(CrossFadeState.showFirst));
+      final excludeFocusFinder = find.descendant(
+        of: find.byType(AnimatedCrossFade),
+        matching: find.byType(ExcludeFocus),
+      );
+      expect(tester.widget<ExcludeFocus>(excludeFocusFinder).excluding, isTrue);
 
       await tester.tap(find.byType(InkWell));
       await tester.pumpAndSettle();
 
       final expandedCrossFade = tester.widget<AnimatedCrossFade>(find.byType(AnimatedCrossFade));
       expect(expandedCrossFade.crossFadeState, equals(CrossFadeState.showSecond));
+      expect(tester.widget<ExcludeFocus>(excludeFocusFinder).excluding, isFalse);
       expect(find.text('Margen estimado: ±45 kcal'), findsOneWidget);
       expect(find.text('Gate omitido: se usó análisis estándar.'), findsOneWidget);
       expect(find.text('Timeout >5s'), findsOneWidget);
@@ -79,11 +85,15 @@ void main() {
     });
 
     testWidgets('renders margin preview when collapsed without Atwater warnings', (tester) async {
+      final semantics = tester.ensureSemantics();
+      addTearDown(semantics.dispose);
+
       await tester.pumpWidget(wrapApp(
         child: const MealReasoningCard(calorieErrorMargin: 60),
       ));
       await tester.pumpAndSettle();
       expect(find.text('±60 kcal'), findsOneWidget);
+      expect(find.bySemanticsLabel('Razonamiento IA, ±60 kcal'), findsOneWidget);
       expect(find.byIcon(Icons.warning_amber_rounded), findsNothing);
     });
 
@@ -111,6 +121,8 @@ void main() {
       expect(find.text('Check calories (Atwater)'), findsOneWidget);
       expect(find.text('Salsa casera: 250 kcal vs 85 kcal expected'), findsOneWidget);
       expect(find.text('Advisory only. Your meal is saved unchanged.'), findsOneWidget);
+      final warningHeading = tester.widget<Text>(find.text('Check calories (Atwater)'));
+      expect(warningHeading.style?.color, equals(const Color(0xFF92400E)));
 
       await tester.pumpWidget(wrapApp(
         theme: AppTheme.darkTheme,

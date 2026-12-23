@@ -282,6 +282,14 @@ void main() {
       expect(overridden.decisionGateFailOpen, isTrue);
       expect(overridden.decisionGateReason, isNull);
 
+      final argFallback = MealAnalysisResult.fromJsonString(
+        '{"plato": "Avena", "items": [], "decision_gate_reason": "   "}',
+        decisionGateFailOpen: true,
+        decisionGateReason: 'Timeout >5s',
+      );
+      expect(argFallback.decisionGateFailOpen, isTrue);
+      expect(argFallback.decisionGateReason, equals('Timeout >5s'));
+
       final copied = legacy.copyWith(
         decisionGateFailOpen: true,
         decisionGateReason: 'API Key ausente',

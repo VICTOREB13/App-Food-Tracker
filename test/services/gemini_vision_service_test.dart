@@ -356,6 +356,12 @@ void main() {
       );
       expect(imageProcessor.recordedDimensions, equals([1024, 768, 768]));
       expect((lastBody?['generationConfig'] as Map)['mediaResolution'], equals('MEDIA_RESOLUTION_HIGH'));
+
+      final missesBefore = telemetry.localCacheMisses;
+      await service.analyzeMealPhoto(rawImageBytes: photo, thinkingLevel: 'MEDIUM', highDetail: false);
+      await service.analyzeMealPhoto(rawImageBytes: photo, thinkingLevel: 'MEDIUM', highDetail: true);
+      expect(telemetry.localCacheMisses, equals(missesBefore + 2));
+      expect((lastBody?['generationConfig'] as Map)['mediaResolution'], equals('MEDIA_RESOLUTION_HIGH'));
     });
   });
 }
