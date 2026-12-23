@@ -50,18 +50,24 @@ class MacroBreakdown {
     Object? fatTarget = _sentinel,
   }) {
     return MacroBreakdown(
-      protein: identical(protein, _sentinel) ? this.protein : (protein as double),
-      carbs: identical(carbs, _sentinel) ? this.carbs : (carbs as double),
-      fat: identical(fat, _sentinel) ? this.fat : (fat as double),
+      protein: identical(protein, _sentinel)
+          ? this.protein
+          : (protein as num).toDouble(),
+      carbs: identical(carbs, _sentinel)
+          ? this.carbs
+          : (carbs as num).toDouble(),
+      fat: identical(fat, _sentinel)
+          ? this.fat
+          : (fat as num).toDouble(),
       proteinTarget: identical(proteinTarget, _sentinel)
           ? this.proteinTarget
-          : (proteinTarget as double),
+          : (proteinTarget as num).toDouble(),
       carbsTarget: identical(carbsTarget, _sentinel)
           ? this.carbsTarget
-          : (carbsTarget as double),
+          : (carbsTarget as num).toDouble(),
       fatTarget: identical(fatTarget, _sentinel)
           ? this.fatTarget
-          : (fatTarget as double),
+          : (fatTarget as num).toDouble(),
     );
   }
 
@@ -115,10 +121,10 @@ class DailyCaloricBudget {
     return DailyCaloricBudget(
       consumedCalories: identical(consumedCalories, _sentinel)
           ? this.consumedCalories
-          : (consumedCalories as double),
+          : (consumedCalories as num).toDouble(),
       targetCalories: identical(targetCalories, _sentinel)
           ? this.targetCalories
-          : (targetCalories as double),
+          : (targetCalories as num).toDouble(),
     );
   }
 
@@ -217,7 +223,7 @@ class DashboardState {
           : (streakDays as int),
       currentWeight: identical(currentWeight, _sentinel)
           ? this.currentWeight
-          : (currentWeight as double?),
+          : (currentWeight as num?)?.toDouble(),
       isLoading: identical(isLoading, _sentinel)
           ? this.isLoading
           : (isLoading as bool),

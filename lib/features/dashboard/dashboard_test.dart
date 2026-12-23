@@ -17,12 +17,9 @@ class _FakeDatabaseService implements IDatabaseService {
         distinctDates = distinctDates ?? [];
 
   @override
-  Future<List<Meal>> getMealsForDay(DateTime day) async {
-    return meals.where((m) =>
-        m.date.year == day.year &&
-        m.date.month == day.month &&
-        m.date.day == day.day).toList();
-  }
+  Future<List<Meal>> getMealsForDay(DateTime day) async => meals
+      .where((m) => m.date.year == day.year && m.date.month == day.month && m.date.day == day.day)
+      .toList();
 
   @override
   Future<List<String>> getDistinctMealDates() async => distinctDates;
@@ -77,9 +74,7 @@ class _FakeAppWidgetSyncPort implements IAppWidgetSyncPort {
   }
 
   @override
-  Future<void> updateWidgets() async {
-    updateWidgetsCalled = true;
-  }
+  Future<void> updateWidgets() async => updateWidgetsCalled = true;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -196,14 +191,17 @@ void main() {
     late _FakeSecureStoragePort fakeStorage;
     late _FakeAppWidgetSyncPort fakeWidgetSync;
     late DashboardController controller;
-    final testDate = DateTime(2026, 11, 15);
+    late DateTime testDate;
+    String isoDate(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
     setUp(() {
+      final now = DateTime.now();
+      testDate = DateTime(now.year, now.month, now.day);
       final testMeals = [
         Meal(id: 'm1', name: 'Omelette', mealType: 'Desayuno', date: testDate, calories: 400, protein: 30, carbs: 10, fat: 20),
         Meal(id: 'm2', name: 'Ensalada Cesar', mealType: 'Almuerzo', date: testDate, calories: 600, protein: 45, carbs: 30, fat: 25),
       ];
-      final distinctDates = ['2026-11-15', '2026-11-14', '2026-11-13'];
+      final distinctDates = [0, 1, 2].map((d) => isoDate(DateTime(testDate.year, testDate.month, testDate.day - d))).toList();
 
       fakeDb = _FakeDatabaseService(meals: testMeals, distinctDates: distinctDates);
       fakeStorage = _FakeSecureStoragePort();
