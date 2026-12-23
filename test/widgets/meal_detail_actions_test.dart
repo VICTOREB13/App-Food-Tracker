@@ -70,6 +70,7 @@ class _FakeVision extends Fake implements GeminiVisionService {
     String? thinkingLevel,
     int? maxOutputTokens,
     String language = 'es',
+    bool highDetail = false,
   }) async {
     diameter = dishwareDiameterCm;
     depth = dishDepthCm;

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -10,20 +11,47 @@ import 'package:food_tracker/core/services/ai/ai_response_cache.dart';
 import 'package:food_tracker/core/services/ai/decision_gate_service.dart';
 import 'package:food_tracker/core/services/ai/gemini_rest_client.dart';
 import 'package:food_tracker/core/services/ai/gemini_vision_service.dart';
+import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
 import 'package:food_tracker/features/food_entry/services/image_processing_service.dart';
 
+class _InMemorySecureStorage extends Fake implements FlutterSecureStorage {
+  final Map<String, String> _data = {};
+
+  @override
+  Future<String?> read({
+    required String key,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async =>
+      _data[key];
+}
+
 class _PassThroughImageProcessor extends Fake implements ImageProcessingService {
+  final List<int> recordedDimensions = [];
+
   @override
   Future<Uint8List> compressAndResizeAsync(
     Uint8List bytes, {
     int targetMaxDimension = 768,
     int quality = 85,
-  }) async =>
-      bytes;
+  }) async {
+    recordedDimensions.add(targetMaxDimension);
+    return bytes;
+  }
 }
 
 class _SpyDecisionGate extends Fake implements DecisionGateService {
   int callCount = 0;
+  DecisionGateResult nextResult = const DecisionGateResult(
+    isFood: true,
+    imageQuality: 'high',
+    dishComplexity: 'simple',
+    mealCategory: 'lunch',
+  );
 
   @override
   Future<DecisionGateResult> evaluatePhoto({
@@ -31,12 +59,7 @@ class _SpyDecisionGate extends Fake implements DecisionGateService {
     String? userNotes,
   }) async {
     callCount++;
-    return const DecisionGateResult(
-      isFood: true,
-      imageQuality: 'high',
-      dishComplexity: 'simple',
-      mealCategory: 'lunch',
-    );
+    return nextResult;
   }
 }
 
@@ -270,6 +293,75 @@ void main() {
       final parts = (lastRequestBody?['contents'] as List<dynamic>).first['parts'] as List<dynamic>;
       expect(parts.first['text'], isA<String>());
       expect(parts.last['inlineData'], isA<Map<String, dynamic>>());
+    });
+
+    test('AUTO mode propagates failOpen telemetry without polluting cache, and upgrades complex dishes to 1024px HIGH', () async {
+      SecureStorageService.setMockInstance(SecureStorageService.withStorage(_InMemorySecureStorage()));
+      addTearDown(SecureStorageService.resetInstance);
+
+      final telemetry = AiCacheTelemetry();
+      final responseCache = AiResponseCache();
+      final spyGate = _SpyDecisionGate();
+      final imageProcessor = _PassThroughImageProcessor();
+      Map<String, dynamic>? lastBody;
+
+      final mockClient = MockClient.streaming((request, bodyStream) async {
+        lastBody = jsonDecode(utf8.decode(await bodyStream.toBytes())) as Map<String, dynamic>;
+        final payload = jsonEncode({
+          'razonamiento_volumetrico': 'Guiso complejo en plato de 26cm',
+          'plato': 'Estofado',
+          'items': [
+            {'alimento': 'Res estofada', 'gramos_estimados': 150, 'calorias': 260, 'proteinas_g': 32, 'carbohidratos_g': 4, 'grasas_g': 12},
+          ],
+        });
+        final sse = 'data: ${jsonEncode({'candidates': [{'content': {'parts': [{'text': payload}]}}]})}\n\ndata: [DONE]\n\n';
+        return http.StreamedResponse(Stream.fromIterable([utf8.encode(sse)]), 200);
+      });
+
+      final service = GeminiVisionService(
+        apiKey: 'AIzaSyTest',
+        restClient: GeminiRestClient(client: mockClient, telemetry: telemetry),
+        decisionGate: spyGate,
+        responseCache: responseCache,
+        telemetry: telemetry,
+        imageProcessor: imageProcessor,
+      );
+      final photo = Uint8List.fromList([0xFF, 0xD8, 0xFF, 0xE0, 11, 22]);
+
+      spyGate.nextResult = DecisionGateResult.failOpen(reason: 'Timeout >5s');
+      final failOpenRes = await service.analyzeMealPhoto(rawImageBytes: photo);
+      final failOpenRes2 = await service.analyzeMealPhoto(rawImageBytes: photo);
+
+      expect(spyGate.callCount, equals(2));
+      expect(failOpenRes.decisionGateFailOpen, isTrue);
+      expect(failOpenRes.decisionGateReason, equals('Timeout >5s'));
+      expect(failOpenRes2.decisionGateFailOpen, isTrue);
+      expect(telemetry.localCacheHits, equals(0));
+      expect((lastBody?['generationConfig'] as Map)['mediaResolution'], equals('MEDIA_RESOLUTION_MEDIUM'));
+
+      imageProcessor.recordedDimensions.clear();
+      spyGate.nextResult = const DecisionGateResult(
+        isFood: true, imageQuality: 'high', dishComplexity: 'complex', mealCategory: 'lunch',
+      );
+      final complexRes = await service.analyzeMealPhoto(rawImageBytes: photo);
+      expect(complexRes.decisionGateFailOpen, isFalse);
+      expect(imageProcessor.recordedDimensions, equals([768, 1024]));
+      expect((lastBody?['generationConfig'] as Map)['mediaResolution'], equals('MEDIA_RESOLUTION_HIGH'));
+
+      imageProcessor.recordedDimensions.clear();
+      await service.analyzeVideoFramesMeal(
+        frameBytesList: [photo, Uint8List.fromList([1, 2]), Uint8List.fromList([3, 4])],
+        thinkingLevel: 'MEDIUM',
+        highDetail: true,
+      );
+      expect(imageProcessor.recordedDimensions, equals([1024, 768, 768]));
+      expect((lastBody?['generationConfig'] as Map)['mediaResolution'], equals('MEDIA_RESOLUTION_HIGH'));
+
+      final missesBefore = telemetry.localCacheMisses;
+      await service.analyzeMealPhoto(rawImageBytes: photo, thinkingLevel: 'MEDIUM', highDetail: false);
+      await service.analyzeMealPhoto(rawImageBytes: photo, thinkingLevel: 'MEDIUM', highDetail: true);
+      expect(telemetry.localCacheMisses, equals(missesBefore + 2));
+      expect((lastBody?['generationConfig'] as Map)['mediaResolution'], equals('MEDIA_RESOLUTION_HIGH'));
     });
   });
 }

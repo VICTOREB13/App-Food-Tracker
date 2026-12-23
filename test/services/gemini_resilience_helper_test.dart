@@ -138,7 +138,57 @@ void main() {
 
       final userPromptEn = GeminiResilienceHelper.buildUserPrompt(language: 'en', userContext: 'Dinner');
       expect(userPromptEn, contains('Thoroughly analyze'));
+      expect(userPromptEn, contains('justificacion_visual'));
       expect(userPromptEn, contains('Dinner'));
+    });
+
+    test('baseSystemInstruction and baseSystemInstructionEn achieve full semantic parity', () {
+      const es = GeminiResilienceHelper.baseSystemInstruction;
+      const en = GeminiResilienceHelper.baseSystemInstructionEn;
+
+      expect(es, contains('justificacion_visual'));
+      expect(es, contains('Oclusión o desenfoque'));
+      expect(es, contains('porcentaje_certeza'));
+      expect(es, contains('margen_error_kcal'));
+
+      expect(en, contains('Closed fist'));
+      expect(en, contains('Palm of the hand'));
+      expect(en, contains('Thumb / distal phalanx'));
+      expect(en, contains('Two cupped hands'));
+      expect(en, contains('Cooked vs raw conversion'));
+      expect(en, contains('Hidden Fat Rule in Home-Cooked Food'));
+      expect(en, contains('+5g to 10g extra fat'));
+      expect(en, contains('Shared portions'));
+      expect(en, contains('generic 200g'));
+      expect(en, contains('High occlusion or blur'));
+      expect(en, contains('porcentaje_certeza'));
+      expect(en, contains('margen_error_kcal'));
+      expect(en, contains('justificacion_visual'));
+      expect(en, contains('fibra_g, sodio_mg, azucar_g'));
+    });
+
+    test('buildVideoFramesUserPrompt cross-references angles without double-counting in ES and EN', () {
+      final esPrompt = GeminiResilienceHelper.buildVideoFramesUserPrompt(
+        framesCount: 3,
+        dishwareDiameterCm: 24,
+        language: 'es',
+      );
+      expect(esPrompt, contains('3 fotogramas'));
+      expect(esPrompt, contains('área cenital'));
+      expect(esPrompt, contains('altura y profundidad'));
+      expect(esPrompt, contains('NO dupliques'));
+      expect(esPrompt, contains('24.0 cm'));
+
+      final enPrompt = GeminiResilienceHelper.buildVideoFramesUserPrompt(
+        framesCount: 2,
+        userNotes: 'Shared bowl',
+        language: 'en',
+      );
+      expect(enPrompt, contains('2 multi-angle'));
+      expect(enPrompt, contains('top-down area'));
+      expect(enPrompt, contains('side-view height/depth'));
+      expect(enPrompt, contains('Do NOT double-count'));
+      expect(enPrompt, contains('Shared bowl'));
     });
 
     test('MealAnalysisResult deserializes JSON generated with causal 3D properties', () {

@@ -116,6 +116,7 @@ class _FakeVisionService extends Fake implements GeminiVisionService {
     String? thinkingLevel,
     int? maxOutputTokens,
     String language = 'es',
+    bool highDetail = false,
   }) async {
     photoCalls++;
     lastPrecomputed = precomputedDecision;
@@ -150,6 +151,7 @@ class _FakeVisionService extends Fake implements GeminiVisionService {
     String? thinkingLevel,
     int? maxOutputTokens,
     String language = 'es',
+    bool highDetail = false,
   }) async {
     videoCalls++;
     lastFramesCount = frameBytesList.length;
