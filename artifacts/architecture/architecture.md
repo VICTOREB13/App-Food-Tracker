@@ -3,13 +3,13 @@ title: "Victor Engineer - Food Tracker: Arquitectura"
 tipo: arquitectura
 stack_pack: stack-mobile
 estado: activo
-fecha: 2026-12-21
+fecha: 2026-12-23
 tags: [proyecto, arquitectura, local-first, hexagonal, vsa, micro-mvc, sqlite-wal, gemini, adr]
 ---
 
 # Arquitectura
 
-**Victor Engineer - Food Tracker** es un monolito modular local-first en Flutter. Su código se organiza en tres raíces: `lib/core/` (infraestructura, contratos y adaptadores), `lib/features/` (siete rebanadas verticales con Micro-MVC) y `lib/l10n/` (localización bilingüe ES/EN). Versión vigente: **v1.5.4**.
+**Victor Engineer - Food Tracker** es un monolito modular local-first en Flutter. Su código se organiza en tres raíces: `lib/core/` (infraestructura, contratos y adaptadores), `lib/features/` (siete rebanadas verticales con Micro-MVC) y `lib/l10n/` (localización bilingüe ES/EN). Última release publicada: **v1.6.0** (`AppConstants.appVersion` y `pubspec.yaml`); cambios de **v1.7.0** y refactorización de tests/CI integrados en `main`.
 
 ## Topología
 
@@ -44,7 +44,7 @@ flowchart TB
     end
 
     subgraph EXT["Servicios externos · BYOK"]
-        GEM["Gemini REST /v1beta<br/>generateContent, stream, /v1beta/decisions"]
+        GEM["Gemini REST /v1beta<br/>+ OpenRouter / OpenCode Go / API"]
         USDA["USDA FoodData Central"]
         OFF["Open Food Facts"]
         GH["GitHub Releases"]
@@ -80,10 +80,10 @@ flowchart TB
 
 ### Stack tecnológico
 
-- **Interfaz:** Flutter con `material_ui`, `cupertino_ui`, `google_fonts`, `flutter_svg`, `intl` y `flutter_localizations`.
+- **Interfaz:** Flutter con `material_ui`, `cupertino_ui`, tipografía local-first `Allo` (`lib/assets/fonts/`), `flutter_svg`, `intl` y `flutter_localizations`.
 - **Persistencia:** `sqflite` en móvil, `sqflite_common_ffi` en escritorio y tests, `path`, `path_provider` y `shared_preferences`.
 - **Inyección de dependencias:** `get_it` como contenedor central en `lib/core/di/service_locator.dart`.
-- **Red e IA:** `http` en el cliente propio `GeminiRestClient`; sin SDK de IA de terceros.
+- **Red e IA:** `http` en los clientes propios `GeminiRestClient` y `OpenAiCompatibleRestClient`; sin SDK de IA de terceros.
 - **Seguridad:** `flutter_secure_storage` para claves BYOK y secretos.
 - **Multimedia, archivos y sistema:** `image_picker`, `image`, `file_picker`, `pdf`, `home_widget`, `flutter_local_notifications`, `timezone` y `url_launcher`.
 
@@ -91,7 +91,7 @@ Las versiones de dependencias se declaran solo en `pubspec.yaml`; la documentaci
 
 ## Fronteras y ADRs
 
-Las decisiones siguientes son las vigentes para la versión v1.5.4.
+Las decisiones siguientes son las vigentes en `main`.
 
 ### ADR-01 · Monolito modular con Vertical Slice Architecture y Micro-MVC
 
@@ -153,11 +153,12 @@ Las decisiones siguientes son las vigentes para la versión v1.5.4.
 
 ### ADR-08 · Pre-gate multimodal con `POST /v1beta/decisions`
 
-- `DecisionGateService` (`lib/core/services/ai/decision_gate_service.dart`) implementa `IDecisionGateService` y llama a `POST /v1beta/decisions` con el modelo `gemini-decision-1` usando exclusivamente la clave BYOK del usuario.
-- El payload envía entrada multimodal (imagen y notas del usuario) y cuatro preguntas tipadas: `is_food` (`noul`), `image_quality` (`choice`), `dish_complexity` (`choice`) y `meal_category` (`choice`). La respuesta se normaliza con `DecisionGateResult.fromDecisionsAnswers`.
-- El tiempo límite es de 5000 ms y el fallo es abierto: sin clave, timeout o error de red la tarea continúa con valores por defecto. Si la imagen ya es un JPEG compacto (≤ 220 KB) se omite la recodificación; en caso contrario se prepara a 768 px.
+- `DecisionGateService` (`lib/core/services/ai/decision_gate_service.dart`) implementa `IDecisionGateService` y llama a `POST /v1beta/decisions` con el modelo `gemini-decision-2` usando exclusivamente la clave BYOK del usuario.
+- Se ejecuta solo cuando el proveedor activo es Gemini y el modo de pensamiento es `AUTO` (`AiVisionProviderFactory.shouldRunDecisionGate(provider)`). Los proveedores compatibles con OpenAI y los modos manuales omiten esta llamada.
+- El payload envía entrada multimodal (imagen compactada hasta 350 KB / 768 px y notas del usuario) y cuatro preguntas tipadas: `is_food` (`noul`), `image_quality` (`choice`), `dish_complexity` (`choice`) y `meal_category` (`choice`). La respuesta se normaliza con `DecisionGateResult.fromDecisionsAnswers` (prioridad `selected_option` → argmax `probabilities` → claves heredadas).
+- El tiempo límite es de 5000 ms y el fallo es abierto: sin clave, timeout o error de red la tarea continúa con valores por defecto.
 - `AnalysisQueueService` calcula la decisión una vez y la pasa como `precomputedDecision` a `GeminiVisionService`, evitando llamadas duplicadas.
-- `AnalysisProgressBanner` (`lib/features/dashboard/widgets/analysis_progress_banner.dart`) muestra la advertencia interactiva con las acciones `[Tomar otra foto]` y `[Analizar de todos modos]` cuando la foto no es comida o tiene baja calidad.
+- `DynamicIslandBanner` y `AnalysisBannerActions` (envueltos por `AnalysisProgressBanner` en `lib/features/dashboard/widgets/`) muestran la advertencia interactiva con las acciones de retomar foto o analizar de todos modos.
 
 ### ADR-09 · Captura multiángulo de 2–3 fotos y cola asíncrona sin congelamientos
 
@@ -193,7 +194,7 @@ Las decisiones siguientes son las vigentes para la versión v1.5.4.
 - `SecureStorageService` (`lib/core/services/storage/secure_storage_service.dart`) guarda claves de Gemini y USDA, modelo seleccionado, prompt maestro, metas diarias y modo de almacenamiento con `flutter_secure_storage` (`EncryptedSharedPreferences` en Android, Keychain en iOS). No existen claves embebidas en el código.
 - `EncryptedStorageAdapter` implementa `ISecureStoragePort`; `AccessibleStorageResolver` (`lib/core/services/storage/accessible_storage_resolver.dart`) resuelve directorios de exportación accesibles (`/Documents/FoodTracker`).
 - Android fija `applicationId` y `namespace` en `com.victorengineer.foodtracker`, usa un Keystore RSA 2048 permanente (`lib/assets/keystore/release.keystore`) y `useLegacyPackaging = false` para alineación de páginas de 16 KB; los accesos al Keystore tienen timeouts defensivos de 2 s con caída a SQLite local.
-- `AppConstants.appVersion` (`lib/core/constants/app_constants.dart`) lee `APP_VERSION` en compilación con valor por defecto `1.5.4`, en sintonía con `pubspec.yaml`.
+- `AppConstants.appVersion` (`lib/core/constants/app_constants.dart`) lee `APP_VERSION` en compilación (valor por defecto alineado con `pubspec.yaml`; actualmente `1.6.0` hasta el corte de release).
 
 ### ADR-14 · Localización bilingüe ES/EN 100 % Pure Dart
 
@@ -228,7 +229,7 @@ Las decisiones siguientes son las vigentes para la versión v1.5.4.
 - `ClinicalPdfExportService` y `ClinicalExcelExportService` (`lib/core/services/export/`) generan reportes tabulares de macros, micronutrientes, promedios y cronología de comidas en `/Documents/FoodTracker`; `ClinicalExportDialog` permite elegir formato.
 - `ClinicalShareService` (`lib/core/services/export/clinical_share_service.dart`) usa `MainActivity.kt` para compartir (`ACTION_SEND`) y abrir (`ACTION_VIEW`) archivos con `FileProvider` y `FLAG_GRANT_READ_URI_PERMISSION`.
 - `NotificationService` (`lib/core/services/platform/notification_service.dart`) gestiona canales locales para el fin del análisis de comida y alarmas exactas de ayuno con `flutter_local_notifications` y `timezone`.
-- `AppUpdateService` (`lib/core/services/platform/app_update_service.dart`) consulta GitHub Releases, compara versiones SemVer y descarga el APK con reanudación (`Range`, `HTTP 206`, archivo `.apk.part` y renombrado atómico); `AppInstallerService` envía la instalación por el `MethodChannel("com.victorengineer.foodtracker/app_installer")`. `InAppUpdateDialog` sanitiza URLs firmadas y permite cancelar la descarga.
+- `AppUpdateService` (`lib/core/services/platform/app_update_service.dart`) consulta GitHub Releases (`fetchReleases()` con caché TTL de 15 min y fallback offline), compara versiones SemVer y descarga el APK con reanudación (`Range`, `HTTP 206`, archivo `.apk.part` y renombrado atómico); `AppInstallerService` envía la instalación por el `MethodChannel("com.victorengineer.foodtracker/app_installer")`. `InAppUpdateDialog` y `ChangelogTimelineView` (`lib/features/settings_profile/changelog_timeline.view.dart`) muestran secciones colapsables y línea de tiempo desde GitHub.
 
 ### ADR-19 · Reglas de cruce entre slices
 
@@ -237,6 +238,19 @@ Las decisiones siguientes son las vigentes para la versión v1.5.4.
 - La persistencia tiene un único punto de escritura: `DatabaseService` y sus DAOs detrás de `IDatabasePort`. Ninguna slice abre su propia conexión SQLite ni duplica consultas.
 - `dashboard/` actúa como compositor de la pantalla principal: consume fachadas, modelos y servicios públicos de otras slices (`food_entry/`, `biometrics_weight/`, `fasting_tracker/`, `pantry_inventory/`, `settings_profile/`) y de `lib/core/`; cada slice conserva la propiedad de su dominio y su persistencia.
 - Las actualizaciones reactivas viajan de controlador a vista con `ChangeNotifier`; la finalización de tareas en `AnalysisQueueService` dispara recargas en `DashboardController` y `FoodEntryController`. El código compartido por más de una slice vive en `lib/core/` o `lib/l10n/`.
+
+### ADR-20 · Inferencia multi-proveedor BYOK, caché LRU y telemetría
+
+- `AiInferenceProvider` (`lib/core/models/ai_inference_provider.dart`) y `AiVisionProviderFactory` (`lib/core/services/ai/ai_vision_provider_factory.dart`) abstraen cuatro proveedores: `gemini`, `openRouter`, `openCodeGo` y `openCodeApi`.
+- `OpenAiCompatibleRestClient`, `OpenAiCompatibleVisionService` y `OpenAiCompatibleModelService` (`lib/core/services/ai/`) hablan Chat Completions con claves y modelos independientes en `SecureStorageService`; los proveedores no-Gemini omiten `DecisionGateService`.
+- `AiResponseCache` (`LRU 32` + TTL con hashes SHA-256 puros en Dart mediante `sha256_util.dart`), `AiCacheTelemetry` (ventana de 100 muestras con lectura de `cachedContentTokenCount` y `prompt_tokens_details.cached_tokens`), `GeminiPayloadCodec` y `AiErrorMapper` unifican caché, telemetría y errores.
+- `GeminiCacheService` calcula umbrales por familia (`4096`/`2048`/`32768`), preserva `systemInstruction` y se apoya en el orden determinista de `PantryDao.getPantryPromptContext()`.
+
+### ADR-21 · Shell de navegación, voz Wavelogs y arquitectura de pruebas Hexagonal/VSA
+
+- `AppShellView` (`lib/features/dashboard/app_shell.view.dart`) aloja `VeFloatingBottomDock` (`lib/core/ui/components/ve_floating_bottom_dock.dart`, 4 pestañas con `IndexedStack` perezoso).
+- `WavelogsBottomSheet` (`lib/features/dashboard/widgets/voice/wavelogs_bottom_sheet.dart`) usa `IVoiceAudioRecorder` (`lib/features/dashboard/services/voice_audio_recorder_service.dart`) con respaldo honesto sin plugins nativos adicionales y buffer dinámico (`growable: true`).
+- **Arquitectura de pruebas y CI/CD:** la suite consolidada suma **101 archivos** (reducida desde 137) con arneses compartidos en `test/support/` (`test_app_harness.dart`, `fake_secure_storage.dart`), dominios espejo en `test/features/<slice>/`, `test/core/`, `test/models/` y ejecución en CI de las **7 suites Canonical Triad co-localizadas en `lib/features/*/*_test.dart`**. Los workflows `.github/workflows/ci.yml` y `release.yml` usan caché Pub/Gradle (`actions/cache@v4`), `--concurrency=$(nproc) --reporter compact` y `--coverage` bajo demanda en `workflow_dispatch` (`inputs.with_coverage`).
 
 ## Flujos clave
 

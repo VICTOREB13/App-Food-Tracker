@@ -2,7 +2,7 @@
 title: Changelog
 tipo: changelog
 estado: activo
-fecha: 2026-12-22
+fecha: 2026-12-23
 tags: [changelog, releases, trazabilidad, food-tracker, flutter]
 ---
 
@@ -14,7 +14,20 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ## [Unreleased]
 
-- Sin cambios pendientes.
+### Added
+- **Changelog Timeline y actualización visual (#16, PR #18):** `ChangelogParser`, `ReleasesCacheStore` (TTL 15 min), `ChangelogSectionsView`, `ChangelogTimelineTile`, `ChangelogTimelineView` y plantilla `<details>` en `release.yml`.
+- **Multi-proveedor BYOK (#14, PR #20):** soporte para `OpenRouter`, `OpenCode Go` y `OpenCode API` junto a `Google Gemini`, con almacenamiento cifrado por proveedor y omisión de `DecisionGateService` fuera de Gemini.
+- **Superficies IA lavanda, Dynamic Island y Ajustes estilo iOS (#10, #7, PR #21):** `VeAiInsightCard`, `DynamicIslandBanner`, `AnalysisBannerActions`, `SettingsGroupCard` y `SettingsRowTile`.
+- **Shell de navegación, voz Wavelogs y Onboarding modernizado (#6, #8, #9, PR #22):** `AppShellView`, `VeFloatingBottomDock`, `WavelogsBottomSheet`, `OnboardingStoriesBar`, `OnboardingTrustSeals`, `OnboardingPermissionsStep`, `BiometricWheelPicker` y barrido ES/EN completo.
+
+### Changed
+- **Decision Gate v2 y caché de inferencia (#13, #17, PR #18):** migración a `gemini-decision-2`, `AiResponseCache` (LRU 32 + SHA-256 puro en Dart), `AiCacheTelemetry`, `GeminiPayloadCodec`, `AiErrorMapper` y orden determinista en `PantryDao`.
+- **Fundaciones UI Slices A–D (PR #19):** contraste WCAG AA (`AppColors.textForAccent`), `ThemeManager.isEffectiveDark`, correcciones de 320 dp, fugas de controladores y `4/4/9 % kcal` en métricas.
+- **Arquitectura de pruebas Hexagonal/VSA y CI/CD rápido (PR #23):** suite consolidada de 137 → 101 archivos, arnés compartido en `test/support/`, caché Pub/Gradle, `--coverage` bajo demanda y ejecución de las 7 suites Canonical Triad en CI (`flutter test` 203s → 70s, 828/828 PASS).
+
+### Fixed
+- Corregido `UnsupportedError` en el buffer de muestras de `WavelogsBottomSheet` (`growable: true`, PR #22).
+- Corregidos los casteos `int -> double` en `dashboard.model.dart`, la normalización de `Merienda -> Snack` en `Meal._sanitizeMealType`, el falso positivo de `'on'` en `PantryInventoryController.detectBrand` y las fechas relativas de `dashboard_test.dart` (PR #23).
 
 ## [1.6.0] - 2026-12-22
 

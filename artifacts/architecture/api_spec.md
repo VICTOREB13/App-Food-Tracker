@@ -2,7 +2,7 @@
 title: "Especificación de Contratos de API y Datos"
 tipo: api_spec
 estado: activo
-fecha: 2026-12-21
+fecha: 2026-12-23
 tags: [api_spec, contratos, local-first, sqlite, puertos, gemini, nutricion, canales-nativos]
 ---
 
@@ -31,7 +31,8 @@ Documentos relacionados: [Arquitectura](./architecture.md) · [Sistema de Diseñ
 ### Gemini REST API y Decision Gate
 
 - [Gemini REST API y Decision Gate](./api/gemini_ai.md): cliente `GeminiRestClient` sobre `https://generativelanguage.googleapis.com/v1beta` con streaming SSE y respaldo unario.
-- Decision Gate con `gemini-decision-1`, caché de contexto con TTL de 60 minutos, esquema JSON del análisis y flujos multimodales (foto, voz, sustitución y multiángulo).
+- Decision Gate con `gemini-decision-2` (solo Gemini en modo `AUTO`), caché LRU local + caché remota consciente de modelo, telemetría de tokens cacheados y flujos multimodales (foto, voz, sustitución y multiángulo).
+- Proveedores BYOK compatibles con OpenAI (`OpenRouter`, `OpenCode Go` y `OpenCode API`) vía `OpenAiCompatibleRestClient`.
 - Cola de análisis `AnalysisQueueService`, resiliencia con hasta 3 intentos y asesor longitudinal de patrones.
 
 ### Servicios Externos y Canales Nativos
