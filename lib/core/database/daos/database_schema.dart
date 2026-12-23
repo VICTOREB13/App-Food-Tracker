@@ -212,6 +212,14 @@ class DatabaseSchema {
     await db.execute('CREATE INDEX IF NOT EXISTS idx_fasting_logs_active ON fasting_logs(is_active);');
   }
 
+  static Future<bool> _tableExists(DatabaseExecutor db, String table) async {
+    final rows = await db.rawQuery(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?;",
+      [table],
+    );
+    return rows.isNotEmpty;
+  }
+
   static Future<void> _safeAddColumn(DatabaseExecutor db, String table, String colDef) async {
     try {
       await db.execute('ALTER TABLE $table ADD COLUMN $colDef;');
@@ -254,17 +262,23 @@ class DatabaseSchema {
         await _safeAddColumn(db, 'pantry_items', 'stock_quantity REAL');
       }
       if (oldVersion < 5) {
-        await _safeAddColumn(db, 'meals', 'date_key TEXT');
-        await db.execute("UPDATE meals SET date_key = substr(date, 1, 10) WHERE date_key IS NULL OR date_key = '';");
+        if (await _tableExists(db, 'meals')) {
+          await _safeAddColumn(db, 'meals', 'date_key TEXT');
+          await db.execute("UPDATE meals SET date_key = substr(date, 1, 10) WHERE date_key IS NULL OR date_key = '';");
+          await db.execute('CREATE INDEX IF NOT EXISTS idx_meals_date_key ON meals(date_key);');
+          await db.execute('CREATE INDEX IF NOT EXISTS idx_meals_image_path ON meals(image_path) WHERE image_path IS NOT NULL;');
+        }
         await createMealImagesTable(db);
         await createAnalysisQueueTable(db);
         await _safeAddColumn(db, 'analysis_queue', 'extra_image_paths TEXT');
-        await db.execute('CREATE INDEX IF NOT EXISTS idx_meals_date_key ON meals(date_key);');
-        await db.execute('CREATE INDEX IF NOT EXISTS idx_meals_image_path ON meals(image_path) WHERE image_path IS NOT NULL;');
-        await db.execute('CREATE INDEX IF NOT EXISTS idx_pantry_barcode ON pantry_items(barcode);');
-        await db.execute('CREATE INDEX IF NOT EXISTS idx_pantry_brand ON pantry_items(brand COLLATE NOCASE);');
-        await db.execute('CREATE INDEX IF NOT EXISTS idx_fasting_logs_active ON fasting_logs(is_active);');
         await db.execute('CREATE INDEX IF NOT EXISTS idx_analysis_queue_status_created ON analysis_queue(status, created_at);');
+        if (await _tableExists(db, 'pantry_items')) {
+          await db.execute('CREATE INDEX IF NOT EXISTS idx_pantry_barcode ON pantry_items(barcode);');
+          await db.execute('CREATE INDEX IF NOT EXISTS idx_pantry_brand ON pantry_items(brand COLLATE NOCASE);');
+        }
+        if (await _tableExists(db, 'fasting_logs')) {
+          await db.execute('CREATE INDEX IF NOT EXISTS idx_fasting_logs_active ON fasting_logs(is_active);');
+        }
       }
     } finally {
       invalidateTableCache(db);

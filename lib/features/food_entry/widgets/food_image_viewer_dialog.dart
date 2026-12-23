@@ -182,8 +182,8 @@ class _FoodImageViewerScreenState extends State<FoodImageViewerScreen> {
             ),
             Positioned(
               bottom: 20,
-              left: 0,
-              right: 0,
+              left: 16,
+              right: 16,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -217,8 +217,14 @@ class _FoodImageViewerScreenState extends State<FoodImageViewerScreen> {
                       children: [
                         const Icon(Icons.pinch_outlined, color: Colors.white70, size: 16),
                         const SizedBox(width: 6),
-                        Text(l10n.pinchToZoomHint,
-                          style: AppTypography.body(fontSize: 12, color: Colors.white70, fontWeight: FontWeight.w500)),
+                        Flexible(
+                          child: Text(
+                            l10n.pinchToZoomHint,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.body(fontSize: 12, color: Colors.white70, fontWeight: FontWeight.w500),
+                          ),
+                        ),
                       ],
                     ),
                   ),
