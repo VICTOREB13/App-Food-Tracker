@@ -89,13 +89,17 @@ class _DailyGoalsCardState extends State<DailyGoalsCard> {
             children: [
               const Icon(Icons.track_changes_outlined, size: 20, color: AppColors.protein),
               const SizedBox(width: 8),
-              Text(
-                l10n.dailyGoalsHeader,
-                style: AppTypography.body(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1.0,
-                  color: AppColors.textSecondary(context),
+              Expanded(
+                child: Text(
+                  l10n.dailyGoalsHeader,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.body(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.0,
+                    color: AppColors.textSecondary(context),
+                  ),
                 ),
               ),
             ],

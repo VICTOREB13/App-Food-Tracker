@@ -105,7 +105,7 @@ class _GeminiModelSelectorCardState extends State<GeminiModelSelectorCard> {
           Row(children: [
             const Icon(Icons.psychology_outlined, size: 20, color: AppColors.primary),
             const SizedBox(width: 8),
-            Text(l10n.aiModelHeader, style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.0, color: AppColors.textSecondary(context))),
+            Expanded(child: Text(l10n.aiModelHeader, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.0, color: AppColors.textSecondary(context)))),
           ]),
           const SizedBox(height: 12),
           Container(

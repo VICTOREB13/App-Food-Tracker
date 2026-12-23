@@ -69,6 +69,8 @@ class _UsdaApiKeyCardState extends State<UsdaApiKeyCard> {
               Expanded(
                 child: Text(
                   l10n.usdaApiKeyHeader,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: AppTypography.body(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,

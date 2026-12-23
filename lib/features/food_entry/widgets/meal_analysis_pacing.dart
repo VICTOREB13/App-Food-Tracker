@@ -155,12 +155,16 @@ class MealAnalysisPartialWarningChip extends StatelessWidget {
           children: [
             Icon(Icons.warning_amber_rounded, size: 12, color: warningText),
             const SizedBox(width: 4),
-            Text(
-              l10n.aiPartialAnalysis,
-              style: AppTypography.body(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: warningText,
+            Flexible(
+              child: Text(
+                l10n.aiPartialAnalysis,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.body(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: warningText,
+                ),
               ),
             ),
           ],

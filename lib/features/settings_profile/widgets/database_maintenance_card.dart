@@ -32,13 +32,17 @@ class DatabaseMaintenanceCard extends StatelessWidget {
             children: [
               const Icon(Icons.storage_outlined, size: 20, color: AppColors.carbs),
               const SizedBox(width: 8),
-              Text(
-                l10n.databaseMaintenanceHeader,
-                style: AppTypography.body(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1.0,
-                  color: AppColors.textSecondary(context),
+              Expanded(
+                child: Text(
+                  l10n.databaseMaintenanceHeader,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.body(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.0,
+                    color: AppColors.textSecondary(context),
+                  ),
                 ),
               ),
             ],

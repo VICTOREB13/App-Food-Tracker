@@ -31,13 +31,17 @@ class LanguageSelectorCard extends StatelessWidget {
                 children: [
                   const Icon(Icons.language_rounded, color: AppColors.primary, size: 20),
                   const SizedBox(width: 8),
-                  Text(
-                    l10n.languageSelectorTitle,
-                    style: AppTypography.body(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.8,
-                      color: AppColors.textSecondary(context),
+                  Expanded(
+                    child: Text(
+                      l10n.languageSelectorTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.body(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.8,
+                        color: AppColors.textSecondary(context),
+                      ),
                     ),
                   ),
                 ],

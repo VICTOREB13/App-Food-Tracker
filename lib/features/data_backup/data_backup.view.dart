@@ -206,13 +206,17 @@ class DataBackupView extends StatelessWidget {
             children: [
               const Icon(Icons.sync_alt_outlined, size: 20, color: AppColors.protein),
               const SizedBox(width: 8),
-              Text(
-                l10n.backupAndMigrationHeader,
-                style: AppTypography.body(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1.0,
-                  color: AppColors.textSecondary(context),
+              Expanded(
+                child: Text(
+                  l10n.backupAndMigrationHeader,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.body(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.0,
+                    color: AppColors.textSecondary(context),
+                  ),
                 ),
               ),
             ],

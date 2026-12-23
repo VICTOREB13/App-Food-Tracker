@@ -56,16 +56,20 @@ class _ApiKeyInputCardState extends State<ApiKeyInputCard> {
             children: [
               const Icon(Icons.key_outlined, size: 20, color: AppColors.primary),
               const SizedBox(width: 8),
-              Text(
-                l10n.geminiApiKeyHeader,
-                style: AppTypography.body(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1.0,
-                  color: AppColors.textSecondary(context),
+              Expanded(
+                child: Text(
+                  l10n.geminiApiKeyHeader,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.body(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.0,
+                    color: AppColors.textSecondary(context),
+                  ),
                 ),
               ),
-              const Spacer(),
+              const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
@@ -112,34 +116,40 @@ class _ApiKeyInputCardState extends State<ApiKeyInputCard> {
             ),
           ),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              if (hasKey)
-                OutlinedButton(
-                  onPressed: () {
-                    _controller.clear();
-                    widget.onSaveApiKey('');
-                  },
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.primaryLight,
-                    side: const BorderSide(color: AppColors.primaryLight),
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (hasKey)
+                  OutlinedButton(
+                    onPressed: () {
+                      _controller.clear();
+                      widget.onSaveApiKey('');
+                    },
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.primaryLight,
+                      side: const BorderSide(color: AppColors.primaryLight),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    ),
+                    child: Text(l10n.delete, style: AppTypography.body(fontWeight: FontWeight.w600)),
+                  ),
+                ElevatedButton.icon(
+                  onPressed: () => widget.onSaveApiKey(_controller.text),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
-                  child: Text(l10n.delete, style: AppTypography.body(fontWeight: FontWeight.w600)),
+                  icon: const Icon(Icons.check, size: 16),
+                  label: Text(l10n.saveKeyAction, style: AppTypography.body(fontWeight: FontWeight.w700)),
                 ),
-              const Spacer(),
-              ElevatedButton.icon(
-                onPressed: () => widget.onSaveApiKey(_controller.text),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                ),
-                icon: const Icon(Icons.check, size: 16),
-                label: Text(l10n.saveKeyAction, style: AppTypography.body(fontWeight: FontWeight.w700)),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       );
