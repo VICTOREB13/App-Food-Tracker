@@ -21,6 +21,7 @@ Future<BuildContext> _pumpThemedContext(
   await tester.pumpWidget(
     MaterialApp(
       theme: theme,
+      themeAnimationDuration: Duration.zero,
       home: Builder(
         builder: (context) {
           captured = context;
@@ -29,6 +30,7 @@ Future<BuildContext> _pumpThemedContext(
       ),
     ),
   );
+  await tester.pumpAndSettle();
   return captured;
 }
 
@@ -151,37 +153,39 @@ void main() {
       tester,
     ) async {
       final handle = tester.ensureSemantics();
-      addTearDown(handle.dispose);
-
-      var tapped = false;
-      await tester.pumpWidget(
-        MaterialApp(
-          home: MediaQuery(
-            data: const MediaQueryData(disableAnimations: true),
-            child: Scaffold(
-              body: VeBounceable(
-                onTap: () => tapped = true,
-                child: const Text('Save'),
+      try {
+        var tapped = false;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: MediaQuery(
+              data: const MediaQueryData(disableAnimations: true),
+              child: Scaffold(
+                body: VeBounceable(
+                  onTap: () => tapped = true,
+                  child: const Text('Save'),
+                ),
               ),
             ),
           ),
-        ),
-      );
+        );
 
-      final semantics = tester.widget<Semantics>(
-        find
-            .descendant(
-              of: find.byType(VeBounceable),
-              matching: find.byType(Semantics),
-            )
-            .first,
-      );
-      expect(semantics.properties.button, isTrue);
-      expect(semantics.properties.enabled, isTrue);
+        final semantics = tester.widget<Semantics>(
+          find
+              .descendant(
+                of: find.byType(VeBounceable),
+                matching: find.byType(Semantics),
+              )
+              .first,
+        );
+        expect(semantics.properties.button, isTrue);
+        expect(semantics.properties.enabled, isTrue);
 
-      await tester.tap(find.text('Save'));
-      await tester.pump();
-      expect(tapped, isTrue);
+        await tester.tap(find.text('Save'));
+        await tester.pump();
+        expect(tapped, isTrue);
+      } finally {
+        handle.dispose();
+      }
     });
   });
 }

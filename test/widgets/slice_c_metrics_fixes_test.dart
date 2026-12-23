@@ -159,14 +159,23 @@ void main() {
     testWidgets('CalorieComplianceBentoCard fits half-width 320 dp row without overflow', (tester) async {
       setViewport320(tester);
       const goals = DailyGoals(calories: 2500, protein: 180, carbs: 260, fat: 75);
+      final today = DateTime.now();
       final meals = [
         Meal(
-          name: 'Large Total',
-          calories: 12450,
-          protein: 300,
-          carbs: 900,
-          fat: 450,
-          date: DateTime(2026, 12, 15, 12),
+          name: 'Large Total Part 1',
+          calories: 6450,
+          protein: 150,
+          carbs: 450,
+          fat: 225,
+          date: today,
+        ),
+        Meal(
+          name: 'Large Total Part 2',
+          calories: 6000,
+          protein: 150,
+          carbs: 450,
+          fat: 225,
+          date: today,
         ),
       ];
 
