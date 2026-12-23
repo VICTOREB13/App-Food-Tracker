@@ -18,6 +18,10 @@ class VoiceRecorderHandler(private val activity: Activity) : MethodChannel.Metho
         private const val SAMPLE_RATE_HZ = 16000
         private const val BIT_RATE_BPS = 32000
         private const val MAX_AMPLITUDE_SCALE = 32767.0
+        private const val MAX_DURATION_MS = 180_000
+        private const val MAX_FILE_BYTES = 2 * 1024 * 1024L
+        private const val TEMP_FILE_PREFIX = "voice_meal_"
+        private const val TEMP_FILE_SUFFIX = ".m4a"
     }
 
     private var recorder: MediaRecorder? = null
@@ -31,6 +35,9 @@ class VoiceRecorderHandler(private val activity: Activity) : MethodChannel.Metho
             "getAmplitude" -> result.success(currentNormalizedAmplitude())
             "stop" -> result.success(stopAndReadBytes())
             "cancel" -> {
+                val pending = pendingStartResult
+                pendingStartResult = null
+                pending?.success(false)
                 releaseRecorder(deleteFile = true)
                 result.success(null)
             }
@@ -53,8 +60,9 @@ class VoiceRecorderHandler(private val activity: Activity) : MethodChannel.Metho
     }
 
     fun dispose() {
-        pendingStartResult?.success(false)
+        val pending = pendingStartResult
         pendingStartResult = null
+        pending?.success(false)
         releaseRecorder(deleteFile = true)
     }
 
@@ -63,12 +71,15 @@ class VoiceRecorderHandler(private val activity: Activity) : MethodChannel.Metho
             result.success(true)
             return
         }
+        if (pendingStartResult != null) {
+            result.success(false)
+            return
+        }
         val granted = ContextCompat.checkSelfPermission(
             activity,
             Manifest.permission.RECORD_AUDIO
         ) == PackageManager.PERMISSION_GRANTED
         if (!granted) {
-            pendingStartResult?.success(false)
             pendingStartResult = result
             try {
                 ActivityCompat.requestPermissions(
@@ -87,15 +98,18 @@ class VoiceRecorderHandler(private val activity: Activity) : MethodChannel.Metho
 
     private fun startRecording(result: MethodChannel.Result) {
         releaseRecorder(deleteFile = true)
-        val file = File(activity.cacheDir, "voice_meal_${System.currentTimeMillis()}.m4a")
-        val mediaRecorder = createMediaRecorder()
+        sweepStaleTempFiles()
+        val file = File(activity.cacheDir, "$TEMP_FILE_PREFIX${System.currentTimeMillis()}$TEMP_FILE_SUFFIX")
+        var mediaRecorder: MediaRecorder? = null
         try {
-            mediaRecorder.apply {
+            mediaRecorder = createMediaRecorder().apply {
                 setAudioSource(MediaRecorder.AudioSource.MIC)
                 setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
                 setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
                 setAudioSamplingRate(SAMPLE_RATE_HZ)
                 setAudioEncodingBitRate(BIT_RATE_BPS)
+                setMaxDuration(MAX_DURATION_MS)
+                setMaxFileSize(MAX_FILE_BYTES)
                 setOutputFile(file.absolutePath)
                 prepare()
                 start()
@@ -105,7 +119,7 @@ class VoiceRecorderHandler(private val activity: Activity) : MethodChannel.Metho
             isRecording = true
             result.success(true)
         } catch (e: Exception) {
-            safeRelease(mediaRecorder)
+            mediaRecorder?.let { safeRelease(it) }
             if (file.exists()) {
                 file.delete()
             }
@@ -117,6 +131,22 @@ class VoiceRecorderHandler(private val activity: Activity) : MethodChannel.Metho
                 e.localizedMessage ?: "Failed to start recording",
                 null
             )
+        }
+    }
+
+    private fun sweepStaleTempFiles() {
+        try {
+            activity.cacheDir.listFiles { file ->
+                file.isFile &&
+                    file.name.startsWith(TEMP_FILE_PREFIX) &&
+                    file.name.endsWith(TEMP_FILE_SUFFIX)
+            }?.forEach { stale ->
+                try {
+                    stale.delete()
+                } catch (_: Exception) {
+                }
+            }
+        } catch (_: Exception) {
         }
     }
 
@@ -162,9 +192,14 @@ class VoiceRecorderHandler(private val activity: Activity) : MethodChannel.Metho
         }
 
         return try {
-            if (stopSucceeded && file != null && file.exists() && file.length() > 0L) {
-                val bytes = file.readBytes()
-                if (bytes.isNotEmpty()) bytes else null
+            if (stopSucceeded && file != null && file.exists()) {
+                val length = file.length()
+                if (length <= 0L || length > MAX_FILE_BYTES) {
+                    null
+                } else {
+                    val bytes = file.readBytes()
+                    if (bytes.isNotEmpty()) bytes else null
+                }
             } else {
                 null
             }
