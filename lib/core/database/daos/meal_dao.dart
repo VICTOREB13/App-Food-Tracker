@@ -221,7 +221,7 @@ class MealDao implements IMealDao {
       whereArgs: [cutoffDate.toIso8601String()],
       orderBy: 'date ASC',
     );
-    return results.map(Meal.fromSqliteMap).toList();
+    return _hydrateExtraImages(db, results.map(Meal.fromSqliteMap).toList());
   }
 
   // ==========================================

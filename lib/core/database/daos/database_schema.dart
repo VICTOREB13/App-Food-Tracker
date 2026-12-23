@@ -18,8 +18,10 @@ class DatabaseSchema {
     final cols = Set<String>.unmodifiable(
       rows.map((r) => r['name']?.toString() ?? '').where((n) => n.isNotEmpty),
     );
-    final map = _columnsCache[db] ??= <String, Set<String>>{};
-    map[table] = cols;
+    if (cols.isNotEmpty) {
+      final map = _columnsCache[db] ??= <String, Set<String>>{};
+      map[table] = cols;
+    }
     return cols;
   }
 
@@ -217,52 +219,55 @@ class DatabaseSchema {
   }
 
   static Future<void> onUpgrade(Database db, int oldVersion, int newVersion) async {
-    if (oldVersion < 2) {
-      await createWeightLogsTable(db);
-      await createUserProfileTable(db);
-      await db.execute('CREATE INDEX IF NOT EXISTS idx_weight_logs_date ON weight_logs(date);');
+    try {
+      if (oldVersion < 2) {
+        await createWeightLogsTable(db);
+        await createUserProfileTable(db);
+        await db.execute('CREATE INDEX IF NOT EXISTS idx_weight_logs_date ON weight_logs(date);');
+      }
+      if (oldVersion < 3) {
+        await _safeAddColumn(db, 'meals', 'fiber REAL NOT NULL DEFAULT 0.0');
+        await _safeAddColumn(db, 'meals', 'sodium REAL NOT NULL DEFAULT 0.0');
+        await _safeAddColumn(db, 'meals', 'sugar REAL NOT NULL DEFAULT 0.0');
+        await _safeAddColumn(db, 'meal_items', 'fiber REAL NOT NULL DEFAULT 0.0');
+        await _safeAddColumn(db, 'meal_items', 'sodium REAL NOT NULL DEFAULT 0.0');
+        await _safeAddColumn(db, 'meal_items', 'sugar REAL NOT NULL DEFAULT 0.0');
+        await _safeAddColumn(db, 'pantry_items', 'serving_size REAL DEFAULT 100.0');
+        await _safeAddColumn(db, 'pantry_items', 'serving_unit TEXT DEFAULT \'g\'');
+        await _safeAddColumn(db, 'pantry_items', 'fiber REAL DEFAULT 0.0');
+        await _safeAddColumn(db, 'pantry_items', 'sodium REAL DEFAULT 0.0');
+        await _safeAddColumn(db, 'pantry_items', 'sugar REAL DEFAULT 0.0');
+        await _safeAddColumn(db, 'pantry_items', 'barcode TEXT');
+        await _safeAddColumn(db, 'pantry_items', 'nutrition_label_image_path TEXT');
+        await _safeAddColumn(db, 'pantry_items', 'is_verified_by_user INTEGER DEFAULT 0');
+        await _safeAddColumn(db, 'pantry_items', 'match_keywords TEXT');
+        await createDishwareTable(db);
+        await createMealTemplatesTable(db);
+        await createFastingLogsTable(db);
+        await db.execute('CREATE INDEX IF NOT EXISTS idx_calibrated_dishware_default ON calibrated_dishware(is_default);');
+        await db.execute('CREATE INDEX IF NOT EXISTS idx_meal_templates_meal_type ON meal_templates(meal_type);');
+        await db.execute('CREATE INDEX IF NOT EXISTS idx_fasting_logs_start ON fasting_logs(start_time);');
+      }
+      if (oldVersion < 4) {
+        await _safeAddColumn(db, 'pantry_items', 'package_weight REAL');
+        await _safeAddColumn(db, 'pantry_items', 'expiration_date TEXT');
+        await _safeAddColumn(db, 'pantry_items', 'stock_quantity REAL');
+      }
+      if (oldVersion < 5) {
+        await _safeAddColumn(db, 'meals', 'date_key TEXT');
+        await db.execute("UPDATE meals SET date_key = substr(date, 1, 10) WHERE date_key IS NULL OR date_key = '';");
+        await createMealImagesTable(db);
+        await createAnalysisQueueTable(db);
+        await _safeAddColumn(db, 'analysis_queue', 'extra_image_paths TEXT');
+        await db.execute('CREATE INDEX IF NOT EXISTS idx_meals_date_key ON meals(date_key);');
+        await db.execute('CREATE INDEX IF NOT EXISTS idx_meals_image_path ON meals(image_path) WHERE image_path IS NOT NULL;');
+        await db.execute('CREATE INDEX IF NOT EXISTS idx_pantry_barcode ON pantry_items(barcode);');
+        await db.execute('CREATE INDEX IF NOT EXISTS idx_pantry_brand ON pantry_items(brand COLLATE NOCASE);');
+        await db.execute('CREATE INDEX IF NOT EXISTS idx_fasting_logs_active ON fasting_logs(is_active);');
+        await db.execute('CREATE INDEX IF NOT EXISTS idx_analysis_queue_status_created ON analysis_queue(status, created_at);');
+      }
+    } finally {
+      invalidateTableCache(db);
     }
-    if (oldVersion < 3) {
-      await _safeAddColumn(db, 'meals', 'fiber REAL NOT NULL DEFAULT 0.0');
-      await _safeAddColumn(db, 'meals', 'sodium REAL NOT NULL DEFAULT 0.0');
-      await _safeAddColumn(db, 'meals', 'sugar REAL NOT NULL DEFAULT 0.0');
-      await _safeAddColumn(db, 'meal_items', 'fiber REAL NOT NULL DEFAULT 0.0');
-      await _safeAddColumn(db, 'meal_items', 'sodium REAL NOT NULL DEFAULT 0.0');
-      await _safeAddColumn(db, 'meal_items', 'sugar REAL NOT NULL DEFAULT 0.0');
-      await _safeAddColumn(db, 'pantry_items', 'serving_size REAL DEFAULT 100.0');
-      await _safeAddColumn(db, 'pantry_items', 'serving_unit TEXT DEFAULT \'g\'');
-      await _safeAddColumn(db, 'pantry_items', 'fiber REAL DEFAULT 0.0');
-      await _safeAddColumn(db, 'pantry_items', 'sodium REAL DEFAULT 0.0');
-      await _safeAddColumn(db, 'pantry_items', 'sugar REAL DEFAULT 0.0');
-      await _safeAddColumn(db, 'pantry_items', 'barcode TEXT');
-      await _safeAddColumn(db, 'pantry_items', 'nutrition_label_image_path TEXT');
-      await _safeAddColumn(db, 'pantry_items', 'is_verified_by_user INTEGER DEFAULT 0');
-      await _safeAddColumn(db, 'pantry_items', 'match_keywords TEXT');
-      await createDishwareTable(db);
-      await createMealTemplatesTable(db);
-      await createFastingLogsTable(db);
-      await db.execute('CREATE INDEX IF NOT EXISTS idx_calibrated_dishware_default ON calibrated_dishware(is_default);');
-      await db.execute('CREATE INDEX IF NOT EXISTS idx_meal_templates_meal_type ON meal_templates(meal_type);');
-      await db.execute('CREATE INDEX IF NOT EXISTS idx_fasting_logs_start ON fasting_logs(start_time);');
-    }
-    if (oldVersion < 4) {
-      await _safeAddColumn(db, 'pantry_items', 'package_weight REAL');
-      await _safeAddColumn(db, 'pantry_items', 'expiration_date TEXT');
-      await _safeAddColumn(db, 'pantry_items', 'stock_quantity REAL');
-    }
-    if (oldVersion < 5) {
-      await _safeAddColumn(db, 'meals', 'date_key TEXT');
-      await db.execute("UPDATE meals SET date_key = substr(date, 1, 10) WHERE date_key IS NULL OR date_key = '';");
-      await createMealImagesTable(db);
-      await createAnalysisQueueTable(db);
-      await _safeAddColumn(db, 'analysis_queue', 'extra_image_paths TEXT');
-      await db.execute('CREATE INDEX IF NOT EXISTS idx_meals_date_key ON meals(date_key);');
-      await db.execute('CREATE INDEX IF NOT EXISTS idx_meals_image_path ON meals(image_path) WHERE image_path IS NOT NULL;');
-      await db.execute('CREATE INDEX IF NOT EXISTS idx_pantry_barcode ON pantry_items(barcode);');
-      await db.execute('CREATE INDEX IF NOT EXISTS idx_pantry_brand ON pantry_items(brand COLLATE NOCASE);');
-      await db.execute('CREATE INDEX IF NOT EXISTS idx_fasting_logs_active ON fasting_logs(is_active);');
-      await db.execute('CREATE INDEX IF NOT EXISTS idx_analysis_queue_status_created ON analysis_queue(status, created_at);');
-    }
-    invalidateTableCache(db);
   }
 }

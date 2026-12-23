@@ -1,8 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:food_tracker/core/adapters/sqflite_database_adapter.dart';
 import 'package:food_tracker/core/database/daos/database_schema.dart';
 import 'package:food_tracker/core/database/daos/meal_dao.dart';
 import 'package:food_tracker/core/database/daos/pantry_dao.dart';
+import 'package:food_tracker/core/database/database_service.dart';
+import 'package:food_tracker/features/data_backup/data_backup.controller.dart';
 import 'package:food_tracker/features/food_entry/models/meal.dart';
 import 'package:food_tracker/features/food_entry/models/meal_image.dart';
 import 'package:food_tracker/features/pantry_inventory/models/pantry_item.dart';
@@ -19,6 +22,7 @@ void main() {
         inMemoryDatabasePath,
         options: OpenDatabaseOptions(
           version: 4,
+          singleInstance: false,
           onConfigure: (d) async => d.execute('PRAGMA foreign_keys = ON;'),
           onCreate: (d, _) async {
             await d.execute('''CREATE TABLE meals (
@@ -87,6 +91,7 @@ void main() {
         inMemoryDatabasePath,
         options: OpenDatabaseOptions(
           version: 5,
+          singleInstance: false,
           onCreate: (d, _) => DatabaseSchema.createAllTables(d),
         ),
       );
@@ -94,6 +99,7 @@ void main() {
         inMemoryDatabasePath,
         options: OpenDatabaseOptions(
           version: 5,
+          singleInstance: false,
           onCreate: (d, _) => DatabaseSchema.createAllTables(d),
         ),
       );
@@ -119,6 +125,7 @@ void main() {
         inMemoryDatabasePath,
         options: OpenDatabaseOptions(
           version: 5,
+          singleInstance: false,
           onConfigure: (d) async => d.execute('PRAGMA foreign_keys = ON;'),
           onCreate: (d, _) => DatabaseSchema.createAllTables(d),
         ),
@@ -203,6 +210,7 @@ void main() {
         inMemoryDatabasePath,
         options: OpenDatabaseOptions(
           version: 5,
+          singleInstance: false,
           onCreate: (d, _) => DatabaseSchema.createAllTables(d),
         ),
       );
@@ -244,6 +252,73 @@ void main() {
       expect(restored.sortOrder, equals(1));
       expect(restored.angleLabel, equals('side'));
       expect(restored.createdAt, equals(created));
+    });
+
+    test('getTableColumns does not cache empty result for missing table', () async {
+      final db = await databaseFactoryFfi.openDatabase(
+        inMemoryDatabasePath,
+        options: OpenDatabaseOptions(
+          version: 5,
+          singleInstance: false,
+          onCreate: (d, _) => DatabaseSchema.createMealsTable(d),
+        ),
+      );
+      expect(await DatabaseSchema.getTableColumns(db, db, 'meal_images'), isEmpty);
+      await DatabaseSchema.createMealImagesTable(db);
+      expect(await DatabaseSchema.getTableColumns(db, db, 'meal_images'), contains('image_path'));
+      await db.close();
+    });
+
+    test('restoreBackup filters pre-v5 columns and preserves existing meal_images rows', () async {
+      final v5Db = await databaseFactoryFfi.openDatabase(
+        inMemoryDatabasePath,
+        options: OpenDatabaseOptions(
+          version: 5,
+          singleInstance: false,
+          onConfigure: (d) async => d.execute('PRAGMA foreign_keys = ON;'),
+          onCreate: (d, _) => DatabaseSchema.createAllTables(d),
+        ),
+      );
+      final mealDao = MealDao(() async => v5Db);
+      await mealDao.upsertMeal(Meal(
+        id: 'm-keep', name: 'Viejo', date: DateTime(2026, 10, 5),
+        imagePath: '/p/a1.jpg', extraImagePaths: ['/p/a2.jpg'],
+      ));
+      DatabaseService.instance.setDatabaseForTesting(v5Db);
+      final backupCtrl = DataBackupController(databasePort: SqfliteDatabaseAdapter());
+      await backupCtrl.restoreBackup(
+        jsonContent: '{"meals":[{"id":"m-keep","name":"Restaurado","meal_type":"Cena","date":"2026-10-05T20:00:00.000","image_path":"/p/a1.jpg","calories":500,"protein":30,"carbs":50,"fat":15}]}',
+      );
+      final restored = await mealDao.getMealById('m-keep');
+      expect(restored?.name, equals('Restaurado'));
+      expect(restored?.extraImagePaths, equals(['/p/a2.jpg']));
+      await DatabaseService.instance.closeForTesting();
+
+      final preV5Db = await databaseFactoryFfi.openDatabase(
+        inMemoryDatabasePath,
+        options: OpenDatabaseOptions(
+          version: 4,
+          singleInstance: false,
+          onCreate: (d, _) async {
+            await d.execute('''CREATE TABLE meals (
+              id TEXT PRIMARY KEY, name TEXT NOT NULL, meal_type TEXT NOT NULL,
+              date TEXT NOT NULL, image_path TEXT, calories REAL NOT NULL,
+              protein REAL NOT NULL, carbs REAL NOT NULL, fat REAL NOT NULL,
+              fiber REAL NOT NULL DEFAULT 0.0, sodium REAL NOT NULL DEFAULT 0.0,
+              sugar REAL NOT NULL DEFAULT 0.0, notes TEXT, ai_breakdown_json TEXT)''');
+            await DatabaseSchema.createPantryTable(d);
+            await DatabaseSchema.createWeightLogsTable(d);
+            await DatabaseSchema.createUserProfileTable(d);
+          },
+        ),
+      );
+      DatabaseService.instance.setDatabaseForTesting(preV5Db);
+      await backupCtrl.restoreBackup(
+        jsonContent: '{"meals":[{"id":"m-old","name":"PreV5","meal_type":"Almuerzo","date":"2026-10-05T12:00:00.000","calories":400,"protein":20,"carbs":40,"fat":10}]}',
+      );
+      final rows = await preV5Db.query('meals', where: 'id = ?', whereArgs: ['m-old']);
+      expect(rows.length, equals(1));
+      await DatabaseService.instance.closeForTesting();
     });
   });
 }

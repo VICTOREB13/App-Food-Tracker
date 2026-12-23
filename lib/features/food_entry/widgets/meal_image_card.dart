@@ -65,11 +65,15 @@ class _MealImageCardState extends State<MealImageCard> {
   @override
   void didUpdateWidget(covariant MealImageCard oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final count = _allPaths.length;
     final prevIndex = _currentIndex;
-    _syncController(count);
-    if (_pageController != null && _pageController!.hasClients && prevIndex != _currentIndex) {
-      _pageController!.jumpToPage(_currentIndex);
+    if (oldWidget.imagePath?.trim() != widget.imagePath?.trim()) _currentIndex = 0;
+    _syncController(_allPaths.length);
+    if (_pageController != null && prevIndex != _currentIndex) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && (_pageController?.hasClients ?? false)) {
+          _pageController!.jumpToPage(_currentIndex);
+        }
+      });
     }
   }
 
@@ -123,7 +127,7 @@ class _MealImageCardState extends State<MealImageCard> {
               PageView.builder(
                 controller: _pageController,
                 itemCount: paths.length,
-                onPageChanged: (i) => setState(() => _currentIndex = i),
+                onPageChanged: (i) { if (i != _currentIndex) setState(() => _currentIndex = i); },
                 itemBuilder: (_, index) => _buildImageSlide(context, paths, index),
               )
             else if (hasImage)

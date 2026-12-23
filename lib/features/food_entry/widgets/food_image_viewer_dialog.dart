@@ -46,6 +46,8 @@ class _FoodImageViewerScreenState extends State<FoodImageViewerScreen> {
   late List<String> _paths;
   late int _currentIndex;
   PageController? _pageController;
+  List<TransformationController>? _txControllers;
+  bool _isZoomed = false;
 
   @override
   void initState() {
@@ -54,12 +56,16 @@ class _FoodImageViewerScreenState extends State<FoodImageViewerScreen> {
     _currentIndex = _paths.isEmpty ? 0 : widget.initialIndex.clamp(0, _paths.length - 1);
     if (_paths.length >= 2) {
       _pageController = PageController(initialPage: _currentIndex);
+      _txControllers = List.generate(_paths.length, (_) => TransformationController());
     }
   }
 
   @override
   void dispose() {
     _pageController?.dispose();
+    for (final c in _txControllers ?? const <TransformationController>[]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
@@ -71,11 +77,27 @@ class _FoodImageViewerScreenState extends State<FoodImageViewerScreen> {
     final result = <String>[];
     for (final raw in source) {
       final trimmed = raw.trim();
-      if (trimmed.isNotEmpty && seen.add(trimmed)) {
-        result.add(trimmed);
-      }
+      if (trimmed.isNotEmpty && seen.add(trimmed)) result.add(trimmed);
     }
     return result;
+  }
+
+  void _syncZoom(TransformationController controller) {
+    final zoomed = controller.value.getMaxScaleOnAxis() > 1.01;
+    if (zoomed != _isZoomed && mounted) setState(() => _isZoomed = zoomed);
+  }
+
+  void _onPageChanged(int index) {
+    final prev = _txControllers?[_currentIndex];
+    if (prev != null && prev.value.getMaxScaleOnAxis() != 1.0) {
+      prev.value = prev.value.clone()..setIdentity();
+    }
+    if (index != _currentIndex || _isZoomed) {
+      setState(() {
+        _currentIndex = index;
+        _isZoomed = false;
+      });
+    }
   }
 
   @override
@@ -97,9 +119,15 @@ class _FoodImageViewerScreenState extends State<FoodImageViewerScreen> {
                   : hasMulti
                       ? PageView.builder(
                           controller: _pageController,
+                          physics: _isZoomed ? const NeverScrollableScrollPhysics() : null,
                           itemCount: _paths.length,
-                          onPageChanged: (i) => setState(() => _currentIndex = i),
-                          itemBuilder: (_, index) => _buildZoomableImage(context, _paths[index]),
+                          onPageChanged: _onPageChanged,
+                          itemBuilder: (_, index) => _buildZoomableImage(
+                            context,
+                            _paths[index],
+                            controller: _txControllers![index],
+                            panEnabled: _isZoomed,
+                          ),
                         )
                       : _buildZoomableImage(context, _paths.first),
             ),
@@ -129,25 +157,10 @@ class _FoodImageViewerScreenState extends State<FoodImageViewerScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(
-                            l10n.inspectMeal,
-                            style: AppTypography.body(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w500,
-                              color: Colors.white70,
-                              letterSpacing: 0.5,
-                            ),
-                          ),
-                          Text(
-                            displayName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTypography.display(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.white,
-                            ),
-                          ),
+                          Text(l10n.inspectMeal,
+                            style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.w500, color: Colors.white70, letterSpacing: 0.5)),
+                          Text(displayName, maxLines: 1, overflow: TextOverflow.ellipsis,
+                            style: AppTypography.display(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white)),
                         ],
                       ),
                     ),
@@ -160,14 +173,8 @@ class _FoodImageViewerScreenState extends State<FoodImageViewerScreen> {
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
                         ),
-                        child: Text(
-                          '${_currentIndex + 1} / ${_paths.length}',
-                          style: AppTypography.numeric(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white,
-                          ),
-                        ),
+                        child: Text('${_currentIndex + 1} / ${_paths.length}',
+                          style: AppTypography.numeric(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white)),
                       ),
                   ],
                 ),
@@ -190,9 +197,7 @@ class _FoodImageViewerScreenState extends State<FoodImageViewerScreen> {
                             height: 6,
                             margin: const EdgeInsets.symmetric(horizontal: 3),
                             decoration: BoxDecoration(
-                              color: i == _currentIndex
-                                  ? Colors.white
-                                  : Colors.white.withValues(alpha: 0.4),
+                              color: i == _currentIndex ? Colors.white : Colors.white.withValues(alpha: 0.4),
                               borderRadius: BorderRadius.circular(3),
                             ),
                           ),
@@ -212,14 +217,8 @@ class _FoodImageViewerScreenState extends State<FoodImageViewerScreen> {
                       children: [
                         const Icon(Icons.pinch_outlined, color: Colors.white70, size: 16),
                         const SizedBox(width: 6),
-                        Text(
-                          l10n.pinchToZoomHint,
-                          style: AppTypography.body(
-                            fontSize: 12,
-                            color: Colors.white70,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
+                        Text(l10n.pinchToZoomHint,
+                          style: AppTypography.body(fontSize: 12, color: Colors.white70, fontWeight: FontWeight.w500)),
                       ],
                     ),
                   ),
@@ -232,11 +231,20 @@ class _FoodImageViewerScreenState extends State<FoodImageViewerScreen> {
     );
   }
 
-  Widget _buildZoomableImage(BuildContext context, String path) {
+  Widget _buildZoomableImage(
+    BuildContext context,
+    String path, {
+    TransformationController? controller,
+    bool panEnabled = true,
+  }) {
     return InteractiveViewer(
+      transformationController: controller,
+      panEnabled: panEnabled,
       minScale: 0.5,
       maxScale: 5.0,
       clipBehavior: Clip.none,
+      onInteractionUpdate: controller != null ? (_) => _syncZoom(controller) : null,
+      onInteractionEnd: controller != null ? (_) => _syncZoom(controller) : null,
       child: Center(
         child: Hero(
           tag: 'meal_image_inspect_$path',
@@ -259,10 +267,7 @@ class _FoodImageViewerScreenState extends State<FoodImageViewerScreen> {
         children: [
           const Icon(Icons.broken_image_outlined, size: 54, color: Colors.white54),
           const SizedBox(height: 12),
-          Text(
-            l10n.failedToLoadImageError,
-            style: AppTypography.body(color: Colors.white70, fontSize: 14),
-          ),
+          Text(l10n.failedToLoadImageError, style: AppTypography.body(color: Colors.white70, fontSize: 14)),
         ],
       ),
     );

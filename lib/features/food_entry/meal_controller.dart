@@ -130,8 +130,8 @@ class MealController extends ChangeNotifier {
   Future<void> updateMeal(Meal meal) async { await _foodEntry.updateMeal(meal); await refreshStreak(); }
 
   Future<void> deleteMeal(Meal meal) async {
-    if (meal.imagePath != null) {
-      await _imageService.deleteMealImage(meal.imagePath);
+    for (final path in meal.allImagePaths) {
+      await _imageService.deleteMealImage(path);
     }
     await _foodEntry.deleteMeal(meal);
     await refreshStreak();

@@ -148,9 +148,16 @@ class AnalysisQueueService extends ChangeNotifier {
       if (!await file.exists()) throw Exception('No se encontró el archivo de imagen guardado.');
       final bytes = await file.readAsBytes();
       final extraBytes = <Uint8List>[];
+      final loadedExtraPaths = <String>[];
       for (final p in task.extraImagePaths) {
         final ef = File(p);
-        if (await ef.exists()) extraBytes.add(await ef.readAsBytes());
+        if (await ef.exists()) {
+          extraBytes.add(await ef.readAsBytes());
+          loadedExtraPaths.add(p);
+        }
+      }
+      if (loadedExtraPaths.length != task.extraImagePaths.length) {
+        task.extraImagePaths = loadedExtraPaths;
       }
       if (extraBytes.isEmpty && task.extraFrameBytes != null && task.extraFrameBytes!.isNotEmpty) {
         extraBytes.addAll(task.extraFrameBytes!);
@@ -213,7 +220,7 @@ class AnalysisQueueService extends ChangeNotifier {
       final meal = Meal(
         id: task.resultMeal?.id ?? existingMeal?.id ?? task.id,
         name: analysis.dishName, mealType: task.mealType, date: task.date,
-        imagePath: task.imagePath, extraImagePaths: task.extraImagePaths,
+        imagePath: task.imagePath, extraImagePaths: loadedExtraPaths,
         calories: analysis.totalCalories, protein: analysis.totalProtein, carbs: analysis.totalCarbs, fat: analysis.totalFat,
         notes: ingredientsSummary, items: analysis.items, aiBreakdownJson: json.encode(analysis.toMap()),
       ).recalculateFromItems(analysis.items);
