@@ -1,21 +1,20 @@
 import 'dart:typed_data';
 import 'package:food_tracker/features/food_entry/models/food_item.dart';
 import 'package:food_tracker/features/food_entry/models/meal_analysis_result.dart';
+import 'package:food_tracker/core/services/ai/ai_vision_provider_factory.dart';
 import 'package:food_tracker/core/services/ai/gemini_vision_service.dart';
 import 'package:food_tracker/core/services/ai/gemini_rest_client.dart';
 import 'package:food_tracker/core/services/ai/decision_gate_service.dart';
 import 'package:food_tracker/core/services/ai/gemini_cache_service.dart';
+import 'package:food_tracker/core/services/ai/openai_compatible_rest_client.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
 import '../interfaces/vision_model_provider_interface.dart';
 import '../ports/ai_vision_port.dart';
 
-/// Multimodal Gemini implementation adapter for the [IAiVisionPort] hexagonal contract.
+/// Multimodal BYOK implementation adapter for the [IAiVisionPort] hexagonal contract.
 class GeminiAiVisionAdapter implements IAiVisionPort {
-  final SecureStorageService _storage;
   final IVisionModelProvider? _providedService;
-  final GeminiRestClient? _restClient;
-  final DecisionGateService? _decisionGate;
-  final GeminiCacheService? _cacheService;
+  final AiVisionProviderFactory _providerFactory;
 
   GeminiAiVisionAdapter({
     SecureStorageService? storage,
@@ -23,35 +22,26 @@ class GeminiAiVisionAdapter implements IAiVisionPort {
     GeminiRestClient? restClient,
     DecisionGateService? decisionGate,
     GeminiCacheService? cacheService,
-  })  : _storage = storage ?? SecureStorageService.instance,
-        _providedService = visionModelProvider,
-        _restClient = restClient,
-        _decisionGate = decisionGate,
-        _cacheService = cacheService;
+    OpenAiCompatibleRestClient? openAiRestClient,
+    AiVisionProviderFactory? providerFactory,
+  })  : _providedService = visionModelProvider,
+        _providerFactory = providerFactory ??
+            AiVisionProviderFactory(
+              storage: storage,
+              geminiRestClient: restClient,
+              decisionGate: decisionGate,
+              cacheService: cacheService,
+              openAiRestClient: openAiRestClient,
+            );
 
   Future<IVisionModelProvider> _resolveProvider({
     String? overrideModel,
     String? overrideMasterPrompt,
   }) async {
     if (_providedService != null) return _providedService;
-
-    final apiKey = await _storage.getGeminiApiKey();
-    if (apiKey == null || apiKey.trim().isEmpty) {
-      throw StateError(
-        'Tu API Key de Gemini no está configurada. Por favor regístrala en Ajustes.',
-      );
-    }
-
-    final selectedModel = await _storage.getSelectedGeminiModel();
-    final masterPrompt = await _storage.getMasterPrompt();
-
-    return GeminiVisionService(
-      apiKey: apiKey.trim(),
-      modelName: overrideModel ?? selectedModel ?? GeminiVisionService.defaultModel,
-      masterPrompt: overrideMasterPrompt ?? masterPrompt,
-      restClient: _restClient,
-      decisionGate: _decisionGate,
-      cacheService: _cacheService,
+    return _providerFactory.resolveActiveProvider(
+      overrideModel: overrideModel,
+      overrideMasterPrompt: overrideMasterPrompt,
     );
   }
 

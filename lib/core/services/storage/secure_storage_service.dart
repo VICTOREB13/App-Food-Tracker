@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:food_tracker/core/models/ai_inference_provider.dart';
 import 'package:food_tracker/core/models/daily_goals.dart';
 import 'package:food_tracker/core/models/storage_mode.dart';
 
@@ -40,6 +41,7 @@ class SecureStorageService {
   }
 
   // Storage key constants
+  static const String _aiInferenceProviderKey = 'ai_inference_provider';
   static const String _geminiApiKeyKey = 'gemini_api_key';
   static const String _geminiSelectedModelKey = 'gemini_selected_model';
   static const String _geminiThinkingLevelKey = 'gemini_thinking_level';
@@ -80,6 +82,45 @@ class SecureStorageService {
       debugPrint('SecureStorageService: error deleting $key: $e');
     }
   }
+
+  // --- Active AI Inference Provider (Multi-BYOK) ---
+  Future<AiInferenceProvider> getAiInferenceProvider() async {
+    final raw = await _safeRead(_aiInferenceProviderKey);
+    return AiInferenceProvider.fromString(raw);
+  }
+
+  Future<void> setAiInferenceProvider(AiInferenceProvider provider) =>
+      _safeWrite(_aiInferenceProviderKey, provider.storageValue);
+
+  Future<String?> getApiKeyForProvider(AiInferenceProvider provider) =>
+      provider == AiInferenceProvider.gemini
+          ? getGeminiApiKey()
+          : _safeRead(provider.apiKeyStorageKey);
+
+  Future<void> setApiKeyForProvider(AiInferenceProvider provider, String apiKey) =>
+      provider == AiInferenceProvider.gemini
+          ? setGeminiApiKey(apiKey)
+          : _safeWrite(provider.apiKeyStorageKey, apiKey.trim());
+
+  Future<void> deleteApiKeyForProvider(AiInferenceProvider provider) =>
+      provider == AiInferenceProvider.gemini
+          ? deleteGeminiApiKey()
+          : _safeDelete(provider.apiKeyStorageKey);
+
+  Future<String?> getModelForProvider(AiInferenceProvider provider) =>
+      provider == AiInferenceProvider.gemini
+          ? getSelectedGeminiModel()
+          : _safeRead(provider.modelStorageKey);
+
+  Future<void> setModelForProvider(AiInferenceProvider provider, String model) =>
+      provider == AiInferenceProvider.gemini
+          ? setSelectedGeminiModel(model)
+          : _safeWrite(provider.modelStorageKey, model.trim());
+
+  Future<void> deleteModelForProvider(AiInferenceProvider provider) =>
+      provider == AiInferenceProvider.gemini
+          ? deleteSelectedGeminiModel()
+          : _safeDelete(provider.modelStorageKey);
 
   // --- Gemini API Key ---
   Future<String?> getGeminiApiKey() => _safeRead(_geminiApiKeyKey);

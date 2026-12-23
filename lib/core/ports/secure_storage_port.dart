@@ -1,3 +1,4 @@
+import 'package:food_tracker/core/models/ai_inference_provider.dart';
 import 'package:food_tracker/core/models/daily_goals.dart';
 import 'package:food_tracker/core/models/storage_mode.dart';
 
@@ -9,6 +10,16 @@ abstract interface class ISecureStoragePort {
   Future<void> delete(String key);
   Future<bool> containsKey(String key);
   Future<void> deleteAll();
+
+  // --- Active AI Inference Provider (Multi-BYOK) ---
+  Future<AiInferenceProvider> getAiInferenceProvider();
+  Future<void> setAiInferenceProvider(AiInferenceProvider provider);
+  Future<String?> getApiKeyForProvider(AiInferenceProvider provider);
+  Future<void> setApiKeyForProvider(AiInferenceProvider provider, String apiKey);
+  Future<void> deleteApiKeyForProvider(AiInferenceProvider provider);
+  Future<String?> getModelForProvider(AiInferenceProvider provider);
+  Future<void> setModelForProvider(AiInferenceProvider provider, String model);
+  Future<void> deleteModelForProvider(AiInferenceProvider provider);
 
   // --- Gemini API Key ---
   Future<String?> getGeminiApiKey();

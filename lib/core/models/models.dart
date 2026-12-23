@@ -1,3 +1,4 @@
+export 'package:food_tracker/core/models/ai_inference_provider.dart';
 export 'package:food_tracker/core/models/analysis_task.dart';
 export 'package:food_tracker/core/models/daily_goals.dart';
 export 'package:food_tracker/core/models/diet_pattern_insight.dart';

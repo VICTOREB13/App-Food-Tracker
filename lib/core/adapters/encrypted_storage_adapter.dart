@@ -1,4 +1,5 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:food_tracker/core/models/ai_inference_provider.dart';
 import 'package:food_tracker/core/models/daily_goals.dart';
 import 'package:food_tracker/core/models/storage_mode.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
@@ -72,6 +73,39 @@ class EncryptedStorageAdapter implements ISecureStoragePort {
           );
     } catch (_) {}
   }
+
+  // --- Active AI Inference Provider (Multi-BYOK) ---
+  @override
+  Future<AiInferenceProvider> getAiInferenceProvider() =>
+      _service.getAiInferenceProvider();
+
+  @override
+  Future<void> setAiInferenceProvider(AiInferenceProvider provider) =>
+      _service.setAiInferenceProvider(provider);
+
+  @override
+  Future<String?> getApiKeyForProvider(AiInferenceProvider provider) =>
+      _service.getApiKeyForProvider(provider);
+
+  @override
+  Future<void> setApiKeyForProvider(AiInferenceProvider provider, String apiKey) =>
+      _service.setApiKeyForProvider(provider, apiKey);
+
+  @override
+  Future<void> deleteApiKeyForProvider(AiInferenceProvider provider) =>
+      _service.deleteApiKeyForProvider(provider);
+
+  @override
+  Future<String?> getModelForProvider(AiInferenceProvider provider) =>
+      _service.getModelForProvider(provider);
+
+  @override
+  Future<void> setModelForProvider(AiInferenceProvider provider, String model) =>
+      _service.setModelForProvider(provider, model);
+
+  @override
+  Future<void> deleteModelForProvider(AiInferenceProvider provider) =>
+      _service.deleteModelForProvider(provider);
 
   // --- Gemini API Key ---
   @override

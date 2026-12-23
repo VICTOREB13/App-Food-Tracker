@@ -1,10 +1,11 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:food_tracker/core/models/ai_inference_provider.dart';
 import 'package:food_tracker/core/services/theme/app_typography.dart';
-import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 import 'package:food_tracker/core/ui/components/ve_app_bar.dart';
 import 'package:food_tracker/core/ui/components/ve_card.dart';
 import 'package:food_tracker/core/ui/components/ve_logo.dart';
+import 'package:food_tracker/features/settings_profile/widgets/ai_provider_selector_card.dart';
 import 'package:food_tracker/features/settings_profile/widgets/api_key_input_card.dart';
 import 'package:food_tracker/features/settings_profile/widgets/app_update_card.dart';
 import 'package:food_tracker/features/settings_profile/widgets/backup_card.dart';
@@ -16,6 +17,7 @@ import 'package:food_tracker/features/settings_profile/widgets/photo_pruning_car
 import 'package:food_tracker/features/settings_profile/widgets/settings_navigation_card.dart';
 import 'package:food_tracker/features/settings_profile/widgets/storage_mode_card.dart';
 import 'package:food_tracker/features/settings_profile/widgets/usda_api_key_card.dart';
+import 'package:food_tracker/l10n/app_localizations.dart';
 import 'settings_profile.controller.dart';
 export 'user_profile.view.dart';
 
@@ -50,6 +52,13 @@ class _SettingsProfileViewState extends State<SettingsProfileView> {
     if (mounted) setState(() {});
   }
 
+  void _showSnack(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), backgroundColor: AppColors.protein),
+    );
+  }
+
   void _showThemeSelector() {
     final manager = ThemeManager.instance;
     showModalBottomSheet(
@@ -69,40 +78,26 @@ class _SettingsProfileViewState extends State<SettingsProfileView> {
               children: [
                 Text(
                   l10n.visualThemeHeader,
-                  style: AppTypography.body(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.0,
-                    color: AppColors.textSecondary(context),
-                  ),
+                  style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.0, color: AppColors.textSecondary(context)),
                 ),
                 const SizedBox(height: 12),
                 ListTile(
                   title: Text(l10n.themeDarkLabel),
                   leading: const Icon(Icons.dark_mode_outlined),
                   trailing: manager.themeMode == ThemeMode.dark ? const Icon(Icons.check, color: AppColors.primary) : null,
-                  onTap: () {
-                    manager.setThemeMode(ThemeMode.dark);
-                    Navigator.of(sheetContext).pop();
-                  },
+                  onTap: () { manager.setThemeMode(ThemeMode.dark); Navigator.of(sheetContext).pop(); },
                 ),
                 ListTile(
                   title: Text(l10n.themeLightLabel),
                   leading: const Icon(Icons.light_mode_outlined),
                   trailing: manager.themeMode == ThemeMode.light ? const Icon(Icons.check, color: AppColors.primary) : null,
-                  onTap: () {
-                    manager.setThemeMode(ThemeMode.light);
-                    Navigator.of(sheetContext).pop();
-                  },
+                  onTap: () { manager.setThemeMode(ThemeMode.light); Navigator.of(sheetContext).pop(); },
                 ),
                 ListTile(
                   title: Text(l10n.themeSystemLabel),
                   leading: const Icon(Icons.brightness_auto_outlined),
                   trailing: manager.themeMode == ThemeMode.system ? const Icon(Icons.check, color: AppColors.primary) : null,
-                  onTap: () {
-                    manager.setThemeMode(ThemeMode.system);
-                    Navigator.of(sheetContext).pop();
-                  },
+                  onTap: () { manager.setThemeMode(ThemeMode.system); Navigator.of(sheetContext).pop(); },
                 ),
               ],
             ),
@@ -116,6 +111,7 @@ class _SettingsProfileViewState extends State<SettingsProfileView> {
   Widget build(BuildContext context) {
     final themeManager = ThemeManager.instance;
     final l10n = AppLocalizations.of(context);
+    final activeProvider = _controller.activeProvider;
 
     return Scaffold(
       appBar: VeAppBar(
@@ -123,10 +119,7 @@ class _SettingsProfileViewState extends State<SettingsProfileView> {
         subtitle: l10n.settingsSubtitle,
         actions: [
           IconButton(
-            icon: Icon(
-              themeManager.isDarkMode ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-              size: 20,
-            ),
+            icon: Icon(themeManager.isDarkMode ? Icons.light_mode_outlined : Icons.dark_mode_outlined, size: 20),
             tooltip: l10n.changeThemeTooltip,
             onPressed: () => themeManager.toggleTheme(),
           ),
@@ -135,50 +128,53 @@ class _SettingsProfileViewState extends State<SettingsProfileView> {
       body: ListView(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
         children: [
-          ApiKeyInputCard(
-            currentApiKey: _controller.geminiApiKey,
+          AiProviderSelectorCard(
+            activeProvider: activeProvider,
+            apiKey: _controller.apiKeyForProvider(activeProvider),
+            selectedModel: _controller.selectedModelForProvider(activeProvider),
+            models: _controller.modelsForProvider(activeProvider),
+            isLoadingModels: _controller.isLoadingProviderModels,
+            isOnlineModels: _controller.isOnlineProviderModels,
+            onSelectProvider: (provider) => _controller.selectAiProvider(provider),
             onSaveApiKey: (key) async {
-              await _controller.saveApiKey(key);
-              if (!context.mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(key.isEmpty ? l10n.apiKeyRemoved : l10n.apiKeySavedSecurely),
-                  backgroundColor: AppColors.protein,
-                ),
-              );
+              await _controller.saveProviderApiKey(activeProvider, key);
+              _showSnack(key.isEmpty ? l10n.providerApiKeyRemoved : l10n.providerApiKeySaved);
             },
-          ),
-          const SizedBox(height: 16),
-          GeminiModelSelectorCard(
-            apiKey: _controller.geminiApiKey,
-            selectedModel: _controller.selectedGeminiModel,
-            models: _controller.availableGeminiModels,
-            isLoading: _controller.isLoadingModels,
-            isOnline: _controller.isOnlineModels,
             onSelectModel: (model) async {
-              await _controller.saveSelectedGeminiModel(model);
-              if (!context.mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(l10n.modelSelectedForVision(model)),
-                  backgroundColor: AppColors.protein,
-                ),
-              );
+              await _controller.saveProviderModel(activeProvider, model);
+              _showSnack(l10n.modelSelectedForVision(model));
             },
-            onRefresh: () => _controller.loadAvailableGeminiModels(forceRefresh: true),
+            onRefreshModels: () => _controller.loadProviderModels(activeProvider, forceRefresh: true),
           ),
           const SizedBox(height: 16),
+          if (activeProvider == AiInferenceProvider.gemini) ...[
+            ApiKeyInputCard(
+              currentApiKey: _controller.geminiApiKey,
+              onSaveApiKey: (key) async {
+                await _controller.saveApiKey(key);
+                _showSnack(key.isEmpty ? l10n.apiKeyRemoved : l10n.apiKeySavedSecurely);
+              },
+            ),
+            const SizedBox(height: 16),
+            GeminiModelSelectorCard(
+              apiKey: _controller.geminiApiKey,
+              selectedModel: _controller.selectedGeminiModel,
+              models: _controller.availableGeminiModels,
+              isLoading: _controller.isLoadingModels,
+              isOnline: _controller.isOnlineModels,
+              onSelectModel: (model) async {
+                await _controller.saveSelectedGeminiModel(model);
+                _showSnack(l10n.modelSelectedForVision(model));
+              },
+              onRefresh: () => _controller.loadAvailableGeminiModels(forceRefresh: true),
+            ),
+            const SizedBox(height: 16),
+          ],
           UsdaApiKeyCard(
             currentApiKey: _controller.usdaApiKey,
             onSaveApiKey: (key) async {
               await _controller.saveUsdaApiKey(key);
-              if (!context.mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(key.isEmpty ? l10n.usdaApiKeyRemoved : l10n.usdaApiKeySavedSecurely),
-                  backgroundColor: AppColors.protein,
-                ),
-              );
+              _showSnack(key.isEmpty ? l10n.usdaApiKeyRemoved : l10n.usdaApiKeySavedSecurely);
             },
           ),
           const SizedBox(height: 16),
@@ -188,13 +184,7 @@ class _SettingsProfileViewState extends State<SettingsProfileView> {
             initialGoals: _controller.dailyGoals,
             onSaveGoals: (goals) async {
               await _controller.saveDailyGoals(goals);
-              if (!context.mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(l10n.nutritionalGoalsUpdatedSuccess),
-                  backgroundColor: AppColors.protein,
-                ),
-              );
+              _showSnack(l10n.nutritionalGoalsUpdatedSuccess);
             },
           ),
           const SizedBox(height: 16),
@@ -203,13 +193,7 @@ class _SettingsProfileViewState extends State<SettingsProfileView> {
             isLoading: _controller.isLoading,
             onOptimize: () async {
               await _controller.optimizeDatabase();
-              if (!context.mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(l10n.sqliteDatabaseVacuumSuccess),
-                  backgroundColor: AppColors.protein,
-                ),
-              );
+              _showSnack(l10n.sqliteDatabaseVacuumSuccess);
             },
           ),
           const SizedBox(height: 16),
@@ -230,10 +214,7 @@ class _SettingsProfileViewState extends State<SettingsProfileView> {
             child: ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.palette_outlined, color: AppColors.primary),
-              title: Text(
-                l10n.appearanceAndDesignSystem,
-                style: AppTypography.display(fontWeight: FontWeight.w600),
-              ),
+              title: Text(l10n.appearanceAndDesignSystem, style: AppTypography.display(fontWeight: FontWeight.w600)),
               subtitle: Text(
                 themeManager.isDarkMode ? l10n.themeDarkLabel : l10n.themeLightLabel,
                 style: AppTypography.body(fontSize: 12, color: AppColors.textSecondary(context)),
@@ -251,10 +232,7 @@ class _SettingsProfileViewState extends State<SettingsProfileView> {
                 Text(
                   l10n.appFooterNotice,
                   textAlign: TextAlign.center,
-                  style: AppTypography.body(
-                    fontSize: 11,
-                    color: AppColors.textMuted(context),
-                  ),
+                  style: AppTypography.body(fontSize: 11, color: AppColors.textMuted(context)),
                 ),
               ],
             ),

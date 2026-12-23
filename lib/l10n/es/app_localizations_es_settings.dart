@@ -191,5 +191,19 @@ abstract class AppLocalizationsEsSettings extends AppLocalizationsEsProfile {
   @override String get changelogNoNotes => 'Sin notas en esta versión.';
   @override String get changelogInstallAction => 'Instalar';
   @override String get changelogOpenGitHubAction => 'GitHub';
+
+  @override String get aiProviderHeader => 'Proveedor IA';
+  @override String get aiProviderSubtitle => 'Elige tu servicio de inferencia';
+  @override String get providerGeminiActiveNote => 'Decision Gate y Thinking activos.';
+  @override String get providerNoDecisionGateNote => 'Decision Gate y Thinking solo aplican a Gemini.';
+  @override String get providerApiKeyHint => 'Pega tu API key';
+  @override String get providerApiKeySaved => 'API key guardada.';
+  @override String get providerApiKeyRemoved => 'API key eliminada.';
+  @override String get providerModelLabel => 'Modelo';
+  @override String get providerSaveKeyAction => 'Guardar';
+  @override String get providerDeleteKeyAction => 'Eliminar';
+  @override String get providerRefreshModelsTooltip => 'Actualizar modelos';
+  @override String get providerOfflineModelsNote => 'Catálogo offline';
+  @override String get providerOnlineModelsNote => 'Catálogo en línea';
 }
 
