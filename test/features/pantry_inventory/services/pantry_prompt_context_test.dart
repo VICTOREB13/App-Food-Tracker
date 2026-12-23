@@ -17,8 +17,14 @@ void main() {
     late PantryDao pantryDao;
 
     setUp(() async {
-      db = await databaseFactory.openDatabase(inMemoryDatabasePath);
-      await DatabaseSchema.createPantryTable(db);
+      db = await databaseFactory.openDatabase(
+        inMemoryDatabasePath,
+        options: OpenDatabaseOptions(
+          version: 6,
+          singleInstance: false,
+          onCreate: (d, _) => DatabaseSchema.createPantryTable(d),
+        ),
+      );
       pantryDao = PantryDao(() async => db);
     });
 
@@ -108,6 +114,61 @@ void main() {
       expect(entries.first, contains('Alimento 0'));
       expect(entries.first, contains('Fib: 4.5g'));
       expect(entries.first, contains('Na: 120mg'));
+    });
+
+    test('getRelevantPantryPromptContext delegates when hint is empty or null', () async {
+      await pantryDao.insertPantryItem(PantryItem(
+        id: 'p1',
+        name: 'Avena',
+        calories: 370,
+        protein: 13,
+        carbs: 66,
+        fat: 7,
+      ));
+      final base = await pantryDao.getPantryPromptContext();
+      expect(await pantryDao.getRelevantPantryPromptContext(), equals(base));
+      expect(await pantryDao.getRelevantPantryPromptContext(contextHint: '  a  '), equals(base));
+    });
+
+    test('getRelevantPantryPromptContext promotes diacritic-insensitive matches into top 40', () async {
+      for (int i = 0; i < 42; i++) {
+        await pantryDao.insertPantryItem(PantryItem(
+          id: 'verified_$i',
+          name: 'Verificado $i',
+          calories: 100 + i,
+          protein: 5,
+          carbs: 10,
+          fat: 2,
+          isVerifiedByUser: true,
+        ));
+      }
+      await pantryDao.insertPantryItem(PantryItem(
+        id: 'match_exact',
+        name: 'Proteína de Arveja',
+        brand: 'Orgánica',
+        matchKeywords: 'batido atún',
+        calories: 120,
+        protein: 24,
+        carbs: 2,
+        fat: 1,
+      ));
+      await pantryDao.insertPantryItem(PantryItem(
+        id: 'match_sub',
+        name: 'Superproteina Mix',
+        calories: 110,
+        protein: 20,
+        carbs: 3,
+        fat: 1,
+      ));
+
+      final context = await pantryDao.getRelevantPantryPromptContext(
+        contextHint: 'proteina con atun',
+      );
+      final entries = context.replaceFirst('Despensa del usuario: ', '').split('; ');
+      expect(entries.length, equals(40));
+      expect(entries[0], contains('Proteína de Arveja'));
+      expect(entries[1], contains('Superproteina Mix'));
+      expect(entries[2], contains('Verificado 0'));
     });
   });
 }

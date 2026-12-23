@@ -3,6 +3,7 @@ import 'package:food_tracker/core/database/daos/database_schema.dart';
 import 'package:food_tracker/core/errors/failures.dart';
 import 'package:food_tracker/core/errors/result.dart';
 import 'package:food_tracker/core/interfaces/daos_interfaces.dart';
+import 'package:food_tracker/core/models/daily_macro_aggregate.dart';
 import 'package:food_tracker/features/food_entry/models/meal.dart';
 import 'package:food_tracker/features/food_entry/models/meal_image.dart';
 
@@ -215,71 +216,56 @@ class MealDao implements IMealDao {
   @override
   Future<List<Meal>> getMealsOlderThanWithImages(DateTime cutoffDate) async {
     final db = await _getDatabase();
-    final results = await db.query(
-      'meals',
-      where: 'date < ? AND image_path IS NOT NULL',
-      whereArgs: [cutoffDate.toIso8601String()],
-      orderBy: 'date ASC',
-    );
+    final imageCols = await DatabaseSchema.getTableColumns(db, db, 'meal_images');
+    final where = imageCols.isNotEmpty
+        ? 'date < ? AND (image_path IS NOT NULL OR EXISTS (SELECT 1 FROM meal_images mi WHERE mi.meal_id = meals.id))'
+        : 'date < ? AND image_path IS NOT NULL';
+    final results = await db.query('meals', where: where, whereArgs: [cutoffDate.toIso8601String()], orderBy: 'date ASC');
     return _hydrateExtraImages(db, results.map(Meal.fromSqliteMap).toList());
   }
 
-  // ==========================================
-  // FUNCTIONAL RESULT APIS
-  // ==========================================
+  /// Aggregates daily macro/micro totals in SQL across inclusive calendar days [start]..[end].
+  Future<List<DailyMacroAggregate>> getDailyMacroAggregates(DateTime start, DateTime end) async {
+    final db = await _getDatabase();
+    final cols = await DatabaseSchema.getTableColumns(db, db, 'meals');
+    final dateKeyExpr = cols.contains('date_key') ? "COALESCE(NULLIF(date_key, ''), substr(date, 1, 10))" : 'substr(date, 1, 10)';
+    final fiberExpr = cols.contains('fiber') ? 'COALESCE(SUM(fiber), 0.0)' : '0.0';
+    final sodiumExpr = cols.contains('sodium') ? 'COALESCE(SUM(sodium), 0.0)' : '0.0';
+    final sugarExpr = cols.contains('sugar') ? 'COALESCE(SUM(sugar), 0.0)' : '0.0';
+    final startIso = DateTime(start.year, start.month, start.day).toIso8601String();
+    final endExclusive = DateTime(end.year, end.month, end.day + 1).toIso8601String();
+    final rows = await db.rawQuery(
+      '''SELECT $dateKeyExpr AS date_key, COUNT(*) AS meal_count,
+        COALESCE(SUM(calories), 0.0) AS calories, COALESCE(SUM(protein), 0.0) AS protein,
+        COALESCE(SUM(carbs), 0.0) AS carbs, COALESCE(SUM(fat), 0.0) AS fat,
+        $fiberExpr AS fiber, $sodiumExpr AS sodium, $sugarExpr AS sugar
+      FROM meals WHERE date >= ? AND date < ? GROUP BY 1 ORDER BY 1 ASC''',
+      [startIso, endExclusive],
+    );
+    return rows.map(DailyMacroAggregate.fromSqliteMap).toList();
+  }
 
   @override
   Future<Result<int, DatabaseFailure>> upsertMealResult(Meal meal) async {
-    try {
-      return Result.ok(await upsertMeal(meal));
-    } catch (e, stack) {
-      return Result.err(
-        DatabaseFailure(message: 'Error al persistir comida: $e', cause: e, stackTrace: stack),
-      );
-    }
+    try { return Result.ok(await upsertMeal(meal)); }
+    catch (e, s) { return Result.err(DatabaseFailure(message: 'Error al persistir comida: $e', cause: e, stackTrace: s)); }
   }
 
   @override
   Future<Result<Meal?, DatabaseFailure>> getMealByIdResult(String id) async {
-    try {
-      return Result.ok(await getMealById(id));
-    } catch (e, stack) {
-      return Result.err(
-        DatabaseFailure(message: 'Error al consultar comida $id: $e', cause: e, stackTrace: stack),
-      );
-    }
+    try { return Result.ok(await getMealById(id)); }
+    catch (e, s) { return Result.err(DatabaseFailure(message: 'Error al consultar comida $id: $e', cause: e, stackTrace: s)); }
   }
 
   @override
   Future<Result<List<Meal>, DatabaseFailure>> getMealsForDayResult(DateTime day) async {
-    try {
-      return Result.ok(await getMealsForDay(day));
-    } catch (e, stack) {
-      return Result.err(
-        DatabaseFailure(
-          message: 'Error al consultar comidas del día: $e',
-          cause: e,
-          stackTrace: stack,
-        ),
-      );
-    }
+    try { return Result.ok(await getMealsForDay(day)); }
+    catch (e, s) { return Result.err(DatabaseFailure(message: 'Error al consultar comidas del día: $e', cause: e, stackTrace: s)); }
   }
 
   @override
-  Future<Result<List<Meal>, DatabaseFailure>> getMealsByRangeResult(
-    DateTime start,
-    DateTime end,
-  ) async {
-    try {
-      return Result.ok(await getMealsByRange(start, end));
-    } catch (e, stack) {
-      return Result.err(
-        DatabaseFailure(
-          message: 'Error al consultar comidas por rango: $e',
-          cause: e,
-          stackTrace: stack,
-        ),
-      );
-    }
+  Future<Result<List<Meal>, DatabaseFailure>> getMealsByRangeResult(DateTime start, DateTime end) async {
+    try { return Result.ok(await getMealsByRange(start, end)); }
+    catch (e, s) { return Result.err(DatabaseFailure(message: 'Error al consultar comidas por rango: $e', cause: e, stackTrace: s)); }
   }
 }

@@ -3,6 +3,7 @@ import 'package:food_tracker/core/database/daos/database_schema.dart';
 import 'package:food_tracker/core/errors/failures.dart';
 import 'package:food_tracker/core/errors/result.dart';
 import 'package:food_tracker/core/interfaces/daos_interfaces.dart';
+import 'package:food_tracker/core/utils/text_normalizer.dart';
 import 'package:food_tracker/features/pantry_inventory/models/pantry_item.dart';
 
 /// Data Access Object for pantry catalog and favorites.
@@ -11,12 +12,40 @@ class PantryDao implements IPantryDao {
 
   PantryDao(this._getDatabase);
 
+  String _escapeLike(String value) => value
+      .replaceAll(r'\', r'\\')
+      .replaceAll('%', r'\%')
+      .replaceAll('_', r'\_');
+
+  Future<Map<String, dynamic>> _toPersistenceMap(Database db, PantryItem item) async {
+    final map = Map<String, dynamic>.from(item.toSqliteMap());
+    final cols = await DatabaseSchema.getTableColumns(db, db, 'pantry_items');
+    if (cols.contains('search_text')) {
+      map['search_text'] = TextNormalizer.buildPantrySearchText(
+        name: item.name,
+        brand: item.brand,
+        matchKeywords: item.matchKeywords,
+      );
+    }
+    return map;
+  }
+
+  String _buildPromptOrderBy(Set<String> cols) {
+    final orderParts = <String>[
+      if (cols.contains('is_verified_by_user')) 'is_verified_by_user DESC',
+      if (cols.contains('is_favorite')) 'is_favorite DESC',
+      'name COLLATE NOCASE ASC',
+      'id ASC',
+    ];
+    return orderParts.join(', ');
+  }
+
   @override
   Future<int> insertPantryItem(PantryItem item) async {
     final db = await _getDatabase();
     return await db.insert(
       'pantry_items',
-      item.toSqliteMap(),
+      await _toPersistenceMap(db, item),
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
   }
@@ -26,7 +55,7 @@ class PantryDao implements IPantryDao {
     final db = await _getDatabase();
     return await db.update(
       'pantry_items',
-      item.toSqliteMap(),
+      await _toPersistenceMap(db, item),
       where: 'id = ?',
       whereArgs: [item.id],
     );
@@ -49,14 +78,23 @@ class PantryDao implements IPantryDao {
     final whereArgs = <dynamic>[];
 
     if (query != null && query.trim().isNotEmpty) {
-      final escaped = query
-          .trim()
-          .replaceAll(r'\', r'\\')
-          .replaceAll('%', r'\%')
-          .replaceAll('_', r'\_');
-      whereClauses.add(r"(name LIKE ? ESCAPE '\' OR brand LIKE ? ESCAPE '\')");
-      whereArgs.add('%$escaped%');
-      whereArgs.add('%$escaped%');
+      final trimmed = query.trim();
+      final escaped = _escapeLike(trimmed);
+      final normalized = TextNormalizer.normalize(trimmed);
+      final cols = await DatabaseSchema.getTableColumns(db, db, 'pantry_items');
+      if (cols.contains('search_text') && normalized.isNotEmpty) {
+        final normalizedEscaped = _escapeLike(normalized);
+        whereClauses.add(
+          r"(search_text LIKE ? ESCAPE '\' OR name LIKE ? ESCAPE '\' OR brand LIKE ? ESCAPE '\')",
+        );
+        whereArgs.add('%$normalizedEscaped%');
+        whereArgs.add('%$escaped%');
+        whereArgs.add('%$escaped%');
+      } else {
+        whereClauses.add(r"(name LIKE ? ESCAPE '\' OR brand LIKE ? ESCAPE '\')");
+        whereArgs.add('%$escaped%');
+        whereArgs.add('%$escaped%');
+      }
     }
 
     if (category != null && category.trim().isNotEmpty) {
@@ -83,20 +121,55 @@ class PantryDao implements IPantryDao {
   Future<String> getPantryPromptContext() async {
     final db = await _getDatabase();
     final cols = await DatabaseSchema.getTableColumns(db, db, 'pantry_items');
-    final orderParts = <String>[
-      if (cols.contains('is_verified_by_user')) 'is_verified_by_user DESC',
-      if (cols.contains('is_favorite')) 'is_favorite DESC',
-      'name COLLATE NOCASE ASC',
-      'id ASC',
-    ];
     final rows = await db.query(
       'pantry_items',
-      orderBy: orderParts.join(', '),
+      orderBy: _buildPromptOrderBy(cols),
       limit: 40,
     );
     if (rows.isEmpty) return '';
-    final items = rows.map((p) => PantryItem.fromSqliteMap(p)).toList();
+    return _formatPantryPromptContext(rows.map(PantryItem.fromSqliteMap).toList());
+  }
 
+  /// Ranks pantry items by token overlap with [contextHint] before taking top 40.
+  Future<String> getRelevantPantryPromptContext({String? contextHint}) async {
+    final tokens = TextNormalizer.tokenize(contextHint);
+    if (tokens.isEmpty) return getPantryPromptContext();
+
+    final db = await _getDatabase();
+    final cols = await DatabaseSchema.getTableColumns(db, db, 'pantry_items');
+    final rows = await db.query('pantry_items', orderBy: _buildPromptOrderBy(cols));
+    if (rows.isEmpty) return '';
+
+    final scored = <(PantryItem item, int index, int score)>[];
+    for (var i = 0; i < rows.length; i++) {
+      final item = PantryItem.fromSqliteMap(rows[i]);
+      final haystack = TextNormalizer.buildPantrySearchText(
+        name: item.name,
+        brand: item.brand,
+        matchKeywords: item.matchKeywords,
+      );
+      final itemTokens = TextNormalizer.tokenize(haystack);
+      var score = 0;
+      for (final token in tokens) {
+        if (itemTokens.contains(token)) {
+          score += 2;
+        } else if (haystack.contains(token)) {
+          score += 1;
+        }
+      }
+      scored.add((item, i, score));
+    }
+
+    scored.sort((a, b) {
+      final cmp = b.$3.compareTo(a.$3);
+      return cmp != 0 ? cmp : a.$2.compareTo(b.$2);
+    });
+
+    return _formatPantryPromptContext(scored.take(40).map((e) => e.$1).toList());
+  }
+
+  String _formatPantryPromptContext(List<PantryItem> items) {
+    if (items.isEmpty) return '';
     final summaries = items.map((item) {
       final brandPrefix = (item.brand != null && item.brand!.trim().isNotEmpty)
           ? '${item.brand!.trim()} - '

@@ -51,7 +51,7 @@ class DatabaseConnectionFactory {
 
     return await openDatabase(
       dbPath,
-      version: 5,
+      version: 6,
       onConfigure: configurePragmas,
       onCreate: (db, version) => DatabaseSchema.createAllTables(db),
       onUpgrade: DatabaseSchema.onUpgrade,
@@ -59,6 +59,12 @@ class DatabaseConnectionFactory {
   }
 
   static Future<void> configurePragmas(Database db) async {
+    try {
+      await db.rawQuery('PRAGMA busy_timeout = 5000;');
+    } catch (e) {
+      debugPrint('Warning: Failed to set PRAGMA busy_timeout: $e');
+    }
+
     try {
       await db.rawQuery('PRAGMA journal_mode = WAL;');
     } catch (e) {
