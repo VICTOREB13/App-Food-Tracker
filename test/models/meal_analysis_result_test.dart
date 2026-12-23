@@ -252,5 +252,42 @@ void main() {
       expect(result.items.first.name, equals('Pollo a la plancha, sin piel'));
       expect(result.totalCalories, equals(330.0));
     });
+
+    test('decisionGateFailOpen and decisionGateReason stay backward-compatible and round-trip via toMap', () {
+      const legacyJson = '{"plato": "Avena", "items": []}';
+      final legacy = MealAnalysisResult.fromJsonString(legacyJson);
+      expect(legacy.decisionGateFailOpen, isFalse);
+      expect(legacy.decisionGateReason, isNull);
+      expect(legacy.toMap()['decision_gate_fail_open'], isFalse);
+      expect(legacy.toMap().containsKey('decision_gate_reason'), isFalse);
+
+      const gateSnakeJson = '''
+      {
+        "plato": "Avena",
+        "items": [],
+        "decision_gate_fail_open": true,
+        "decision_gate_reason": "  Tiempo excedido (>5.0s)  "
+      }
+      ''';
+      final snake = MealAnalysisResult.fromJsonString(gateSnakeJson);
+      expect(snake.decisionGateFailOpen, isTrue);
+      expect(snake.decisionGateReason, equals('Tiempo excedido (>5.0s)'));
+      expect(snake.toMap()['decision_gate_fail_open'], isTrue);
+      expect(snake.toMap()['decision_gate_reason'], equals('Tiempo excedido (>5.0s)'));
+
+      final overridden = MealAnalysisResult.fromJsonString(
+        '{"plato": "Avena", "items": [], "decision_gate_reason": "   "}',
+        decisionGateFailOpen: true,
+      );
+      expect(overridden.decisionGateFailOpen, isTrue);
+      expect(overridden.decisionGateReason, isNull);
+
+      final copied = legacy.copyWith(
+        decisionGateFailOpen: true,
+        decisionGateReason: 'API Key ausente',
+      );
+      expect(copied.decisionGateFailOpen, isTrue);
+      expect(copied.decisionGateReason, equals('API Key ausente'));
+    });
   });
 }

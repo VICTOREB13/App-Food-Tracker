@@ -21,6 +21,8 @@ class MealAnalysisResult {
   final bool isFallback;
   final String? thinkingLevel;
   final String? reasoning;
+  final bool decisionGateFailOpen;
+  final String? decisionGateReason;
 
   const MealAnalysisResult({
     required this.dishName, required this.items,
@@ -33,6 +35,8 @@ class MealAnalysisResult {
     this.isFallback = false,
     this.thinkingLevel,
     this.reasoning,
+    this.decisionGateFailOpen = false,
+    this.decisionGateReason,
   });
 
   static List<String> extractComponents(String text) => MealDecomposer.extractComponents(text);
@@ -48,6 +52,8 @@ class MealAnalysisResult {
     String? modelUsed,
     bool isFallback = false,
     String? thinkingLevel,
+    bool decisionGateFailOpen = false,
+    String? decisionGateReason,
   }) {
     var cleaned = jsonStr.trim();
     final jsonFenceMatch = RegExp(r'```(?:json)?\s*([\s\S]*?)\s*```').firstMatch(cleaned);
@@ -78,6 +84,10 @@ class MealAnalysisResult {
     final bool effectiveFallback = data['is_fallback'] == true || data['isFallback'] == true || isFallback;
     final String? effectiveThinking = (data['thinking_level'] ?? data['thinkingLevel'] ?? thinkingLevel)?.toString();
     final String? effectiveReasoning = (data['razonamiento_volumetrico'] ?? data['reasoning'])?.toString();
+    final bool effectiveGateFailOpen =
+        data['decision_gate_fail_open'] == true || data['decisionGateFailOpen'] == true || decisionGateFailOpen;
+    final rawGateReason = (data['decision_gate_reason'] ?? data['decisionGateReason'] ?? decisionGateReason)?.toString().trim();
+    final String? effectiveGateReason = (rawGateReason != null && rawGateReason.isNotEmpty) ? rawGateReason : null;
 
     final List<FoodItem> parsedItems = [];
     final dynamic itemsList = data['items'] ?? data['ingredientes'] ?? data['alimentos'] ??
@@ -223,6 +233,8 @@ class MealAnalysisResult {
       modelUsed: effectiveModel, isFallback: effectiveFallback,
       thinkingLevel: effectiveThinking,
       reasoning: effectiveReasoning,
+      decisionGateFailOpen: effectiveGateFailOpen,
+      decisionGateReason: effectiveGateReason,
     );
   }
 
@@ -240,6 +252,8 @@ class MealAnalysisResult {
     'is_fallback': isFallback,
     if (thinkingLevel != null) 'thinking_level': thinkingLevel,
     if (reasoning != null) 'razonamiento_volumetrico': reasoning,
+    'decision_gate_fail_open': decisionGateFailOpen,
+    if (decisionGateReason != null) 'decision_gate_reason': decisionGateReason,
     'rawJson': rawJson,
   };
 
@@ -250,6 +264,7 @@ class MealAnalysisResult {
     double? totalCarbs, double? totalFat, double? totalFiber, double? totalSodium, double? totalSugar,
     String? rawJson, int? confidencePercentage, int? calorieErrorMargin, bool? isPartial,
     String? modelUsed, bool? isFallback, String? thinkingLevel, String? reasoning,
+    bool? decisionGateFailOpen, String? decisionGateReason,
   }) => MealAnalysisResult(
     dishName: dishName ?? this.dishName, items: items ?? this.items,
     totalCalories: totalCalories ?? this.totalCalories, totalProtein: totalProtein ?? this.totalProtein,
@@ -263,5 +278,7 @@ class MealAnalysisResult {
     isFallback: isFallback ?? this.isFallback,
     thinkingLevel: thinkingLevel ?? this.thinkingLevel,
     reasoning: reasoning ?? this.reasoning,
+    decisionGateFailOpen: decisionGateFailOpen ?? this.decisionGateFailOpen,
+    decisionGateReason: decisionGateReason ?? this.decisionGateReason,
   );
 }

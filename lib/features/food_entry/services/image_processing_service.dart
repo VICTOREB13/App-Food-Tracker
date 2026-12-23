@@ -39,7 +39,10 @@ class ImageProcessingService implements IImageProcessingService {
       : _dbOverride = databaseService;
 
   static const int maxDimension = 768;
+  static const int highDetailDimension = 1024;
   static const int jpegQuality = 85;
+  static int resolveDimension({bool highDetail = false}) =>
+      highDetail ? highDetailDimension : maxDimension;
   static const String androidPublicPicturesPath =
       MealImageStorageResolver.androidPublicPicturesPath;
 

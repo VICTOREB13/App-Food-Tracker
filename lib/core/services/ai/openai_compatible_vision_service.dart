@@ -47,8 +47,12 @@ class OpenAiCompatibleVisionService implements IVisionModelProvider {
           ? overrideTokens
           : await SecureStorageService.instance.getMaxOutputTokens() ?? 4096;
 
-  Future<Uint8List> _prepareImageBytes(Uint8List rawBytes) =>
-      _imageProcessor.compressAndResizeAsync(rawBytes, targetMaxDimension: 768, quality: 85);
+  Future<Uint8List> _prepareImageBytes(Uint8List rawBytes, {bool highDetail = false}) =>
+      _imageProcessor.compressAndResizeAsync(
+        rawBytes,
+        targetMaxDimension: ImageProcessingService.resolveDimension(highDetail: highDetail),
+        quality: 85,
+      );
 
   List<Map<String, dynamic>> _buildImageMessages(String system, String prompt, List<Uint8List> frames) => [
         {'role': 'system', 'content': system},
@@ -129,10 +133,11 @@ class OpenAiCompatibleVisionService implements IVisionModelProvider {
     required Uint8List rawImageBytes,
     String? userContext, String? overrideModel, String? overrideMasterPrompt,
     double? dishwareDiameterCm, double? dishDepthCm, String? dishShape, String? pantryContext,
-    DecisionGateResult? precomputedDecision, String? thinkingLevel, int? maxOutputTokens, String language = 'es',
+    DecisionGateResult? precomputedDecision, String? thinkingLevel, int? maxOutputTokens,
+    String language = 'es', bool highDetail = false,
   }) async {
     try {
-      final image = await _prepareImageBytes(rawImageBytes);
+      final image = await _prepareImageBytes(rawImageBytes, highDetail: highDetail);
       final effectivePrompt = overrideMasterPrompt ?? masterPrompt;
       final prompt = GeminiResilienceHelper.buildUserPrompt(
         userContext: userContext, dishwareDiameterCm: dishwareDiameterCm,
@@ -238,11 +243,15 @@ class OpenAiCompatibleVisionService implements IVisionModelProvider {
     required List<Uint8List> frameBytesList, String? userNotes,
     double? dishwareDiameterCm, double? dishDepthCm, String? dishShape, String? pantryContext,
     String? overrideModel, DecisionGateResult? precomputedDecision,
-    String? thinkingLevel, int? maxOutputTokens, String language = 'es',
+    String? thinkingLevel, int? maxOutputTokens, String language = 'es', bool highDetail = false,
   }) async {
     if (frameBytesList.isEmpty) throw ArgumentError('frameBytesList must not be empty');
     try {
-      final frames = await Future.wait(frameBytesList.take(3).map(_prepareImageBytes));
+      final rawFrames = frameBytesList.take(3).toList();
+      final frames = await Future.wait([
+        _prepareImageBytes(rawFrames.first, highDetail: highDetail),
+        ...rawFrames.skip(1).map((b) => _prepareImageBytes(b)),
+      ]);
       final prompt = GeminiResilienceHelper.buildVideoFramesUserPrompt(
         framesCount: frames.length, userNotes: userNotes, dishwareDiameterCm: dishwareDiameterCm,
         dishDepthCm: dishDepthCm, dishShape: dishShape, language: language,

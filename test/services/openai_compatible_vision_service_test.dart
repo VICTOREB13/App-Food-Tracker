@@ -14,13 +14,17 @@ import 'package:food_tracker/features/food_entry/models/food_item.dart';
 import 'package:food_tracker/features/food_entry/services/image_processing_service.dart';
 
 class _PassThroughImageProcessor extends Fake implements ImageProcessingService {
+  final List<int> recordedDimensions = [];
+
   @override
   Future<Uint8List> compressAndResizeAsync(
     Uint8List rawBytes, {
     int targetMaxDimension = 768,
     int quality = 85,
-  }) async =>
-      rawBytes;
+  }) async {
+    recordedDimensions.add(targetMaxDimension);
+    return rawBytes;
+  }
 }
 
 class _InMemorySecureStorage extends Fake implements FlutterSecureStorage {
@@ -175,6 +179,47 @@ void main() {
         newIngredient: 'Quinoa',
       );
       expect(capturedBodies, hasLength(4));
+    });
+
+    test('highDetail resizes primary photo/frame to 1024px while secondary frames stay 768px', () async {
+      final processor = _PassThroughImageProcessor();
+      final mockHttp = MockClient((request) async {
+        return http.Response(
+          jsonEncode({
+            'choices': [
+              {'message': {'content': sampleMealJson}},
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+
+      final service = OpenAiCompatibleVisionService(
+        provider: AiInferenceProvider.openRouter,
+        apiKey: 'sk-or-key',
+        restClient: OpenAiCompatibleRestClient(client: mockHttp, telemetry: AiCacheTelemetry()),
+        responseCache: AiResponseCache(),
+        telemetry: AiCacheTelemetry(),
+        imageProcessor: processor,
+      );
+
+      await service.analyzeMealPhoto(
+        rawImageBytes: Uint8List.fromList([1, 2, 3]),
+        highDetail: true,
+      );
+      expect(processor.recordedDimensions, equals([1024]));
+
+      processor.recordedDimensions.clear();
+      await service.analyzeVideoFramesMeal(
+        frameBytesList: [
+          Uint8List.fromList([1]),
+          Uint8List.fromList([2]),
+          Uint8List.fromList([3]),
+        ],
+        highDetail: true,
+      );
+      expect(processor.recordedDimensions, equals([1024, 768, 768]));
     });
   });
 }

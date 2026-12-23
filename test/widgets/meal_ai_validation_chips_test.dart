@@ -2,11 +2,19 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 import 'package:food_tracker/features/food_entry/widgets/meal_ai_validation_chips.dart';
+import 'package:food_tracker/l10n/app_localizations.dart';
 
 void main() {
-  Widget buildTestableWidget(Widget child) {
+  Widget buildTestableWidget(
+    Widget child, {
+    Locale? locale,
+    ThemeData? theme,
+  }) {
     return MaterialApp(
-      theme: ThemeData.dark(),
+      theme: theme ?? ThemeData.dark(),
+      locale: locale ?? const Locale('es'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(
         body: Center(child: child),
       ),
@@ -98,6 +106,45 @@ void main() {
       expect(find.text('±50 kcal'), findsOneWidget);
       expect(find.byIcon(Icons.verified_outlined), findsOneWidget);
       expect(find.byIcon(Icons.tune), findsOneWidget);
+    });
+
+    testWidgets('renders subtle failOpen chip with tooltip reason in ES and EN at 320dp', (tester) async {
+      tester.view.physicalSize = const Size(320, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      const chipWidget = MealAiValidationChips(
+        decisionGateFailOpen: true,
+        decisionGateReason: 'Timeout >5s',
+      );
+
+      await tester.pumpWidget(buildTestableWidget(chipWidget, locale: const Locale('es')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Gate omitido'), findsOneWidget);
+      expect(find.byIcon(Icons.info_outline_rounded), findsOneWidget);
+      final esTooltip = tester.widget<Tooltip>(find.byType(Tooltip));
+      expect(esTooltip.message, equals('Gate omitido: Timeout >5s'));
+
+      await tester.pumpWidget(buildTestableWidget(chipWidget, locale: const Locale('en')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('AUTO → fallback'), findsOneWidget);
+      final enTooltip = tester.widget<Tooltip>(find.byType(Tooltip));
+      expect(enTooltip.message, equals('Pre-gate skipped: Timeout >5s'));
+
+      await tester.pumpWidget(buildTestableWidget(
+        const MealAiValidationChips(
+          decisionGateFailOpen: true,
+          decisionGateFallbackLabel: 'Fallback manual',
+        ),
+        locale: const Locale('es'),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.text('Fallback manual'), findsOneWidget);
+      final defaultTooltip = tester.widget<Tooltip>(find.byType(Tooltip));
+      expect(defaultTooltip.message, contains('Gate no disponible'));
     });
   });
 }

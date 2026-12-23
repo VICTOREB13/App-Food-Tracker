@@ -12,6 +12,9 @@ class MealAiValidationChips extends StatelessWidget {
   final String? modelUsed;
   final bool isFallback;
   final String? thinkingLevel;
+  final bool decisionGateFailOpen;
+  final String? decisionGateReason;
+  final String? decisionGateFallbackLabel;
 
   const MealAiValidationChips({
     super.key,
@@ -21,6 +24,9 @@ class MealAiValidationChips extends StatelessWidget {
     this.modelUsed,
     this.isFallback = false,
     this.thinkingLevel,
+    this.decisionGateFailOpen = false,
+    this.decisionGateReason,
+    this.decisionGateFallbackLabel,
   });
 
   Color _resolveConfidenceColor(int percentage) {
@@ -77,12 +83,22 @@ class MealAiValidationChips extends StatelessWidget {
     if (confidencePercentage == null &&
         calorieErrorMargin == null &&
         !isPartial &&
-        !hasTelemetry) {
+        !hasTelemetry &&
+        !decisionGateFailOpen) {
       return const SizedBox.shrink();
     }
 
     final l10n = AppLocalizations.of(context);
     final isDark = AppColors.isDark(context);
+    final isEn = (Localizations.maybeLocaleOf(context)?.languageCode ?? 'es')
+        .toLowerCase()
+        .startsWith('en');
+    final trimmedGateReason = decisionGateReason?.trim();
+    final gateTooltip = (trimmedGateReason != null && trimmedGateReason.isNotEmpty)
+        ? (isEn ? 'Pre-gate skipped: $trimmedGateReason' : 'Gate omitido: $trimmedGateReason')
+        : (isEn
+            ? 'Pre-gate unavailable; standard level used.'
+            : 'Gate no disponible; se usó nivel estándar.');
 
     return Wrap(
       spacing: 8,
@@ -130,6 +146,15 @@ class MealAiValidationChips extends StatelessWidget {
             color: AppColors.portion,
             backgroundColor: AppColors.portion.withValues(alpha: isDark ? 0.14 : 0.08),
             borderColor: AppColors.portion.withValues(alpha: isDark ? 0.35 : 0.22),
+          ),
+        if (decisionGateFailOpen)
+          _buildChip(
+            icon: Icons.info_outline_rounded,
+            label: decisionGateFallbackLabel ?? (isEn ? 'AUTO → fallback' : 'Gate omitido'),
+            tooltip: gateTooltip,
+            color: AppColors.textSecondary(context),
+            backgroundColor: AppColors.surfaceSubtle(context),
+            borderColor: AppColors.border(context),
           ),
       ],
     );

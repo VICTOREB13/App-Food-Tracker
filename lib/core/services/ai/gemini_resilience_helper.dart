@@ -138,7 +138,7 @@ PIPELINE CAUSAL ESTRICTO - PIPELINE DE RAZONAMIENTO DESACOPLADO y causal en form
 3. "porcentaje_certeza": Entero 0-100 (visibilidad, nitidez y oclusión).
 4. "margen_error_kcal": Entero (+/- kcal).
 5. "items": Desglose obligatorio de ingredientes en 'items' (PROHIBIDO fijar 200g genéricos).
-Para cada ítem en "items" reporta: alimento, gramos_estimados, calorias, proteinas_g, carbohidratos_g, grasas_g, fibra_g, sodio_mg, azucar_g.
+Para cada ítem en "items" reporta: alimento, gramos_estimados, calorias, proteinas_g, carbohidratos_g, grasas_g, fibra_g, sodio_mg, azucar_g y justificacion_visual.
 Los totales nutricionales son derivados y calculados en cliente desde estos items.
 Reglas obligatorias de cubicaje:
 - Puño cerrado ~ 1 taza de volumen (~140-180g de arroz cocido, ~130-160g de legumbres cocidas).
@@ -148,22 +148,30 @@ Reglas obligatorias de cubicaje:
 - Conversión cocido vs crudo: arroz y pasta multiplican su peso x2.5 a 3 por absorción de agua. Carnes merma 20% a 25%.
 - Regla de Grasa Oculta en Comida Casera: detección visual de aceites, brillo superficial y grasa oculta en sofritos/guisos (5g y 10g adicionales de grasa).
 - Porciones compartidas: si el contexto indica porción compartida, calcula exclusivamente la porción consumida.
+- Oclusión o desenfoque: si hay ingredientes ocultos o baja nitidez, reduce "porcentaje_certeza" y amplía "margen_error_kcal".
 - Formato estricto: Responde únicamente con el JSON estructurado según el esquema.
 ''';
 
   static const String baseSystemInstructionEn = '''
 Clinical nutritionist and 3D physical volumetric food estimation expert.
-DECOUPLED REASONING PIPELINE and strict causal JSON response:
-1. "razonamiento_volumetrico": Free-form 3D deduction (dishware scale, volume cm³, density g/cm³, cooking state, hidden fat/oil +5-10g).
+STRICT CAUSAL PIPELINE - DECOUPLED REASONING PIPELINE in strict JSON format:
+1. "razonamiento_volumetrico": Free-form 3D deduction (dishware scale, volume cm³, density g/cm³, cooking factor, hidden fat/oil +5-10g).
 2. "plato": Representative culinary dish name.
-3. "porcentaje_certeza": Integer 0-100 (visibility, clarity, occlusion).
+3. "porcentaje_certeza": Integer 0-100 (visibility, sharpness, occlusion).
 4. "margen_error_kcal": Integer (+/- kcal).
-5. "items": Itemized breakdown of EVERY food item (never empty items or generic 200g).
-For each item in "items" report: alimento, gramos_estimados, calorias, proteinas_g, carbohidratos_g, grasas_g, fibra_g, sodio_mg, azucar_g.
-Nutritional totals are derived and computed on client from these items.
-Sizing rules: fist ~ 1 cup (150-180g rice/legumes); palm ~ 100-130g meat; thumb ~ 10-15g fat; 2 cupped hands ~ 60-80g salad.
-Rice/pasta expands 2.5-3x in water. Meat cooks down 20-25%.
-Output ONLY structured JSON matching the schema.
+5. "items": Mandatory itemized breakdown of EVERY food in 'items' (FORBIDDEN to use generic 200g).
+For each item in "items" report: alimento, gramos_estimados, calorias, proteinas_g, carbohidratos_g, grasas_g, fibra_g, sodio_mg, azucar_g, and justificacion_visual.
+Nutritional totals are derived and computed client-side from these items.
+Mandatory volumetric rules:
+- Closed fist ~ 1 cup volume (~140-180g cooked rice, ~130-160g cooked legumes).
+- Palm of the hand (pinky thickness) ~ 100-130g cooked meat, poultry, or fish.
+- Thumb / distal phalanx ~ 1 tbsp (~10-15g oil or fat).
+- Two cupped hands ~ 50-80g raw leafy salad.
+- Cooked vs raw conversion: rice and pasta expand 2.5-3x in water; meats shrink 20-25%.
+- Hidden Fat Rule in Home-Cooked Food: detect oil, surface sheen, and hidden fat in sautés/stews (+5g to 10g extra fat).
+- Shared portions: if context indicates a shared plate, compute ONLY the portion consumed.
+- High occlusion or blur: lower "porcentaje_certeza" and widen "margen_error_kcal" honestly when items are obscured or blurry.
+- Strict format: Output ONLY structured JSON matching the schema.
 ''';
 
   static String buildSystemPrompt({String? masterPrompt, String? pantryContext, String language = 'es'}) {
@@ -216,14 +224,14 @@ Output ONLY structured JSON matching the schema.
         ? 'Thoroughly analyze this home-cooked meal and estimate its nutritional breakdown following volumetric rules.\n'
             'MANDATORY CAUSAL ORDER: razonamiento_volumetrico (3D deduction, dishware, density, fat) -> plato -> items.\n'
             'CORE BREAKDOWN RULES:\n'
-            '1. MANDATORY INDIVIDUAL BREAKDOWN: Identify and itemize EACH food in "items" with proteinas_g and micronutrients (fibra_g, sodio_mg, azucar_g). NEVER return empty items.\n'
+            '1. MANDATORY INDIVIDUAL BREAKDOWN: Identify and itemize EACH food in "items" with proteinas_g, micronutrients (fibra_g, sodio_mg, azucar_g), and justificacion_visual. NEVER return empty items.\n'
             '2. SINGLE-ITEM MEALS: If the dish is a single item, return it as 1 item in "items".\n'
             '3. REALISTIC GRAMS: NEVER use generic 200g. Derive grams from visual density and 3D volume.\n'
             '4. The sum of calories, macronutrients and micronutrients of individual items makes up the totals calculated by the app.'
         : 'Analiza minuciosamente esta comida casera y estima su desglose nutricional siguiendo las reglas volumétricas.\n'
             'ORDEN CAUSAL OBLIGATORIO: razonamiento_volumetrico (deducción libre 3D, vajilla, densidad, grasa) -> plato -> items.\n'
             'REGLAS FUNDAMENTALES DE DESGLOSE:\n'
-            '1. DESGLOSE INDIVIDUAL OBLIGATORIO: Identifica y desglosa CADA alimento en "items" con proteinas_g y micronutrientes (fibra_g, sodio_mg, azucar_g). NUNCA devuelvas items vacío.\n'
+            '1. DESGLOSE INDIVIDUAL OBLIGATORIO: Identifica y desglosa CADA alimento en "items" con proteinas_g, micronutrientes (fibra_g, sodio_mg, azucar_g) y justificacion_visual. NUNCA devuelvas items vacío.\n'
             '2. COMIDAS UNITARIAS: Si el plato contiene un solo elemento (ej. manzana, sándwich, café), devuélvelo como 1 ítem en "items".\n'
             '3. GRAMOS REALISTAS: PROHIBIDO fijar 200g genéricos. Deriva gramos por densidad visual y volumen 3D.\n'
             '4. La suma de calorías, macronutrientes y micronutrientes de los items individuales conforma los totales calculados por la app.');
@@ -262,8 +270,8 @@ Output ONLY structured JSON matching the schema.
   static String buildVideoFramesUserPrompt({required int framesCount, String? userNotes, double? dishwareDiameterCm, double? dishDepthCm, String? dishShape, String language = 'es'}) {
     final isEn = language.toLowerCase().startsWith('en');
     final buffer = StringBuffer(isEn
-        ? '$framesCount multi-angle photos/frames of the same meal are provided.\nPerform 3D volumetric inference combining top-down and side perspectives to compute depth, volume, hidden oils, and gram weight for every visible food.\n'
-        : 'Se proporcionan $framesCount fotogramas clave de video capturados desde diferentes ángulos del plato.\nRealiza una inferencia volumétrica tridimensional combinando la perspectiva cenital y angular de los fotogramas para calcular con máxima precisión la profundidad, volumen y peso en gramos de cada alimento visible.\n');
+        ? '$framesCount multi-angle photos/frames of the same meal are provided.\nCross-reference top-down area with side-view height/depth to estimate 3D volume, hidden oils, and gram weight for every visible food. Do NOT double-count items appearing across multiple angles.\n'
+        : 'Se proporcionan $framesCount fotogramas clave de video capturados desde diferentes ángulos del mismo plato.\nCruza el área cenital con la altura y profundidad de las vistas laterales para estimar volumen 3D, grasas ocultas y peso en gramos. NO dupliques alimentos que aparezcan en varios ángulos.\n');
     _appendDishwareContext(buffer, diameterCm: dishwareDiameterCm, depthCm: dishDepthCm, shape: dishShape, isEn: isEn, isPrimary: false);
     if (userNotes != null && userNotes.trim().isNotEmpty) buffer.writeln(isEn ? '\nDiner notes: ${userNotes.trim()}' : '\nNotas del comensal: ${userNotes.trim()}');
     return buffer.toString();
