@@ -14,7 +14,14 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ## [Unreleased]
 
-- Sin cambios pendientes.
+### Added
+- **SQLite v5 y carrusel multi-imagen persistente (#25, PR #30):** tabla `meal_images` (`ON DELETE CASCADE`), `meals.date_key`, `analysis_queue` integrada en `DatabaseSchema` con `extra_image_paths`, 7 nuevos índices, escapado `LIKE` (`ESCAPE '\'`), caché `Expando` de columnas, hidratación por lotes y carrusel `PageView` con zoom seguro en `MealImageCard` / `FoodImageViewerScreen`.
+- **Precisión de inferencia IA (#26, PR #31, PR #32):** paridad real ES/EN de prompts (grasa oculta, porciones compartidas, anti-200 g, triangulación multiángulo sin doble conteo), telemetría `decisionGateFailOpen`/`Reason` con bypass de caché, `AtwaterValidator` informativo, `CorrectionMemoryService` (`SharedPreferences`, LRU 20 sanitizado), resolución adaptativa `1024 px` (`MEDIA_RESOLUTION_HIGH`) y `MealReasoningSection` / `MealReasoningCard` colapsable.
+- **Grabación de voz nativa Android y cola localizada (#27, PR #29, PR #32):** `VoiceRecorderHandler.kt` (`com.victorengineer.foodtracker/voice_recorder`, `MediaRecorder` AAC 16 kHz / 32 kbps, límite 180 s / 2 MB, `RECORD_AUDIO` en manifest y `release.yml`), 23 getters bilingües ES/EN y cableado completo en `AnalysisQueueService`.
+
+### Changed
+- **Espejo completo de `test/` Hexagonal/VSA (#28, PR #33):** eliminadas las 5 carpetas heredadas (`controllers/`, `screens/`, `models/`, `services/`, `widgets/`) migrando los `103` archivos `.dart` (`101` `*_test.dart` + `2` support) a `test/app/`, `test/core/`, `test/features/<slice>/`, `test/l10n/` y `test/support/` (`872/872 PASS` en CI).
+- **Respaldo y poda multi-imagen (PR #30, PR #32):** `DataBackupController.restoreBackup` preserva filas `meal_images` y filtra columnas pre-v5; `MealController.deleteMeal` e `ImageProcessingService.pruneOldMealPhotos` eliminan todos los ángulos (`allImagePaths`).
 
 ## [1.7.1] - 2026-12-23
 

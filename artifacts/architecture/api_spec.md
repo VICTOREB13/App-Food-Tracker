@@ -16,16 +16,16 @@ Documentos relacionados: [Arquitectura](./architecture.md) · [Sistema de Diseñ
 
 ## Índice
 
-- [Persistencia Local SQLite v4 y Puertos](./api/sqlite_persistence.md)
+- [Persistencia Local SQLite v5 y Puertos](./api/sqlite_persistence.md)
 - [Gemini REST API y Decision Gate](./api/gemini_ai.md)
 - [Servicios Externos y Canales Nativos](./api/external_services.md)
 
 ## Dominios
 
-### Persistencia Local SQLite v4 y Puertos
+### Persistencia Local SQLite v5 y Puertos
 
-- [Persistencia Local SQLite v4 y Puertos](./api/sqlite_persistence.md): esquema relacional SQLite versión 4 con 8 tablas, 11 índices y pragmas `journal_mode = WAL`, `synchronous = NORMAL` y `foreign_keys = ON`.
-- Migraciones incrementales (`oldVersion < 2`, `< 3`, `< 4`), modelos de dominio inmutables y los 5 puertos hexagonales con sus adaptadores.
+- [Persistencia Local SQLite v5 y Puertos](./api/sqlite_persistence.md): esquema relacional SQLite versión 5 con 10 tablas (`meal_images` y `analysis_queue` integradas), 18 índices, `date_key`, escapado `LIKE`, caché `Expando` y pragmas `journal_mode = WAL`, `synchronous = NORMAL` y `foreign_keys = ON`.
+- Migraciones incrementales (`oldVersion < 2`, `< 3`, `< 4`, `< 5`), modelos de dominio inmutables (`MealImage` incluido) y los 5 puertos hexagonales con sus adaptadores.
 - Contratos internos de claves seguras, respaldo JSON local y localización.
 
 ### Gemini REST API y Decision Gate
