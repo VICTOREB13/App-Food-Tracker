@@ -43,58 +43,59 @@ void main() {
 
     testWidgets('collapsed by default, >=48dp tap target, expands to show all details', (tester) async {
       final semantics = tester.ensureSemantics();
-      addTearDown(semantics.dispose);
+      try {
+        await tester.pumpWidget(wrapApp(
+          child: const MealReasoningCard(
+            reasoning: 'Plato de 26 cm con arroz cocido y pollo a la plancha.',
+            calorieErrorMargin: 45,
+            decisionGateFailOpen: true,
+            decisionGateReason: 'Timeout >5s',
+            atwaterWarnings: [sampleWarning],
+          ),
+        ));
+        await tester.pumpAndSettle();
 
-      await tester.pumpWidget(wrapApp(
-        child: const MealReasoningCard(
-          reasoning: 'Plato de 26 cm con arroz cocido y pollo a la plancha.',
-          calorieErrorMargin: 45,
-          decisionGateFailOpen: true,
-          decisionGateReason: 'Timeout >5s',
-          atwaterWarnings: [sampleWarning],
-        ),
-      ));
-      await tester.pumpAndSettle();
+        expect(find.text('Razonamiento IA'), findsOneWidget);
+        expect(find.byIcon(Icons.warning_amber_rounded), findsWidgets);
+        expect(find.bySemanticsLabel('Razonamiento IA, revisar calorías'), findsOneWidget);
+        expect(tester.getSize(find.byType(InkWell)).height, greaterThanOrEqualTo(48));
 
-      expect(find.text('Razonamiento IA'), findsOneWidget);
-      expect(find.byIcon(Icons.warning_amber_rounded), findsWidgets);
-      expect(find.bySemanticsLabel('Razonamiento IA, revisar calorías'), findsOneWidget);
-      expect(tester.getSize(find.byType(InkWell)).height, greaterThanOrEqualTo(48));
+        final initialCrossFade = tester.widget<AnimatedCrossFade>(find.byType(AnimatedCrossFade));
+        expect(initialCrossFade.crossFadeState, equals(CrossFadeState.showFirst));
+        final excludeFocusFinder = find.byKey(const Key('reasoning_details_exclude_focus'));
+        expect(tester.widget<ExcludeFocus>(excludeFocusFinder).excluding, isTrue);
 
-      final initialCrossFade = tester.widget<AnimatedCrossFade>(find.byType(AnimatedCrossFade));
-      expect(initialCrossFade.crossFadeState, equals(CrossFadeState.showFirst));
-      final excludeFocusFinder = find.descendant(
-        of: find.byType(AnimatedCrossFade),
-        matching: find.byType(ExcludeFocus),
-      );
-      expect(tester.widget<ExcludeFocus>(excludeFocusFinder).excluding, isTrue);
+        await tester.tap(find.byType(InkWell));
+        await tester.pumpAndSettle();
 
-      await tester.tap(find.byType(InkWell));
-      await tester.pumpAndSettle();
-
-      final expandedCrossFade = tester.widget<AnimatedCrossFade>(find.byType(AnimatedCrossFade));
-      expect(expandedCrossFade.crossFadeState, equals(CrossFadeState.showSecond));
-      expect(tester.widget<ExcludeFocus>(excludeFocusFinder).excluding, isFalse);
-      expect(find.text('Margen estimado: ±45 kcal'), findsOneWidget);
-      expect(find.text('Gate omitido: se usó análisis estándar.'), findsOneWidget);
-      expect(find.text('Timeout >5s'), findsOneWidget);
-      expect(find.text('Plato de 26 cm con arroz cocido y pollo a la plancha.'), findsOneWidget);
-      expect(find.text('Revisar calorías (Atwater)'), findsOneWidget);
-      expect(find.text('Salsa casera: 250 kcal vs 85 kcal estimadas'), findsOneWidget);
-      expect(find.text('Aviso informativo. La comida se guarda sin cambios.'), findsOneWidget);
+        final expandedCrossFade = tester.widget<AnimatedCrossFade>(find.byType(AnimatedCrossFade));
+        expect(expandedCrossFade.crossFadeState, equals(CrossFadeState.showSecond));
+        expect(tester.widget<ExcludeFocus>(excludeFocusFinder).excluding, isFalse);
+        expect(find.text('Margen estimado: ±45 kcal'), findsOneWidget);
+        expect(find.text('Gate omitido: se usó análisis estándar.'), findsOneWidget);
+        expect(find.text('Timeout >5s'), findsOneWidget);
+        expect(find.text('Plato de 26 cm con arroz cocido y pollo a la plancha.'), findsOneWidget);
+        expect(find.text('Revisar calorías (Atwater)'), findsOneWidget);
+        expect(find.text('Salsa casera: 250 kcal vs 85 kcal estimadas'), findsOneWidget);
+        expect(find.text('Aviso informativo. La comida se guarda sin cambios.'), findsOneWidget);
+      } finally {
+        semantics.dispose();
+      }
     });
 
     testWidgets('renders margin preview when collapsed without Atwater warnings', (tester) async {
       final semantics = tester.ensureSemantics();
-      addTearDown(semantics.dispose);
-
-      await tester.pumpWidget(wrapApp(
-        child: const MealReasoningCard(calorieErrorMargin: 60),
-      ));
-      await tester.pumpAndSettle();
-      expect(find.text('±60 kcal'), findsOneWidget);
-      expect(find.bySemanticsLabel('Razonamiento IA, ±60 kcal'), findsOneWidget);
-      expect(find.byIcon(Icons.warning_amber_rounded), findsNothing);
+      try {
+        await tester.pumpWidget(wrapApp(
+          child: const MealReasoningCard(calorieErrorMargin: 60),
+        ));
+        await tester.pumpAndSettle();
+        expect(find.text('±60 kcal'), findsOneWidget);
+        expect(find.bySemanticsLabel('Razonamiento IA, ±60 kcal'), findsOneWidget);
+        expect(find.byIcon(Icons.warning_amber_rounded), findsNothing);
+      } finally {
+        semantics.dispose();
+      }
     });
 
     testWidgets('renders cleanly at 320dp in light/dark modes and EN locale with overrides', (tester) async {

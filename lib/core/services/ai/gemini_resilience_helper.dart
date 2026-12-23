@@ -271,7 +271,7 @@ Mandatory volumetric rules:
     final isEn = language.toLowerCase().startsWith('en');
     final buffer = StringBuffer(isEn
         ? '$framesCount multi-angle photos/frames of the same meal are provided.\nCross-reference top-down area with side-view height/depth to estimate 3D volume, hidden oils, and gram weight for every visible food. Do NOT double-count items appearing across multiple angles.\n'
-        : 'Se proporcionan $framesCount fotogramas clave de video capturados desde diferentes ángulos del mismo plato.\nCruza el área cenital con la altura y profundidad de las vistas laterales para estimar volumen 3D, grasas ocultas y peso en gramos. NO dupliques alimentos que aparezcan en varios ángulos.\n');
+        : 'Se proporcionan $framesCount fotogramas clave de video capturados desde diferentes ángulos del mismo plato.\nCruza el área cenital con la altura y profundidad de las vistas laterales (inferencia volumétrica tridimensional) para estimar volumen 3D, grasas ocultas y peso en gramos. NO dupliques alimentos que aparezcan en varios ángulos.\n');
     _appendDishwareContext(buffer, diameterCm: dishwareDiameterCm, depthCm: dishDepthCm, shape: dishShape, isEn: isEn, isPrimary: false);
     if (userNotes != null && userNotes.trim().isNotEmpty) buffer.writeln(isEn ? '\nDiner notes: ${userNotes.trim()}' : '\nNotas del comensal: ${userNotes.trim()}');
     return buffer.toString();

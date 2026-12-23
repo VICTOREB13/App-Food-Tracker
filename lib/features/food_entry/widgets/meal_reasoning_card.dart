@@ -74,6 +74,7 @@ class _MealReasoningCardState extends State<MealReasoningCard> {
             AnimatedCrossFade(
               firstChild: const SizedBox.shrink(),
               secondChild: ExcludeFocus(
+                key: const Key('reasoning_details_exclude_focus'),
                 excluding: !_isExpanded,
                 child: _buildBody(
                   context, isEn, aiBorder, warnColor,
