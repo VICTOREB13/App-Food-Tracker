@@ -125,14 +125,29 @@ void main() {
       expect(find.text('Gate omitido'), findsOneWidget);
       expect(find.byIcon(Icons.info_outline_rounded), findsOneWidget);
       final esTooltip = tester.widget<Tooltip>(find.byType(Tooltip));
-      expect(esTooltip.message, equals('Gate omitido: Timeout >5s'));
+      expect(esTooltip.message, equals('Gate omitido: La evaluación rápida tardó demasiado.'));
 
       await tester.pumpWidget(buildTestableWidget(chipWidget, locale: const Locale('en')));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.text('AUTO → fallback'), findsOneWidget);
       final enTooltip = tester.widget<Tooltip>(find.byType(Tooltip));
-      expect(enTooltip.message, equals('Pre-gate skipped: Timeout >5s'));
+      expect(enTooltip.message, equals('Pre-gate skipped: Quick pre-check timed out.'));
+
+      await tester.pumpWidget(buildTestableWidget(
+        const MealAiValidationChips(
+          decisionGateFailOpen: true,
+          decisionGateReason:
+              'GeminiApiException (400): {"error":{"message":"Unknown parameter \'input[0].mimeType\'.","code":"invalid_request"}}',
+        ),
+        locale: const Locale('es'),
+      ));
+      await tester.pumpAndSettle();
+      final rawTooltip = tester.widget<Tooltip>(find.byType(Tooltip));
+      expect(rawTooltip.message, equals('Gate omitido: La evaluación rápida no pudo procesar esta foto.'));
+      expect(rawTooltip.message, isNot(contains('GeminiApiException')));
+      expect(rawTooltip.message, isNot(contains('mimeType')));
+      expect(rawTooltip.message, isNot(contains('{')));
 
       await tester.pumpWidget(buildTestableWidget(
         const MealAiValidationChips(

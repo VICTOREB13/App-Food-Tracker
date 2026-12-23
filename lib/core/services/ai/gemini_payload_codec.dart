@@ -156,9 +156,23 @@ class GeminiPayloadCodec {
     final usage = json['usage'];
     if (usage is! Map<String, dynamic> || usage.isEmpty) return null;
 
-    final promptTokens = _asInt(usage['total_input_tokens'] ?? usage['promptTokenCount']);
-    final cachedTokens = _asInt(usage['cached_input_tokens'] ?? usage['cachedContentTokenCount']);
-    final outputTokens = _asInt(usage['total_output_tokens'] ?? usage['candidatesTokenCount']);
+    final promptTokens = _asInt(
+      usage['total_input_tokens'] ??
+          usage['inputTokens'] ??
+          usage['prompt_tokens'] ??
+          usage['promptTokenCount'],
+    );
+    final cachedTokens = _asInt(
+      usage['total_cached_tokens'] ??
+          usage['cached_input_tokens'] ??
+          usage['cachedContentTokenCount'],
+    );
+    final outputTokens = _asInt(
+      usage['total_output_tokens'] ??
+          usage['outputTokens'] ??
+          usage['candidates_token_count'] ??
+          usage['candidatesTokenCount'],
+    );
     final totalTokens = _asInt(usage['total_tokens'] ?? usage['totalTokenCount']);
 
     return AiUsageMetrics(

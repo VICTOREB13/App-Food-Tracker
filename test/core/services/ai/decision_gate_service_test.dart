@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:food_tracker/core/services/ai/decision_gate_reason.dart';
 import 'package:food_tracker/core/services/ai/decision_gate_service.dart';
 import 'package:food_tracker/core/services/ai/gemini_rest_client.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
@@ -91,10 +93,10 @@ void main() {
 
       expect(result.failOpen, isTrue);
       expect(result.isFood, isTrue);
-      expect(result.reason, contains('API Key de Gemini no configurada'));
+      expect(result.reason, equals(DecisionGateReason.missingApiKey));
     });
 
-    test('Valid photo sends POST /v1beta/decisions payload and parses answers schema', () async {
+    test('Valid photo sends snake_case POST /v1beta/decisions payload and parses answers schema', () async {
       await secureStorageService.setGeminiApiKey('AIzaSyValidKey');
 
       final mockClient = MockClient((request) async {
@@ -106,15 +108,19 @@ void main() {
         expect(reqBody['model'], equals('gemini-decision-2'));
         final input = reqBody['input'] as List<dynamic>;
         expect(input.first['type'], equals('image'));
-        expect(input.first['mimeType'], equals('image/jpeg'));
+        expect(input.first['mime_type'], equals('image/jpeg'));
+        expect(input.first['resolution'], equals('medium'));
+        expect(input.first.containsKey('mimeType'), isFalse);
         expect(input.last['type'], equals('text'));
-        expect(input.last['text'], contains('Almuerzo completo'));
+        expect(input.last['text'], contains('User context: "Almuerzo completo"'));
 
         final questions = reqBody['questions'] as Map<String, dynamic>;
         expect(questions['is_food']['type'], equals('noul'));
         expect(questions['image_quality']['type'], equals('choice'));
         expect(questions['dish_complexity']['type'], equals('choice'));
+        expect((questions['dish_complexity']['criteria'] as Map).containsKey('other'), isTrue);
         expect(questions['meal_category']['type'], equals('choice'));
+        expect((questions['meal_category']['criteria'] as Map).containsKey('other'), isTrue);
 
         final response = {
           'answers': {
@@ -123,7 +129,7 @@ void main() {
             'dish_complexity': {'type': 'choice', 'choice': 'complex', 'confidence': 0.87},
             'meal_category': {'type': 'choice', 'choice': 'lunch', 'confidence': 0.91},
           },
-          'usage': {'total_input_tokens': 258, 'total_output_tokens': 0},
+          'usage': {'total_input_tokens': 258, 'total_cached_tokens': 64, 'total_output_tokens': 0},
         };
         return http.Response(jsonEncode(response), 200);
       });
@@ -254,6 +260,9 @@ void main() {
 
       const rExt = DecisionGateResult(isFood: true, imageQuality: 'high', dishComplexity: 'extreme', mealCategory: 'lunch');
       expect(rExt.recommendedThinkingLevel, equals('XHIGH'));
+
+      const rOther = DecisionGateResult(isFood: true, imageQuality: 'high', dishComplexity: 'other', mealCategory: 'other');
+      expect(rOther.recommendedThinkingLevel, equals('MEDIUM'));
     });
 
     test('Low image quality triggers warning even when is_food is true', () async {
@@ -285,11 +294,11 @@ void main() {
       expect(result.shouldWarn, isTrue);
     });
 
-    test('Timeout exceeding 5000ms activates deterministic fail-open', () async {
+    test('Timeout exceeding 6000ms activates deterministic fail-open', () async {
       await secureStorageService.setGeminiApiKey('AIzaSyValidKey');
 
       final mockClient = MockClient((request) async {
-        throw TimeoutException('Simulated decision gate timeout >5000ms');
+        throw TimeoutException('Simulated decision gate timeout >6000ms');
       });
 
       final service = DecisionGateService(
@@ -303,12 +312,12 @@ void main() {
       expect(result.failOpen, isTrue);
       expect(result.isFood, isTrue);
       expect(result.isPass, isTrue);
-      expect(result.reason, contains('excedido'));
+      expect(result.reason, equals(DecisionGateReason.timeout));
     });
 
-    test('fromDecisionsAnswers parses official probability, selected_option, argmax probabilities, and score', () {
+    test('fromDecisionsAnswers prioritizes official choice/noul and falls back to argmax probabilities', () {
       final official = DecisionGateResult.fromDecisionsAnswers(const {
-        'is_food': {'type': 'noul', 'probability': 0.94},
+        'is_food': {'type': 'noul', 'noul': 0.94, 'probability': 0.1},
         'image_quality': {'type': 'choice', 'selected_option': 'HIGH'},
         'dish_complexity': {
           'type': 'choice',
@@ -316,8 +325,8 @@ void main() {
         },
         'meal_category': {
           'type': 'choice',
-          'probabilities': {'breakfast': 0.1, 'lunch': 0.8, 'dinner': 0.1},
           'choice': 'dinner',
+          'probabilities': {'breakfast': 0.1, 'lunch': 0.8, 'dinner': 0.1},
         },
       });
 
@@ -326,12 +335,95 @@ void main() {
       expect(official.toJson()['confidence'], equals(0.94));
       expect(official.imageQuality, equals('high'));
       expect(official.dishComplexity, equals('complex'));
-      expect(official.mealCategory, equals('lunch'));
+      expect(official.mealCategory, equals('dinner'));
       expect(official.recommendedThinkingLevel, equals('HIGH'));
 
       expect(DecisionGateResult.extractScore({'type': 'score', 'score': 0.78}), equals(0.78));
       expect(DecisionGateResult.extractScore({'type': 'score', 'value': '4.5'}), equals(4.5));
       expect(DecisionGateResult.extractScore({'type': 'score'}), isNull);
+    });
+
+    test('prompt_feedback block_reason with empty answers fails open as blocked', () async {
+      await secureStorageService.setGeminiApiKey('AIzaSyValidKey');
+      final mockClient = MockClient((_) async => http.Response(
+            jsonEncode({'answers': {}, 'prompt_feedback': {'block_reason': 'SAFETY'}}),
+            200,
+          ));
+      final service = DecisionGateService(
+        restClient: GeminiRestClient(client: mockClient),
+        secureStorage: secureStorageService,
+        imageProcessor: dummyImageProcessor,
+      );
+      final result = await service.evaluatePhoto(photoBytes: dummyBytes);
+      expect(result.failOpen, isTrue);
+      expect(result.reason, equals(DecisionGateReason.blocked));
+    });
+
+    test('classifies HTTP 400/403/429/503 and SocketException into stable codes without raw JSON', () async {
+      await secureStorageService.setGeminiApiKey('AIzaSyValidKey');
+      final cases = <({http.Response Function() respond, String expected})>[
+        (
+          respond: () => http.Response('{"error":{"message":"Unknown parameter \'input[0].mimeType\'.","code":"invalid_request"}}', 400),
+          expected: DecisionGateReason.invalidRequest,
+        ),
+        (respond: () => http.Response('forbidden', 403), expected: DecisionGateReason.authError),
+        (respond: () => http.Response('quota exceeded', 429), expected: DecisionGateReason.rateLimited),
+        (respond: () => http.Response('unavailable', 503), expected: DecisionGateReason.serviceUnavailable),
+      ];
+      for (final c in cases) {
+        final service = DecisionGateService(
+          restClient: GeminiRestClient(client: MockClient((_) async => c.respond())),
+          secureStorage: secureStorageService,
+          imageProcessor: dummyImageProcessor,
+        );
+        final res = await service.evaluatePhoto(photoBytes: dummyBytes);
+        expect(res.failOpen, isTrue);
+        expect(res.reason, equals(c.expected));
+        expect(res.reason, isNot(contains('{')));
+      }
+      final netService = DecisionGateService(
+        restClient: GeminiRestClient(client: MockClient((_) async => throw const SocketException('offline'))),
+        secureStorage: secureStorageService,
+        imageProcessor: dummyImageProcessor,
+      );
+      expect((await netService.evaluatePhoto(photoBytes: dummyBytes)).reason, equals(DecisionGateReason.networkError));
+    });
+
+    test('detects PNG mime_type from magic bytes when compression fails open', () async {
+      await secureStorageService.setGeminiApiKey('AIzaSyValidKey');
+      final pngBytes = Uint8List.fromList([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
+      final mockClient = MockClient((request) async {
+        final input = (jsonDecode(request.body) as Map<String, dynamic>)['input'] as List<dynamic>;
+        expect(input.first['mime_type'], equals('image/png'));
+        expect(input.first['resolution'], equals('medium'));
+        return http.Response(jsonEncode({'answers': {'is_food': {'type': 'noul', 'noul': 0.9}}}), 200);
+      });
+      final service = DecisionGateService(
+        restClient: GeminiRestClient(client: mockClient),
+        secureStorage: secureStorageService,
+        imageProcessor: dummyImageProcessor,
+      );
+      final res = await service.evaluatePhoto(photoBytes: pngBytes);
+      expect(res.failOpen, isFalse);
+    });
+
+    test('DecisionGateReason.formatForDisplay sanitizes canonical codes and legacy raw Gemini errors', () {
+      const rawProductionError =
+          'GeminiApiException (400): {"error":{"message":"Unknown parameter \'input[0].mimeType\'.","code":"invalid_request"}}';
+      final es = DecisionGateReason.formatForDisplay(rawProductionError, isEn: false);
+      final en = DecisionGateReason.formatForDisplay(rawProductionError, isEn: true);
+      expect(es, equals('La evaluación rápida no pudo procesar esta foto.'));
+      expect(en, equals('Quick pre-check could not process this photo.'));
+      for (final msg in [es!, en!]) {
+        expect(msg, isNot(contains('GeminiApiException')));
+        expect(msg, isNot(contains('invalid_request')));
+        expect(msg, isNot(contains('{')));
+      }
+      expect(DecisionGateReason.formatForDisplay(DecisionGateReason.missingApiKey, isEn: false),
+          equals('Falta configurar tu clave de Gemini en Ajustes.'));
+      expect(DecisionGateReason.formatForDisplay(DecisionGateReason.blocked, isEn: true),
+          equals('Image filtered by safety checks.'));
+      expect(DecisionGateReason.formatForDisplay('   ', isEn: false), isNull);
     });
   });
 }
