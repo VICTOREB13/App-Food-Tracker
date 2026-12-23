@@ -190,7 +190,6 @@ class BackupNormalizer {
   };
 
   static Map<String, dynamic> _normalizeMealImage(Map<String, dynamic> i) => {
-    ...i,
     'id': _optStr(i['id']),
     'meal_id': (i['meal_id'] ?? i['mealId'] ?? i['id_comida'] ?? '').toString().trim(),
     'image_path': (i['image_path'] ?? i['imagePath'] ?? i['imagen'] ?? i['ruta'] ?? '').toString().trim(),
@@ -240,7 +239,6 @@ class BackupNormalizer {
   };
 
   static Map<String, dynamic> _normalizeFastingLog(Map<String, dynamic> i) => {
-    ...i,
     'id': _optStr(i['id']),
     'start_time': _optStr(i['start_time'] ?? i['startTime'] ?? i['inicio']) ?? DateTime.now().toIso8601String(),
     'target_hours': i['target_hours'] ?? i['targetHours'] ?? i['horas_objetivo'] ?? 16.0,
@@ -250,7 +248,6 @@ class BackupNormalizer {
   };
 
   static Map<String, dynamic> _normalizeDishware(Map<String, dynamic> i) => {
-    ...i,
     'id': _optStr(i['id']),
     'name': i['name'] ?? i['nombre'] ?? 'Plato calibrado',
     'diameter_cm': i['diameter_cm'] ?? i['diameterCm'] ?? i['diametro_cm'] ?? i['diametro'] ?? 24.0,
@@ -267,7 +264,6 @@ class BackupNormalizer {
         ? rawJson
         : (rawJson is List ? json.encode(rawJson) : (rawItems is List ? json.encode(rawItems) : '[]'));
     return {
-      ...i,
       'id': _optStr(i['id']),
       'name': i['name'] ?? i['nombre'] ?? 'Plantilla de comida',
       'meal_type': i['meal_type'] ?? i['mealType'] ?? i['tipo'] ?? i['tipo_comida'] ?? 'Almuerzo',

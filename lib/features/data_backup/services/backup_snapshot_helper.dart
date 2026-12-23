@@ -72,6 +72,7 @@ class BackupSnapshotHelper {
 
     await db.transaction((txn) async {
       final mealCols = await DatabaseSchema.getTableColumns(db, txn, 'meals');
+      final mealItemCols = await DatabaseSchema.getTableColumns(db, txn, 'meal_items');
       final mealImgCols = await DatabaseSchema.getTableColumns(db, txn, 'meal_images');
       final pantryCols = await DatabaseSchema.getTableColumns(db, txn, 'pantry_items');
       final weightCols = await DatabaseSchema.getTableColumns(db, txn, 'weight_logs');
@@ -101,7 +102,9 @@ class BackupSnapshotHelper {
         } else if (hasBackupMealImages) {
           final parsedImages = <MealImage>[];
           for (final item in (normalized['meal_images'] as List).whereType<Map>()) {
-            final img = MealImage.fromSqliteMap(Map<String, dynamic>.from(item));
+            final row = Map<String, dynamic>.from(item);
+            if ((row['id']?.toString().trim() ?? '').isEmpty) row['id'] = null;
+            final img = MealImage.fromSqliteMap(row);
             if (img.mealId.isNotEmpty && img.imagePath.isNotEmpty) parsedImages.add(img);
           }
           final candidateIds = {for (final img in parsedImages) img.mealId};
@@ -155,6 +158,13 @@ class BackupSnapshotHelper {
 
       final batch = txn.batch();
       importedMeals = _batchInsertModels(batch, 'meals', mealCols, parsedMeals, (m) => m.toSqliteMap());
+      if (mealItemCols.isNotEmpty) {
+        for (final meal in parsedMeals) {
+          for (final item in meal.items) {
+            batch.insert('meal_items', _filterColumns({...item.toMap(), 'meal_id': meal.id}, mealItemCols), conflictAlgorithm: ConflictAlgorithm.replace);
+          }
+        }
+      }
       if (!hasBackupMealImages) {
         for (final img in preservedImages) {
           batch.insert('meal_images', img, conflictAlgorithm: ConflictAlgorithm.replace);

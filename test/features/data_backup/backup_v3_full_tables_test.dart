@@ -7,6 +7,7 @@ import 'package:food_tracker/core/database/daos/database_schema.dart';
 import 'package:food_tracker/core/database/database_service.dart';
 import 'package:food_tracker/features/biometrics_weight/models/weight_log.dart';
 import 'package:food_tracker/features/data_backup/data_backup.controller.dart';
+import 'package:food_tracker/features/data_backup/services/backup_snapshot_helper.dart';
 import 'package:food_tracker/features/fasting_tracker/models/fasting_log.dart';
 import 'package:food_tracker/features/food_entry/models/calibrated_dishware.dart';
 import 'package:food_tracker/features/food_entry/models/food_item.dart';
@@ -306,6 +307,46 @@ void main() {
       expect(res['imported_templates'], equals(1));
       expect(await db.query('meal_images'), hasLength(1));
       expect(await db.query('meal_templates'), hasLength(1));
+    });
+
+    test('preserves meal_items on restore under FK ON and sanitizes blank meal_image IDs', () async {
+      final db = await openFullDb(foreignKeys: true);
+      final meal = Meal(
+        id: 'm-items',
+        name: 'Bowl Proteico',
+        date: DateTime(2026, 12, 7, 13, 0),
+        calories: 500,
+        protein: 40,
+        carbs: 45,
+        fat: 14,
+        items: [
+          FoodItem(id: 'fi-1', name: 'Pechuga', estimatedGrams: 150, calories: 250, protein: 35, carbs: 0, fat: 6),
+        ],
+      );
+      await db.insert('meals', meal.toSqliteMap());
+      await db.insert('meal_items', {...meal.items.first.toMap(), 'meal_id': meal.id}..removeWhere((k, _) => k == 'estimated_grams' || k == 'visual_justification'));
+      DatabaseService.instance.setDatabaseForTesting(db);
+      final ctrl = DataBackupController(databasePort: SqfliteDatabaseAdapter());
+
+      final exported = await ctrl.exportToJsonString();
+      await ctrl.restoreBackup(jsonContent: exported);
+      await ctrl.restoreBackup(jsonContent: exported);
+
+      final itemRows = await db.query('meal_items', where: 'meal_id = ?', whereArgs: ['m-items']);
+      expect(itemRows, hasLength(1));
+      expect(itemRows.first['name'], equals('Pechuga'));
+      expect(itemRows.first['calories'], equals(250.0));
+
+      final directRes = await BackupSnapshotHelper.restoreSnapshot(db, {
+        'meals': [],
+        'meal_images': [
+          {'id': '   ', 'meal_id': 'm-items', 'image_path': '/direct/top.jpg', 'sort_order': 0},
+        ],
+      });
+      expect(directRes['imported_meal_images'], equals(1));
+      final imgRows = await db.query('meal_images', where: 'meal_id = ?', whereArgs: ['m-items']);
+      expect(imgRows, hasLength(1));
+      expect((imgRows.first['id'] as String).trim(), isNotEmpty);
     });
   });
 }
