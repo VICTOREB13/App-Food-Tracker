@@ -3,10 +3,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 
-/// Opens a full-screen interactive inspection view of a meal photograph.
+/// Opens a full-screen interactive inspection view of one or more meal photographs.
 void showFoodImageViewer(
   BuildContext context, {
   required String imagePath,
+  List<String>? imagePaths,
+  int initialIndex = 0,
   String? dishName,
 }) {
   Navigator.of(context).push(
@@ -14,29 +16,96 @@ void showFoodImageViewer(
       fullscreenDialog: true,
       builder: (_) => FoodImageViewerScreen(
         imagePath: imagePath,
+        imagePaths: imagePaths,
+        initialIndex: initialIndex,
         dishName: dishName,
       ),
     ),
   );
 }
 
-class FoodImageViewerScreen extends StatelessWidget {
+class FoodImageViewerScreen extends StatefulWidget {
   final String imagePath;
+  final List<String>? imagePaths;
+  final int initialIndex;
   final String? dishName;
 
   const FoodImageViewerScreen({
     super.key,
     required this.imagePath,
+    this.imagePaths,
+    this.initialIndex = 0,
     this.dishName,
   });
 
   @override
+  State<FoodImageViewerScreen> createState() => _FoodImageViewerScreenState();
+}
+
+class _FoodImageViewerScreenState extends State<FoodImageViewerScreen> {
+  late List<String> _paths;
+  late int _currentIndex;
+  PageController? _pageController;
+  List<TransformationController>? _txControllers;
+  bool _isZoomed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _paths = _resolvePaths();
+    _currentIndex = _paths.isEmpty ? 0 : widget.initialIndex.clamp(0, _paths.length - 1);
+    if (_paths.length >= 2) {
+      _pageController = PageController(initialPage: _currentIndex);
+      _txControllers = List.generate(_paths.length, (_) => TransformationController());
+    }
+  }
+
+  @override
+  void dispose() {
+    _pageController?.dispose();
+    for (final c in _txControllers ?? const <TransformationController>[]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  List<String> _resolvePaths() {
+    final source = (widget.imagePaths != null && widget.imagePaths!.isNotEmpty)
+        ? widget.imagePaths!
+        : [widget.imagePath];
+    final seen = <String>{};
+    final result = <String>[];
+    for (final raw in source) {
+      final trimmed = raw.trim();
+      if (trimmed.isNotEmpty && seen.add(trimmed)) result.add(trimmed);
+    }
+    return result;
+  }
+
+  void _syncZoom(TransformationController controller) {
+    final zoomed = controller.value.getMaxScaleOnAxis() > 1.01;
+    if (zoomed != _isZoomed && mounted) setState(() => _isZoomed = zoomed);
+  }
+
+  void _onPageChanged(int index) {
+    final prev = _txControllers?[_currentIndex];
+    if (prev != null && prev.value.getMaxScaleOnAxis() != 1.0) {
+      prev.value = prev.value.clone()..setIdentity();
+    }
+    if (index != _currentIndex || _isZoomed) {
+      setState(() {
+        _currentIndex = index;
+        _isZoomed = false;
+      });
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final path = imagePath.trim();
-    final hasPath = path.isNotEmpty;
-    final displayName = (dishName != null && dishName!.trim().isNotEmpty)
-        ? dishName!.trim()
+    final hasMulti = _paths.length >= 2;
+    final displayName = (widget.dishName != null && widget.dishName!.trim().isNotEmpty)
+        ? widget.dishName!.trim()
         : l10n.inspectDishTitle;
 
     return Scaffold(
@@ -44,29 +113,24 @@ class FoodImageViewerScreen extends StatelessWidget {
       body: SafeArea(
         child: Stack(
           children: [
-            // Interactive Pan & Zoom Area
             Positioned.fill(
-              child: hasPath
-                  ? InteractiveViewer(
-                      minScale: 0.5,
-                      maxScale: 5.0,
-                      clipBehavior: Clip.none,
-                      child: Center(
-                        child: Hero(
-                          tag: 'meal_image_inspect_$path',
-                          child: Image.file(
-                            File(path),
-                            cacheWidth: 1600,
-                            fit: BoxFit.contain,
-                            errorBuilder: (_, __, ___) => _buildErrorWidget(context),
+              child: _paths.isEmpty
+                  ? _buildErrorWidget(context)
+                  : hasMulti
+                      ? PageView.builder(
+                          controller: _pageController,
+                          physics: _isZoomed ? const NeverScrollableScrollPhysics() : null,
+                          itemCount: _paths.length,
+                          onPageChanged: _onPageChanged,
+                          itemBuilder: (_, index) => _buildZoomableImage(
+                            context,
+                            _paths[index],
+                            controller: _txControllers![index],
+                            panEnabled: _isZoomed,
                           ),
-                        ),
-                      ),
-                    )
-                  : _buildErrorWidget(context),
+                        )
+                      : _buildZoomableImage(context, _paths.first),
             ),
-
-            // Top Bar with translucent background and close button
             Positioned(
               top: 0,
               left: 0,
@@ -77,10 +141,7 @@ class FoodImageViewerScreen extends StatelessWidget {
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    colors: [
-                      Colors.black.withValues(alpha: 0.8),
-                      Colors.transparent,
-                    ],
+                    colors: [Colors.black.withValues(alpha: 0.8), Colors.transparent],
                   ),
                 ),
                 child: Row(
@@ -96,65 +157,109 @@ class FoodImageViewerScreen extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(
-                            l10n.inspectMeal,
-                            style: AppTypography.body(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w500,
-                              color: Colors.white70,
-                              letterSpacing: 0.5,
-                            ),
-                          ),
-                          Text(
-                            displayName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTypography.display(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.white,
-                            ),
-                          ),
+                          Text(l10n.inspectMeal,
+                            style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.w500, color: Colors.white70, letterSpacing: 0.5)),
+                          Text(displayName, maxLines: 1, overflow: TextOverflow.ellipsis,
+                            style: AppTypography.display(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white)),
                         ],
                       ),
                     ),
+                    if (hasMulti)
+                      Container(
+                        margin: const EdgeInsets.only(right: 8),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.65),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
+                        ),
+                        child: Text('${_currentIndex + 1} / ${_paths.length}',
+                          style: AppTypography.numeric(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white)),
+                      ),
                   ],
                 ),
               ),
             ),
-
-            // Bottom zoom / interaction hint pill
             Positioned(
               bottom: 20,
-              left: 0,
-              right: 0,
-              child: Center(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.65),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.pinch_outlined, color: Colors.white70, size: 16),
-                      const SizedBox(width: 6),
-                      Text(
-                        l10n.pinchToZoomHint,
-                        style: AppTypography.body(
-                          fontSize: 12,
-                          color: Colors.white70,
-                          fontWeight: FontWeight.w500,
+              left: 16,
+              right: 16,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (hasMulti) ...[
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        for (var i = 0; i < _paths.length; i++)
+                          Container(
+                            width: i == _currentIndex ? 16 : 6,
+                            height: 6,
+                            margin: const EdgeInsets.symmetric(horizontal: 3),
+                            decoration: BoxDecoration(
+                              color: i == _currentIndex ? Colors.white : Colors.white.withValues(alpha: 0.4),
+                              borderRadius: BorderRadius.circular(3),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.65),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.pinch_outlined, color: Colors.white70, size: 16),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            l10n.pinchToZoomHint,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.body(fontSize: 12, color: Colors.white70, fontWeight: FontWeight.w500),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
+                ],
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildZoomableImage(
+    BuildContext context,
+    String path, {
+    TransformationController? controller,
+    bool panEnabled = true,
+  }) {
+    return InteractiveViewer(
+      transformationController: controller,
+      panEnabled: panEnabled,
+      minScale: 0.5,
+      maxScale: 5.0,
+      clipBehavior: Clip.none,
+      onInteractionUpdate: controller != null ? (_) => _syncZoom(controller) : null,
+      onInteractionEnd: controller != null ? (_) => _syncZoom(controller) : null,
+      child: Center(
+        child: Hero(
+          tag: 'meal_image_inspect_$path',
+          child: Image.file(
+            File(path),
+            cacheWidth: 1600,
+            fit: BoxFit.contain,
+            errorBuilder: (_, __, ___) => _buildErrorWidget(context),
+          ),
         ),
       ),
     );
@@ -168,10 +273,7 @@ class FoodImageViewerScreen extends StatelessWidget {
         children: [
           const Icon(Icons.broken_image_outlined, size: 54, color: Colors.white54),
           const SizedBox(height: 12),
-          Text(
-            l10n.failedToLoadImageError,
-            style: AppTypography.body(color: Colors.white70, fontSize: 14),
-          ),
+          Text(l10n.failedToLoadImageError, style: AppTypography.body(color: Colors.white70, fontSize: 14)),
         ],
       ),
     );

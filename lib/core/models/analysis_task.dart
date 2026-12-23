@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 import 'package:uuid/uuid.dart';
 import 'package:food_tracker/core/interfaces/decision_gate_service_interface.dart';
@@ -9,6 +10,7 @@ enum AnalysisStatus { queued, processing, waitingConfirmation, completed, failed
 class AnalysisTask {
   final String id;
   String imagePath;
+  List<String> extraImagePaths;
   Uint8List? rawImageBytes;
   List<Uint8List>? extraFrameBytes;
   double? dishwareDiameterCm;
@@ -30,6 +32,7 @@ class AnalysisTask {
   AnalysisTask({
     String? id,
     this.imagePath = '',
+    List<String> extraImagePaths = const [],
     this.rawImageBytes,
     this.extraFrameBytes,
     this.dishwareDiameterCm,
@@ -48,6 +51,7 @@ class AnalysisTask {
     this.isPartial = false,
     this.decisionResult,
   })  : id = id ?? const Uuid().v4(),
+        extraImagePaths = List<String>.from(extraImagePaths),
         createdAt = createdAt ?? DateTime.now();
 
   bool get isPending =>
@@ -57,11 +61,29 @@ class AnalysisTask {
 
   bool get isWaitingConfirmation => status == AnalysisStatus.waitingConfirmation;
 
-  bool get isMultiAngle => extraFrameBytes != null && extraFrameBytes!.isNotEmpty;
+  bool get isMultiAngle =>
+      (extraFrameBytes != null && extraFrameBytes!.isNotEmpty) ||
+      extraImagePaths.isNotEmpty;
+
+  static List<String> _decodeExtraPaths(Object? raw) {
+    if (raw is! String || raw.trim().isEmpty) return const [];
+    try {
+      final decoded = json.decode(raw);
+      if (decoded is! List) return const [];
+      return decoded
+          .map((e) => e?.toString().trim() ?? '')
+          .where((s) => s.isNotEmpty)
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
 
   Map<String, dynamic> toDbMap() => {
         'id': id,
         'image_path': imagePath,
+        'extra_image_paths':
+            extraImagePaths.isEmpty ? null : json.encode(extraImagePaths),
         'meal_type': mealType,
         'date': date.toIso8601String(),
         'status': status.name,
@@ -80,6 +102,7 @@ class AnalysisTask {
     return AnalysisTask(
       id: r['id'] as String,
       imagePath: r['image_path'] as String? ?? '',
+      extraImagePaths: _decodeExtraPaths(r['extra_image_paths']),
       mealType: r['meal_type'] as String,
       date: DateTime.tryParse(r['date'] as String? ?? '') ?? DateTime.now(),
       status: status,

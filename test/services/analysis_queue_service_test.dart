@@ -229,5 +229,20 @@ void main() {
       }
       expect(progress, greaterThanOrEqualTo(0.90));
     });
+
+    test('AnalysisTask serializes and restores extraImagePaths via DB map', () {
+      final task = AnalysisTask(
+        id: 'multi-db-1',
+        imagePath: '/photos/p1.jpg',
+        extraImagePaths: ['/photos/p2.jpg', '/photos/p3.jpg'],
+        mealType: 'Cena',
+        date: DateTime(2026, 10, 5, 20, 0),
+      );
+      expect(task.isMultiAngle, isTrue);
+
+      final restored = AnalysisTask.fromDbMap(task.toDbMap());
+      expect(restored.extraImagePaths, equals(['/photos/p2.jpg', '/photos/p3.jpg']));
+      expect(restored.isMultiAngle, isTrue);
+    });
   });
 }

@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
+import 'package:food_tracker/core/database/daos/database_schema.dart';
 import 'package:food_tracker/core/di/service_locator.dart';
 import 'package:food_tracker/core/ports/database_port.dart';
 import 'package:food_tracker/features/food_entry/models/meal.dart';
@@ -103,11 +104,7 @@ class DataBackupController extends ChangeNotifier {
 
   /// Exports full database snapshot directly into a physical `.json` file.
   Future<File> exportBackup({String? customDirectoryPath}) async {
-    _state = _state.copyWith(
-      status: BackupStatus.exporting,
-      operation: BackupOperationType.export,
-      errorMessage: null,
-    );
+    _state = _state.copyWith(status: BackupStatus.exporting, operation: BackupOperationType.export, errorMessage: null);
     notifyListeners();
 
     try {
@@ -118,11 +115,7 @@ class DataBackupController extends ChangeNotifier {
       await file.writeAsString(jsonContent, flush: true);
 
       final metadata = await inspectBackupFile(file);
-      _state = _state.copyWith(
-        status: BackupStatus.success,
-        exportedFile: file,
-        metadata: metadata,
-      );
+      _state = _state.copyWith(status: BackupStatus.success, exportedFile: file, metadata: metadata);
       notifyListeners();
       return file;
     } catch (e) {
@@ -187,11 +180,7 @@ class DataBackupController extends ChangeNotifier {
 
   /// Restores database content from file or raw JSON with SQLite transaction guarantees.
   Future<Map<String, int>> restoreBackup({File? file, String? jsonContent}) async {
-    _state = _state.copyWith(
-      status: BackupStatus.restoring,
-      operation: BackupOperationType.restore,
-      errorMessage: null,
-    );
+    _state = _state.copyWith(status: BackupStatus.restoring, operation: BackupOperationType.restore, errorMessage: null);
     notifyListeners();
 
     try {
@@ -201,45 +190,57 @@ class DataBackupController extends ChangeNotifier {
       int importedMeals = 0, importedPantry = 0, importedWeightLogs = 0, importedUserProfile = 0;
 
       await db.transaction((txn) async {
-        final batch = txn.batch();
+        final mealCols = await DatabaseSchema.getTableColumns(db, txn, 'meals');
+        final mealImgCols = await DatabaseSchema.getTableColumns(db, txn, 'meal_images');
         final meals = normalized['meals'];
-        if (meals is List) {
-          for (final item in meals.whereType<Map>()) {
-            final meal = Meal.fromJson(Map<String, dynamic>.from(item));
-            batch.insert('meals', meal.toSqliteMap(), conflictAlgorithm: ConflictAlgorithm.replace);
-            importedMeals++;
+        final parsedMeals = meals is List
+            ? [for (final item in meals.whereType<Map>()) Meal.fromJson(Map<String, dynamic>.from(item))]
+            : const <Meal>[];
+        final preservedImages = <Map<String, dynamic>>[];
+        if (mealImgCols.isNotEmpty && parsedMeals.isNotEmpty) {
+          final ids = parsedMeals.map((m) => m.id).toList();
+          for (var i = 0; i < ids.length; i += 500) {
+            final chunk = ids.sublist(i, i + 500 > ids.length ? ids.length : i + 500);
+            final ph = List.filled(chunk.length, '?').join(',');
+            final rows = await txn.query('meal_images', where: 'meal_id IN ($ph)', whereArgs: chunk);
+            for (final r in rows) { preservedImages.add(Map<String, dynamic>.from(r)); }
           }
+        }
+        final batch = txn.batch();
+        for (final meal in parsedMeals) {
+          final mMap = meal.toSqliteMap();
+          if (mealCols.isNotEmpty) mMap.removeWhere((k, _) => !mealCols.contains(k));
+          batch.insert('meals', mMap, conflictAlgorithm: ConflictAlgorithm.replace);
+          importedMeals++;
+        }
+        for (final img in preservedImages) {
+          batch.insert('meal_images', img, conflictAlgorithm: ConflictAlgorithm.replace);
         }
         final pantry = normalized['pantry_items'];
         if (pantry is List) {
           for (final item in pantry.whereType<Map>()) {
-            final pItem = PantryItem.fromJson(Map<String, dynamic>.from(item));
-            batch.insert('pantry_items', pItem.toSqliteMap(), conflictAlgorithm: ConflictAlgorithm.replace);
+            batch.insert('pantry_items', PantryItem.fromJson(Map<String, dynamic>.from(item)).toSqliteMap(), conflictAlgorithm: ConflictAlgorithm.replace);
             importedPantry++;
           }
         }
         final weightLogs = normalized['weight_logs'];
         if (weightLogs is List) {
           for (final item in weightLogs.whereType<Map>()) {
-            final wLog = WeightLog.fromJson(Map<String, dynamic>.from(item));
-            batch.insert('weight_logs', wLog.toSqliteMap(), conflictAlgorithm: ConflictAlgorithm.replace);
+            batch.insert('weight_logs', WeightLog.fromJson(Map<String, dynamic>.from(item)).toSqliteMap(), conflictAlgorithm: ConflictAlgorithm.replace);
             importedWeightLogs++;
           }
         }
         final userProfile = normalized['user_profile'];
         if (userProfile is Map) {
-          final profile = UserProfile.fromJson(Map<String, dynamic>.from(userProfile));
-          batch.insert('user_profile', profile.toSqliteMap(), conflictAlgorithm: ConflictAlgorithm.replace);
+          batch.insert('user_profile', UserProfile.fromJson(Map<String, dynamic>.from(userProfile)).toSqliteMap(), conflictAlgorithm: ConflictAlgorithm.replace);
           importedUserProfile = 1;
         }
         await batch.commit(noResult: true);
       });
 
       final result = {
-        'imported_meals': importedMeals,
-        'imported_pantry': importedPantry,
-        'imported_weight_logs': importedWeightLogs,
-        'imported_user_profile': importedUserProfile,
+        'imported_meals': importedMeals, 'imported_pantry': importedPantry,
+        'imported_weight_logs': importedWeightLogs, 'imported_user_profile': importedUserProfile,
       };
       _state = _state.copyWith(status: BackupStatus.success, restoreResult: result);
       notifyListeners();

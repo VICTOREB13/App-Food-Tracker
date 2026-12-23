@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:food_tracker/features/food_entry/food_entry.dart';
 import 'package:food_tracker/features/dashboard/dashboard.controller.dart';
+import 'package:food_tracker/core/database/daos/database_schema.dart';
 import 'package:food_tracker/core/interfaces/vision_model_provider_interface.dart';
 import 'package:food_tracker/core/models/ai_inference_provider.dart';
 import 'package:food_tracker/core/models/analysis_task.dart';
@@ -40,10 +41,7 @@ class AnalysisQueueService extends ChangeNotifier {
   Future<void> init() async {
     try {
       final db = await DatabaseService.instance.database;
-      await db.execute('''CREATE TABLE IF NOT EXISTS analysis_queue (
-          id TEXT PRIMARY KEY, image_path TEXT NOT NULL, meal_type TEXT NOT NULL,
-          date TEXT NOT NULL, status TEXT NOT NULL, progress REAL NOT NULL DEFAULT 0.0,
-          stage TEXT NOT NULL DEFAULT 'En cola', error TEXT, result_meal_id TEXT, created_at TEXT NOT NULL)''');
+      await DatabaseSchema.createAnalysisQueueTable(db);
       await db.delete('analysis_queue', where: 'status = ?', whereArgs: ['completed']);
       final rows = await db.query('analysis_queue', orderBy: 'created_at DESC', limit: 20);
       _tasks.clear();
@@ -127,12 +125,21 @@ class AnalysisQueueService extends ChangeNotifier {
       if (task.imagePath.isEmpty && task.rawImageBytes != null) {
         await _updateProgress(task, 0.20, 'Comprimiendo imagen...');
         final compressed = await ImageProcessingService.instance.compressAndResizeAsync(task.rawImageBytes!);
+        final compressedExtras = <Uint8List>[];
         if (task.extraFrameBytes != null && task.extraFrameBytes!.isNotEmpty) {
-          task.extraFrameBytes = await Future.wait(task.extraFrameBytes!.take(2).map((b) => ImageProcessingService.instance.compressAndResizeAsync(b)));
+          for (final frame in task.extraFrameBytes!.take(2)) {
+            compressedExtras.add(await ImageProcessingService.instance.compressAndResizeAsync(frame));
+          }
         }
         await _updateProgress(task, 0.35, 'Guardando foto...');
         task.imagePath = await ImageProcessingService.instance.saveMealImage(compressed, mealType: task.mealType, date: task.date);
+        final savedExtras = <String>[];
+        for (final extra in compressedExtras) {
+          savedExtras.add(await ImageProcessingService.instance.saveMealImage(extra, mealType: task.mealType, date: task.date));
+        }
+        task.extraImagePaths = savedExtras;
         task.rawImageBytes = null;
+        task.extraFrameBytes = null;
         await _persistTaskToDb(task);
       }
       final config = await AnalysisProviderHelper.resolve();
@@ -140,6 +147,21 @@ class AnalysisQueueService extends ChangeNotifier {
       final file = File(task.imagePath);
       if (!await file.exists()) throw Exception('No se encontró el archivo de imagen guardado.');
       final bytes = await file.readAsBytes();
+      final extraBytes = <Uint8List>[];
+      final loadedExtraPaths = <String>[];
+      for (final p in task.extraImagePaths) {
+        final ef = File(p);
+        if (await ef.exists()) {
+          extraBytes.add(await ef.readAsBytes());
+          loadedExtraPaths.add(p);
+        }
+      }
+      if (loadedExtraPaths.length != task.extraImagePaths.length) {
+        task.extraImagePaths = loadedExtraPaths;
+      }
+      if (extraBytes.isEmpty && task.extraFrameBytes != null && task.extraFrameBytes!.isNotEmpty) {
+        extraBytes.addAll(task.extraFrameBytes!);
+      }
       if (config.shouldRunDecisionGate && !task.forceAnalyze && task.decisionResult == null) {
         await _updateProgress(task, 0.40, 'Evaluando imagen...');
         final gate = await (decisionGateOverride ?? DecisionGateService.instance).evaluatePhoto(photoBytes: bytes, userNotes: task.userContext);
@@ -174,9 +196,9 @@ class AnalysisQueueService extends ChangeNotifier {
             notifyListeners();
           }
         });
-        analysis = task.isMultiAngle
+        analysis = extraBytes.isNotEmpty
             ? await visionProvider.analyzeVideoFramesMeal(
-                frameBytesList: [bytes, ...task.extraFrameBytes!], userNotes: task.userContext,
+                frameBytesList: [bytes, ...extraBytes], userNotes: task.userContext,
                 dishwareDiameterCm: diameter, dishDepthCm: depthCm, dishShape: shape,
                 pantryContext: effectivePantry, precomputedDecision: task.decisionResult,
                 thinkingLevel: config.thinkingLevel, maxOutputTokens: config.maxOutputTokens, language: config.language,
@@ -198,8 +220,8 @@ class AnalysisQueueService extends ChangeNotifier {
       final meal = Meal(
         id: task.resultMeal?.id ?? existingMeal?.id ?? task.id,
         name: analysis.dishName, mealType: task.mealType, date: task.date,
-        imagePath: task.imagePath, calories: analysis.totalCalories,
-        protein: analysis.totalProtein, carbs: analysis.totalCarbs, fat: analysis.totalFat,
+        imagePath: task.imagePath, extraImagePaths: loadedExtraPaths,
+        calories: analysis.totalCalories, protein: analysis.totalProtein, carbs: analysis.totalCarbs, fat: analysis.totalFat,
         notes: ingredientsSummary, items: analysis.items, aiBreakdownJson: json.encode(analysis.toMap()),
       ).recalculateFromItems(analysis.items);
 
@@ -235,7 +257,10 @@ class AnalysisQueueService extends ChangeNotifier {
   Meal? createManualMealFromFailedTask(String taskId) {
     final task = _findTask(taskId);
     if (task == null || task.imagePath.isEmpty) return null;
-    return Meal(id: task.id, name: 'Comida sin clasificar', mealType: task.mealType, date: task.date, imagePath: task.imagePath, notes: task.userContext);
+    return Meal(
+      id: task.id, name: 'Comida sin clasificar', mealType: task.mealType,
+      date: task.date, imagePath: task.imagePath, extraImagePaths: task.extraImagePaths, notes: task.userContext,
+    );
   }
 
   Future<void> retryTask(String taskId) async {

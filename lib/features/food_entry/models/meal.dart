@@ -9,6 +9,7 @@ class Meal {
   final String mealType;
   final DateTime date;
   final String? imagePath;
+  final List<String> extraImagePaths;
   final double calories;
   final double protein;
   final double carbs;
@@ -21,12 +22,7 @@ class Meal {
 
   Map<String, dynamic>? _decodeAiMap() {
     if (aiBreakdownJson == null || aiBreakdownJson!.isEmpty) return null;
-    try {
-      final d = json.decode(_cleanJson(aiBreakdownJson!));
-      return d is Map<String, dynamic> ? d : null;
-    } catch (_) {
-      return null;
-    }
+    try { final d = json.decode(_cleanJson(aiBreakdownJson!)); return d is Map<String, dynamic> ? d : null; } catch (_) { return null; }
   }
 
   bool get isPartial => _decodeAiMap()?['is_partial'] == true || _decodeAiMap()?['isPartial'] == true;
@@ -34,11 +30,36 @@ class Meal {
   bool get isFallback => _decodeAiMap()?['is_fallback'] == true || _decodeAiMap()?['isFallback'] == true;
   String? get thinkingLevel => _decodeAiMap()?['thinking_level']?.toString() ?? _decodeAiMap()?['thinkingLevel']?.toString();
 
+  List<String> get allImagePaths {
+    final primary = imagePath?.trim() ?? '';
+    return [
+      if (primary.isNotEmpty) primary,
+      ...extraImagePaths.where((p) => p.trim().isNotEmpty && p.trim() != primary),
+    ];
+  }
+
+  String get dateKey {
+    final iso = date.toIso8601String();
+    return iso.length >= 10 ? iso.substring(0, 10) : iso;
+  }
+
   static const List<String> validMealTypes = ['Desayuno', 'Almuerzo', 'Cena', 'Snack'];
   static const Object _sentinel = Object();
 
+  static List<String> _sanitizeExtraPaths(List<String> raw, String? primaryRaw) {
+    final primary = ModelSanitizer.truncateNullable(primaryRaw, ModelSanitizer.maxPathLength);
+    final seen = <String>{if (primary != null) primary};
+    final out = <String>[];
+    for (final entry in raw) {
+      final cleaned = ModelSanitizer.truncateNullable(entry, ModelSanitizer.maxPathLength);
+      if (cleaned != null && seen.add(cleaned)) out.add(cleaned);
+    }
+    return List.unmodifiable(out);
+  }
+
   Meal({
     String? id, required String name, String mealType = 'Almuerzo', DateTime? date, String? imagePath,
+    List<String> extraImagePaths = const [],
     num? calories, num? protein, num? carbs, num? fat, num? fiber, num? sodium, num? sugar,
     String? notes, String? aiBreakdownJson, List<FoodItem>? items,
   })  : id = ModelSanitizer.truncate(id, 128, fallback: const Uuid().v4()),
@@ -46,6 +67,7 @@ class Meal {
         mealType = _sanitizeMealType(mealType),
         date = date ?? DateTime.now(),
         imagePath = ModelSanitizer.truncateNullable(imagePath, ModelSanitizer.maxPathLength),
+        extraImagePaths = _sanitizeExtraPaths(extraImagePaths, imagePath),
         calories = ModelSanitizer.clampDouble(calories), protein = ModelSanitizer.clampDouble(protein),
         carbs = ModelSanitizer.clampDouble(carbs), fat = ModelSanitizer.clampDouble(fat),
         fiber = ModelSanitizer.clampDouble(fiber),
@@ -61,25 +83,22 @@ class Meal {
         );
 
   static String _cleanJson(String raw) {
-    var cleaned = raw.trim();
+    final cleaned = raw.trim();
     final fenceMatch = RegExp(r'```(?:json)?\s*([\s\S]*?)\s*```').firstMatch(cleaned);
     if (fenceMatch != null) return fenceMatch.group(1)!.trim();
     final firstBrace = cleaned.indexOf('{'), lastBrace = cleaned.lastIndexOf('}');
     final firstBracket = cleaned.indexOf('['), lastBracket = cleaned.lastIndexOf(']');
-    if (firstBrace != -1 && lastBrace != -1 && lastBrace > firstBrace && (firstBracket == -1 || firstBrace < firstBracket)) {
+    if (firstBrace != -1 && lastBrace > firstBrace && (firstBracket == -1 || firstBrace < firstBracket)) {
       return cleaned.substring(firstBrace, lastBrace + 1).trim();
-    } else if (firstBracket != -1 && lastBracket != -1 && lastBracket > firstBracket) {
+    } else if (firstBracket != -1 && lastBracket > firstBracket) {
       return cleaned.substring(firstBracket, lastBracket + 1).trim();
     }
     return cleaned;
   }
 
   static String? _resolveBreakdownJson({
-    String? rawJson,
-    List<FoodItem>? items,
-    required String name,
-    num? calories, num? protein, num? carbs, num? fat,
-    num? fiber, num? sodium, num? sugar,
+    String? rawJson, List<FoodItem>? items, required String name,
+    num? calories, num? protein, num? carbs, num? fat, num? fiber, num? sodium, num? sugar,
   }) {
     if (items != null && items.isNotEmpty) {
       int? conf, margin;
@@ -130,13 +149,11 @@ class Meal {
 
   static String _sanitizeMealType(String? raw) {
     if (raw == null) return 'Almuerzo';
-    final trimmed = raw.trim();
-    final lower = trimmed.toLowerCase();
+    final lower = raw.trim().toLowerCase();
     for (final valid in validMealTypes) {
       if (valid.toLowerCase() == lower) return valid;
     }
-    if (lower == 'merienda') return 'Snack';
-    return 'Almuerzo';
+    return lower == 'merienda' ? 'Snack' : 'Almuerzo';
   }
 
   List<FoodItem> get items {
@@ -146,45 +163,33 @@ class Meal {
       if (decoded is List) {
         return decoded.whereType<Map<String, dynamic>>().map((e) => FoodItem.fromJson(e)).toList();
       } else if (decoded is Map<String, dynamic>) {
-        final dynamic itemsList = decoded['items'] ??
-            decoded['ingredientes'] ??
-            decoded['alimentos'] ??
-            decoded['ingredients'] ??
-            decoded['componentes'] ??
-            decoded['desglose'] ??
-            decoded['food_items'] ??
-            decoded['foods'];
+        final dynamic itemsList = decoded['items'] ?? decoded['ingredientes'] ?? decoded['alimentos'] ??
+            decoded['ingredients'] ?? decoded['componentes'] ?? decoded['desglose'] ?? decoded['food_items'] ?? decoded['foods'];
         if (itemsList is List) {
-          final List<FoodItem> parsed = [];
-          for (final entry in itemsList) {
-            if (entry is Map<String, dynamic>) {
-              parsed.add(FoodItem.fromJson(entry));
-            } else if (entry is String && entry.trim().isNotEmpty) {
-              parsed.add(FoodItem(name: entry.trim(), estimatedGrams: 100, calories: 0, protein: 0, carbs: 0, fat: 0));
-            }
-          }
-          return parsed;
+          return [
+            for (final entry in itemsList)
+              if (entry is Map<String, dynamic>)
+                FoodItem.fromJson(entry)
+              else if (entry is String && entry.trim().isNotEmpty)
+                FoodItem(name: entry.trim(), estimatedGrams: 100, calories: 0, protein: 0, carbs: 0, fat: 0),
+          ];
         } else if (itemsList is Map<String, dynamic>) {
-          final List<FoodItem> parsed = [];
-          for (final entry in itemsList.entries) {
-            if (entry.value is Map<String, dynamic>) {
-              final map = Map<String, dynamic>.from(entry.value as Map<String, dynamic>);
-              if (!map.containsKey('alimento') && !map.containsKey('nombre') && !map.containsKey('name')) {
-                map['alimento'] = entry.key;
-              }
-              parsed.add(FoodItem.fromJson(map));
-            } else {
-              parsed.add(FoodItem(name: entry.key, estimatedGrams: 100, calories: 0, protein: 0, carbs: 0, fat: 0));
-            }
-          }
-          return parsed;
+          return [
+            for (final entry in itemsList.entries)
+              if (entry.value is Map<String, dynamic>)
+                FoodItem.fromJson({
+                  if (!(entry.value as Map<String, dynamic>).containsKey('alimento') &&
+                      !(entry.value as Map<String, dynamic>).containsKey('nombre') &&
+                      !(entry.value as Map<String, dynamic>).containsKey('name'))
+                    'alimento': entry.key,
+                  ...entry.value as Map<String, dynamic>,
+                })
+              else
+                FoodItem(name: entry.key, estimatedGrams: 100, calories: 0, protein: 0, carbs: 0, fat: 0),
+          ];
         } else if (itemsList is String && itemsList.trim().isNotEmpty) {
-          return itemsList
-              .split(RegExp(r'[,;\n]'))
-              .map((e) => e.trim())
-              .where((e) => e.isNotEmpty)
-              .map((name) => FoodItem(name: name, estimatedGrams: 100, calories: 0, protein: 0, carbs: 0, fat: 0))
-              .toList();
+          return itemsList.split(RegExp(r'[,;\n]')).map((e) => e.trim()).where((e) => e.isNotEmpty)
+              .map((name) => FoodItem(name: name, estimatedGrams: 100, calories: 0, protein: 0, carbs: 0, fat: 0)).toList();
         }
       }
     } catch (_) {}
@@ -200,10 +205,7 @@ class Meal {
     for (final k in keys) {
       final val = d[k];
       if (val is num) return val.toInt();
-      if (val is String) {
-        final n = num.tryParse(val.replaceAll(RegExp(r'[^0-9.-]'), ''));
-        if (n != null) return n.round();
-      }
+      if (val is String) { final n = num.tryParse(val.replaceAll(RegExp(r'[^0-9.-]'), '')); if (n != null) return n.round(); }
     }
     return null;
   }
@@ -219,7 +221,6 @@ class Meal {
     final effectiveCal = eff(sumCal, calories), effectiveProt = eff(sumProt, protein);
     final effectiveCarbs = eff(sumCarbs, carbs), effectiveFat = eff(sumFat, fat);
     final effectiveFiber = eff(sumFiber, fiber), effectiveSodium = eff(sumSodium, sodium), effectiveSugar = eff(sumSugar, sugar);
-
     final conf = confidencePercentage, margin = calorieErrorMargin;
     final model = modelUsed, fallback = isFallback, thinking = thinkingLevel, partial = isPartial;
     final reasoning = _decodeAiMap()?['razonamiento_volumetrico']?.toString();
@@ -238,7 +239,6 @@ class Meal {
       if (thinking != null) 'thinking_level': thinking,
       if (reasoning != null) 'razonamiento_volumetrico': reasoning,
     });
-
     return copyWith(
       calories: effectiveCal, protein: effectiveProt, carbs: effectiveCarbs, fat: effectiveFat,
       fiber: effectiveFiber, sodium: effectiveSodium, sugar: effectiveSugar, aiBreakdownJson: newBreakdown,
@@ -247,7 +247,7 @@ class Meal {
 
   Meal copyWith({
     String? id, String? name, String? mealType, DateTime? date,
-    Object? imagePath = _sentinel,
+    Object? imagePath = _sentinel, Object? extraImagePaths = _sentinel,
     double? calories, double? protein, double? carbs, double? fat,
     double? fiber, double? sodium, double? sugar,
     Object? notes = _sentinel, Object? aiBreakdownJson = _sentinel,
@@ -255,8 +255,8 @@ class Meal {
     return Meal(
       id: id ?? this.id, name: name ?? this.name, mealType: mealType ?? this.mealType, date: date ?? this.date,
       imagePath: identical(imagePath, _sentinel) ? this.imagePath : (imagePath as String?),
-      calories: calories ?? this.calories, protein: protein ?? this.protein,
-      carbs: carbs ?? this.carbs, fat: fat ?? this.fat,
+      extraImagePaths: identical(extraImagePaths, _sentinel) ? this.extraImagePaths : ((extraImagePaths as List<String>?) ?? const []),
+      calories: calories ?? this.calories, protein: protein ?? this.protein, carbs: carbs ?? this.carbs, fat: fat ?? this.fat,
       fiber: fiber ?? this.fiber, sodium: sodium ?? this.sodium, sugar: sugar ?? this.sugar,
       notes: identical(notes, _sentinel) ? this.notes : (notes as String?),
       aiBreakdownJson: identical(aiBreakdownJson, _sentinel) ? this.aiBreakdownJson : (aiBreakdownJson as String?),
@@ -265,9 +265,9 @@ class Meal {
 
   Map<String, dynamic> toSqliteMap() => {
     'id': id, 'name': name, 'meal_type': mealType, 'date': date.toIso8601String(),
-    'image_path': imagePath, 'calories': calories, 'protein': protein, 'carbs': carbs,
-    'fat': fat, 'fiber': fiber, 'sodium': sodium, 'sugar': sugar, 'notes': notes,
-    'ai_breakdown_json': aiBreakdownJson,
+    'date_key': dateKey, 'image_path': imagePath, 'calories': calories, 'protein': protein,
+    'carbs': carbs, 'fat': fat, 'fiber': fiber, 'sodium': sodium, 'sugar': sugar,
+    'notes': notes, 'ai_breakdown_json': aiBreakdownJson,
   };
 
   factory Meal.fromSqliteMap(Map<String, dynamic> map) => Meal(
