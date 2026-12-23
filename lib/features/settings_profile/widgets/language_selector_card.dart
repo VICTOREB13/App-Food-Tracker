@@ -8,8 +8,9 @@ import 'package:food_tracker/core/ui/components/ve_card.dart';
 /// Bento card for dynamic runtime language selection (Español / English).
 class LanguageSelectorCard extends StatelessWidget {
   final SettingsController? controller;
+  final bool embedded;
 
-  const LanguageSelectorCard({super.key, this.controller});
+  const LanguageSelectorCard({super.key, this.controller, this.embedded = false});
 
   @override
   Widget build(BuildContext context) {
@@ -23,21 +24,24 @@ class LanguageSelectorCard extends StatelessWidget {
             Localizations.localeOf(context).languageCode;
         final isSpanish = currentCode == 'es';
 
-        return VeCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+        final content = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
               Row(
                 children: [
                   const Icon(Icons.language_rounded, color: AppColors.primary, size: 20),
                   const SizedBox(width: 8),
-                  Text(
-                    l10n.languageSelectorTitle,
-                    style: AppTypography.body(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.8,
-                      color: AppColors.textSecondary(context),
+                  Expanded(
+                    child: Text(
+                      l10n.languageSelectorTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.body(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.8,
+                        color: AppColors.textSecondary(context),
+                      ),
                     ),
                   ),
                 ],
@@ -73,8 +77,8 @@ class LanguageSelectorCard extends StatelessWidget {
                 ],
               ),
             ],
-          ),
-        );
+          );
+        return embedded ? Padding(padding: const EdgeInsets.all(16), child: content) : VeCard(child: content);
       },
     );
   }
@@ -115,23 +119,29 @@ class _LanguageOptionChip extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  label,
-                  style: AppTypography.body(
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
-                    color: isSelected ? Colors.white : AppColors.textPrimary(context),
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.body(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: isSelected ? Colors.white : AppColors.textPrimary(context),
+                    ),
                   ),
                 ),
-                if (isSelected)
+                if (isSelected) ...[
+                  const SizedBox(width: 4),
                   const Icon(Icons.check_circle_rounded, color: Colors.white, size: 16),
+                ],
               ],
             ),
             const SizedBox(height: 2),
             Text(
               sublabel,
               style: AppTypography.body(
-                fontSize: 10,
+                fontSize: 11,
                 color: isSelected ? Colors.white.withValues(alpha: 0.8) : AppColors.textMuted(context),
               ),
             ),

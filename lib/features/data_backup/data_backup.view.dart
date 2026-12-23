@@ -17,6 +17,7 @@ class DataBackupView extends StatelessWidget {
   final Future<File> Function()? onExportFile;
   final Future<Map<String, int>> Function(File)? onImportFile;
   final DataBackupController? controller;
+  final bool embedded;
 
   const DataBackupView({
     super.key,
@@ -25,6 +26,7 @@ class DataBackupView extends StatelessWidget {
     this.onExportFile,
     this.onImportFile,
     this.controller,
+    this.embedded = false,
   });
 
   DataBackupController get _controller => controller ?? DataBackupController.instance;
@@ -197,21 +199,24 @@ class DataBackupView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return VeCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
           Row(
             children: [
               const Icon(Icons.sync_alt_outlined, size: 20, color: AppColors.protein),
               const SizedBox(width: 8),
-              Text(
-                l10n.backupAndMigrationHeader,
-                style: AppTypography.body(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1.0,
-                  color: AppColors.textSecondary(context),
+              Expanded(
+                child: Text(
+                  l10n.backupAndMigrationHeader,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.body(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.0,
+                    color: AppColors.textSecondary(context),
+                  ),
                 ),
               ),
             ],
@@ -236,7 +241,10 @@ class DataBackupView extends StatelessWidget {
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
                   icon: const Icon(Icons.file_upload_outlined, size: 16),
-                  label: Text(l10n.exportJsonAction, style: AppTypography.body(fontWeight: FontWeight.w600)),
+                  label: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(l10n.exportJsonAction, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTypography.body(fontWeight: FontWeight.w600)),
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
@@ -248,13 +256,16 @@ class DataBackupView extends StatelessWidget {
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
                   icon: const Icon(Icons.file_download_outlined, size: 16),
-                  label: Text(l10n.importJsonAction, style: AppTypography.body(fontWeight: FontWeight.w600)),
+                  label: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(l10n.importJsonAction, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTypography.body(fontWeight: FontWeight.w600)),
+                  ),
                 ),
               ),
             ],
           ),
         ],
-      ),
-    );
+      );
+    return embedded ? Padding(padding: const EdgeInsets.all(16), child: content) : VeCard(child: content);
   }
 }

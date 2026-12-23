@@ -7,7 +7,9 @@ import 'package:food_tracker/core/ui/components/ve_card.dart';
 
 /// Bento card for managing photo retention and local image storage cleanup.
 class PhotoPruningCard extends StatefulWidget {
-  const PhotoPruningCard({super.key});
+  final bool embedded;
+
+  const PhotoPruningCard({super.key, this.embedded = false});
 
   @override
   State<PhotoPruningCard> createState() => _PhotoPruningCardState();
@@ -74,10 +76,9 @@ class _PhotoPruningCardState extends State<PhotoPruningCard> {
       {'label': l10n.retentionFifteenDays, 'days': 15},
     ];
 
-    return VeCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
           Row(
             children: [
               const Icon(Icons.cleaning_services_outlined, size: 20, color: AppColors.carbsAmber),
@@ -153,7 +154,7 @@ class _PhotoPruningCardState extends State<PhotoPruningCard> {
             ),
           ),
         ],
-      ),
-    );
+      );
+    return widget.embedded ? Padding(padding: const EdgeInsets.all(16), child: content) : VeCard(child: content);
   }
 }

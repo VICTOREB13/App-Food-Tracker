@@ -136,4 +136,36 @@ abstract class AppLocalizationsEsMeal extends AppLocalizationsEsDashboard {
   @override String get pantryLowStock => 'Stock bajo';
   @override String get pantrySearchHint => 'Buscar en despensa o marca...';
   @override String pantryMacroSummary(String calories, String protein, String carbs, String fat) => '$calories kcal • P: ${protein}g • C: ${carbs}g • G: ${fat}g';
+
+  @override String get aiHabitsDiagnosisTitle => 'Diagnóstico de Hábitos IA';
+  @override String get aiRefreshAuditTooltip => 'Actualizar auditoría';
+  @override String get aiPeriodLabel => 'Período:';
+  @override String get aiInsufficientData => 'Sin datos suficientes';
+  @override String get aiSummaryHeader => 'RESUMEN LONGITUDINAL';
+  @override String get aiFatCardTitle => 'GRASAS Y ACEITES';
+  @override String get aiProteinCardTitle => 'PROTEÍNA Y METAS';
+  @override String get aiFiberCardTitle => 'FIBRA Y VEGETALES';
+  @override String get aiSodiumCardTitle => 'CONTROL DE SODIO';
+  @override String get aiHandMenuTitle => 'MENÚ VISUAL (MÉTODO DE MANOS)';
+  @override String get aiHandMenuSubtitle => 'Porciones: puño (carbos), palma (proteína) y pulgar (grasas)';
+  @override String get aiSwapsTitle => 'SUSTITUCIONES Y SNACKS';
+  @override String get aiSwapsSubtitle => 'Alternativas prácticas y de fácil preparación local:';
+  @override String get aiPartialAnalysis => 'Análisis parcial';
+  @override String get aiPartialTooltip => 'La respuesta se recuperó parcialmente de un corte de red.';
+  @override String get aiFallbackModelTooltip => 'Modelo de reserva ejecutado por corte de red';
+  @override String get aiActiveModelTooltip => 'Modelo de inferencia activo';
+  @override String aiEffortBadge(String base, String effort) => '$base · Esfuerzo: $effort';
+  @override String aiFallbackLabel(String name) => 'Fallback: $name';
+  @override String get aiEffortVeryHigh => 'Muy Alto';
+  @override String get aiEffortHigh => 'Alto';
+  @override String get aiEffortMedium => 'Medio';
+  @override String get aiEffortLow => 'Bajo';
+  @override String get aiEffortMinimal => 'Mínimo';
+  @override String get aiEffortAuto => 'Auto';
+  @override String get decisionNotFoodTitle => 'No parece comida';
+  @override String get decisionLowQualityTitle => 'Calidad de imagen baja';
+  @override String get decisionNotFoodSubtitle => 'No se detectaron alimentos claros en la toma.';
+  @override String get decisionLowQualitySubtitle => 'La imagen parece borrosa o poco iluminada.';
+  @override String get decisionRetakePhoto => 'Tomar otra foto';
+  @override String get decisionAnalyzeAnyway => 'Analizar de todos modos';
 }

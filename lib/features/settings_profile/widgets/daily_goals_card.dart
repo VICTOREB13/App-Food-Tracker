@@ -8,11 +8,13 @@ import 'package:food_tracker/core/ui/components/ve_card.dart';
 class DailyGoalsCard extends StatefulWidget {
   final DailyGoals initialGoals;
   final ValueChanged<DailyGoals> onSaveGoals;
+  final bool embedded;
 
   const DailyGoalsCard({
     super.key,
     required this.initialGoals,
     required this.onSaveGoals,
+    this.embedded = false,
   });
 
   @override
@@ -80,21 +82,24 @@ class _DailyGoalsCardState extends State<DailyGoalsCard> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return VeCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
           Row(
             children: [
               const Icon(Icons.track_changes_outlined, size: 20, color: AppColors.protein),
               const SizedBox(width: 8),
-              Text(
-                l10n.dailyGoalsHeader,
-                style: AppTypography.body(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1.0,
-                  color: AppColors.textSecondary(context),
+              Expanded(
+                child: Text(
+                  l10n.dailyGoalsHeader,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.body(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.0,
+                    color: AppColors.textSecondary(context),
+                  ),
                 ),
               ),
             ],
@@ -158,7 +163,7 @@ class _DailyGoalsCardState extends State<DailyGoalsCard> {
             ),
           ),
         ],
-      ),
-    );
+      );
+    return widget.embedded ? Padding(padding: const EdgeInsets.all(16), child: content) : VeCard(child: content);
   }
 }

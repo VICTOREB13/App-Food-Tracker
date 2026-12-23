@@ -10,6 +10,7 @@ import 'package:food_tracker/features/dashboard/services/nutritional_recommendat
 import 'package:food_tracker/features/dashboard/services/recommendations/recommendation_dish_catalog.dart';
 import 'package:food_tracker/features/dashboard/services/recommendations/recommendation_filter_engine.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
+import 'package:food_tracker/core/ui/components/ve_ai_insight_card.dart';
 import 'ai_diet_pattern_sheet.dart';
 import 'category_selector_bar.dart';
 import 'recommendation_budget_summary.dart';
@@ -212,25 +213,13 @@ class _WhatToEatSheetState extends State<WhatToEatSheet> {
                           ),
                         ),
                         const SizedBox(height: 10),
-                        InkWell(
+                        VeAiInsightCard(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          borderRadius: 12,
+                          leadingIcon: Icons.auto_awesome,
+                          title: l10n.aiHabitsDiagnosisTitle,
+                          trailing: Icon(Icons.arrow_forward_ios, size: 12, color: AppColors.aiText(context)),
                           onTap: () => AiDietPatternSheet.show(context, service: widget.service),
-                          borderRadius: BorderRadius.circular(10),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                            decoration: BoxDecoration(
-                              color: AppColors.primary.withValues(alpha: 0.1),
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
-                            ),
-                            child: Row(
-                              children: [
-                                const Icon(Icons.auto_awesome, size: 16, color: AppColors.primary),
-                                const SizedBox(width: 8),
-                                Expanded(child: Text('Diagnóstico de Hábitos IA', style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.primary))),
-                                const Icon(Icons.arrow_forward_ios, size: 11, color: AppColors.primary),
-                              ],
-                            ),
-                          ),
                         ),
                         const SizedBox(height: 12),
                         CategorySelectorBar(

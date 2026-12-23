@@ -139,6 +139,38 @@ abstract class AppLocalizationsMeal extends AppLocalizationsDashboard {
   String get pantryLowStock;
   String get pantrySearchHint;
   String pantryMacroSummary(String calories, String protein, String carbs, String fat);
+
+  String get aiHabitsDiagnosisTitle;
+  String get aiRefreshAuditTooltip;
+  String get aiPeriodLabel;
+  String get aiInsufficientData;
+  String get aiSummaryHeader;
+  String get aiFatCardTitle;
+  String get aiProteinCardTitle;
+  String get aiFiberCardTitle;
+  String get aiSodiumCardTitle;
+  String get aiHandMenuTitle;
+  String get aiHandMenuSubtitle;
+  String get aiSwapsTitle;
+  String get aiSwapsSubtitle;
+  String get aiPartialAnalysis;
+  String get aiPartialTooltip;
+  String get aiFallbackModelTooltip;
+  String get aiActiveModelTooltip;
+  String aiEffortBadge(String base, String effort);
+  String aiFallbackLabel(String name);
+  String get aiEffortVeryHigh;
+  String get aiEffortHigh;
+  String get aiEffortMedium;
+  String get aiEffortLow;
+  String get aiEffortMinimal;
+  String get aiEffortAuto;
+  String get decisionNotFoodTitle;
+  String get decisionLowQualityTitle;
+  String get decisionNotFoodSubtitle;
+  String get decisionLowQualitySubtitle;
+  String get decisionRetakePhoto;
+  String get decisionAnalyzeAnyway;
 }
 
 /// Extension to localize invariant meal keys ('Desayuno', 'Almuerzo', 'Cena', 'Snack', 'Otro')

@@ -9,6 +9,7 @@ class BackupCard extends StatelessWidget {
   final Future<Map<String, int>> Function(String)? onImport;
   final Future<File> Function()? onExportFile;
   final Future<Map<String, int>> Function(File)? onImportFile;
+  final bool embedded;
 
   const BackupCard({
     super.key,
@@ -16,6 +17,7 @@ class BackupCard extends StatelessWidget {
     this.onImport,
     this.onExportFile,
     this.onImportFile,
+    this.embedded = false,
   });
 
   @override
@@ -25,6 +27,7 @@ class BackupCard extends StatelessWidget {
       onImport: onImport,
       onExportFile: onExportFile,
       onImportFile: onImportFile,
+      embedded: embedded,
     );
   }
 }

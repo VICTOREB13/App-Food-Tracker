@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:food_tracker/core/services/theme/app_typography.dart';
-import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
+import 'package:food_tracker/l10n/app_localizations.dart';
 
 /// Renders self-validation chips displaying the AI model's estimated confidence
-/// percentage and caloric error margin without subjective level labels or remarks.
+/// percentage, caloric error margin, and active model telemetry.
 class MealAiValidationChips extends StatelessWidget {
   final int? confidencePercentage;
   final int? calorieErrorMargin;
@@ -33,13 +33,13 @@ class MealAiValidationChips extends StatelessWidget {
     return AppColors.caloriesFlame;
   }
 
-  String _formatTelemetry() {
+  String _formatTelemetry(AppLocalizations l10n) {
     final raw = (modelUsed ?? '').replaceAll('models/', '');
     if (raw.isEmpty) {
       return '';
     }
 
-    final knownNames = <String, String>{
+    const knownNames = <String, String>{
       'gemini-2.5-flash': 'Gemini 2.5 Flash',
       'gemini-2.5-pro': 'Gemini 2.5 Pro',
       'gemini-3.5-flash-lite': 'Gemini 3.5 Flash-Lite',
@@ -50,20 +50,23 @@ class MealAiValidationChips extends StatelessWidget {
     };
 
     final name = knownNames[raw.toLowerCase()] ??
-        raw.split('-').map((p) => p.isEmpty ? '' : '${p[0].toUpperCase()}${p.substring(1)}').join(' ');
+        raw
+            .split('-')
+            .map((p) => p.isEmpty ? '' : '${p[0].toUpperCase()}${p.substring(1)}')
+            .join(' ');
 
-    final base = isFallback ? 'Fallback: $name' : name;
+    final base = isFallback ? l10n.aiFallbackLabel(name) : name;
     final normLevel = thinkingLevel?.toUpperCase().trim();
     if (normLevel != null && normLevel.isNotEmpty && normLevel != 'OFF') {
       final effort = switch (normLevel) {
-        'XHIGH' => 'Muy Alto',
-        'HIGH' => 'Alto',
-        'LOW' => 'Bajo',
-        'MINIMAL' => 'Mínimo',
-        'AUTO' => 'Auto',
-        _ => 'Medio',
+        'XHIGH' => l10n.aiEffortVeryHigh,
+        'HIGH' => l10n.aiEffortHigh,
+        'LOW' => l10n.aiEffortLow,
+        'MINIMAL' => l10n.aiEffortMinimal,
+        'AUTO' => l10n.aiEffortAuto,
+        _ => l10n.aiEffortMedium,
       };
-      return '$base · Esfuerzo: $effort';
+      return l10n.aiEffortBadge(base, effort);
     }
     return base;
   }
@@ -71,7 +74,10 @@ class MealAiValidationChips extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hasTelemetry = modelUsed != null && modelUsed!.isNotEmpty;
-    if (confidencePercentage == null && calorieErrorMargin == null && !isPartial && !hasTelemetry) {
+    if (confidencePercentage == null &&
+        calorieErrorMargin == null &&
+        !isPartial &&
+        !hasTelemetry) {
       return const SizedBox.shrink();
     }
 
@@ -85,76 +91,82 @@ class MealAiValidationChips extends StatelessWidget {
       children: [
         if (hasTelemetry)
           _buildChip(
-            context,
             icon: isFallback ? Icons.alt_route_rounded : Icons.auto_awesome,
-            label: _formatTelemetry(),
-            tooltip: isFallback ? 'Modelo de reserva ejecutado por corte de red' : 'Modelo de inferencia activo',
-            color: isFallback ? AppColors.caloriesFlame : AppColors.primary,
-            isDark: isDark,
+            label: _formatTelemetry(l10n),
+            tooltip: isFallback ? l10n.aiFallbackModelTooltip : l10n.aiActiveModelTooltip,
+            color: isFallback ? AppColors.caloriesFlame : AppColors.aiText(context),
+            backgroundColor: isFallback
+                ? AppColors.caloriesFlame.withValues(alpha: isDark ? 0.14 : 0.08)
+                : AppColors.aiSurface(context),
+            borderColor: isFallback
+                ? AppColors.caloriesFlame.withValues(alpha: isDark ? 0.35 : 0.22)
+                : AppColors.aiBorder(context),
           ),
         if (isPartial)
           _buildChip(
-            context,
             icon: Icons.warning_amber_rounded,
-            label: 'Análisis parcial',
-            tooltip: 'La respuesta se recuperó parcialmente de un corte de red.',
+            label: l10n.aiPartialAnalysis,
+            tooltip: l10n.aiPartialTooltip,
             color: AppColors.caloriesFlame,
-            isDark: isDark,
+            backgroundColor: AppColors.caloriesFlame.withValues(alpha: isDark ? 0.14 : 0.08),
+            borderColor: AppColors.caloriesFlame.withValues(alpha: isDark ? 0.35 : 0.22),
           ),
         if (confidencePercentage != null)
           _buildChip(
-            context,
             icon: Icons.verified_outlined,
             label: l10n.confidenceCertaintyLabel('$confidencePercentage'),
             tooltip: l10n.visualConfidenceTooltip('$confidencePercentage'),
             color: _resolveConfidenceColor(confidencePercentage!),
-            isDark: isDark,
+            backgroundColor:
+                _resolveConfidenceColor(confidencePercentage!).withValues(alpha: isDark ? 0.14 : 0.08),
+            borderColor:
+                _resolveConfidenceColor(confidencePercentage!).withValues(alpha: isDark ? 0.35 : 0.22),
           ),
         if (calorieErrorMargin != null)
           _buildChip(
-            context,
             icon: Icons.tune,
             label: '±$calorieErrorMargin kcal',
             tooltip: l10n.calorieErrorMarginTooltip('$calorieErrorMargin'),
             color: AppColors.portion,
-            isDark: isDark,
+            backgroundColor: AppColors.portion.withValues(alpha: isDark ? 0.14 : 0.08),
+            borderColor: AppColors.portion.withValues(alpha: isDark ? 0.35 : 0.22),
           ),
       ],
     );
   }
 
-  Widget _buildChip(
-    BuildContext context, {
+  Widget _buildChip({
     required IconData icon,
     required String label,
     required String tooltip,
     required Color color,
-    required bool isDark,
+    required Color backgroundColor,
+    required Color borderColor,
   }) {
     return Tooltip(
       message: tooltip,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
-          color: color.withValues(alpha: isDark ? 0.14 : 0.08),
+          color: backgroundColor,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: color.withValues(alpha: isDark ? 0.35 : 0.22),
-            width: 1,
-          ),
+          border: Border.all(color: borderColor, width: 1),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(icon, size: 14, color: color),
             const SizedBox(width: 5),
-            Text(
-              label,
-              style: AppTypography.body(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: color,
-                letterSpacing: 0.1,
+            Flexible(
+              child: Text(
+                label,
+                style: AppTypography.body(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: color,
+                  letterSpacing: 0.1,
+                ),
+                overflow: TextOverflow.ellipsis,
               ),
             ),
           ],

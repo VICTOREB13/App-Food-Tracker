@@ -16,12 +16,14 @@ class AppUpdateCard extends StatefulWidget {
   final String currentVersion;
   final IAppUpdateService? updateService;
   final IAppInstallerService? installerService;
+  final bool embedded;
 
   const AppUpdateCard({
     super.key,
     this.currentVersion = AppConstants.appVersion,
     this.updateService,
     this.installerService,
+    this.embedded = false,
   });
 
   @override
@@ -92,10 +94,9 @@ class _AppUpdateCardState extends State<AppUpdateCard> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return VeCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
           Row(
             children: [
               Container(
@@ -171,7 +172,7 @@ class _AppUpdateCardState extends State<AppUpdateCard> {
             ),
           ),
         ],
-      ),
-    );
+      );
+    return widget.embedded ? Padding(padding: const EdgeInsets.all(16), child: content) : VeCard(child: content);
   }
 }

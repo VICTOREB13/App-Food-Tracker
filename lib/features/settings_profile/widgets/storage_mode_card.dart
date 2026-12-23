@@ -7,7 +7,9 @@ import 'package:food_tracker/core/ui/components/ve_card.dart';
 
 /// Bento card enabling users to choose between public media gallery storage and private app storage.
 class StorageModeCard extends StatelessWidget {
-  const StorageModeCard({super.key});
+  final bool embedded;
+
+  const StorageModeCard({super.key, this.embedded = false});
 
   @override
   Widget build(BuildContext context) {
@@ -18,10 +20,9 @@ class StorageModeCard extends StatelessWidget {
       listenable: controller,
       builder: (context, _) {
         final currentMode = controller.storageMode;
-        return VeCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+        final content = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
           Row(
             children: [
               Container(
@@ -110,8 +111,8 @@ class StorageModeCard extends StatelessWidget {
             ],
           ),
         ],
-      ),
-    );
+      );
+        return embedded ? Padding(padding: const EdgeInsets.all(16), child: content) : VeCard(child: content);
       },
     );
   }

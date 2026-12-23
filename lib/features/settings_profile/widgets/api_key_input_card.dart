@@ -7,11 +7,13 @@ import 'package:food_tracker/core/ui/components/ve_card.dart';
 class ApiKeyInputCard extends StatefulWidget {
   final String? currentApiKey;
   final ValueChanged<String> onSaveApiKey;
+  final bool embedded;
 
   const ApiKeyInputCard({
     super.key,
     required this.currentApiKey,
     required this.onSaveApiKey,
+    this.embedded = false,
   });
 
   @override
@@ -47,24 +49,27 @@ class _ApiKeyInputCardState extends State<ApiKeyInputCard> {
     final l10n = AppLocalizations.of(context);
     final hasKey = widget.currentApiKey != null && widget.currentApiKey!.isNotEmpty;
 
-    return VeCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
           Row(
             children: [
               const Icon(Icons.key_outlined, size: 20, color: AppColors.primary),
               const SizedBox(width: 8),
-              Text(
-                l10n.geminiApiKeyHeader,
-                style: AppTypography.body(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1.0,
-                  color: AppColors.textSecondary(context),
+              Expanded(
+                child: Text(
+                  l10n.geminiApiKeyHeader,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.body(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.0,
+                    color: AppColors.textSecondary(context),
+                  ),
                 ),
               ),
-              const Spacer(),
+              const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
@@ -111,37 +116,43 @@ class _ApiKeyInputCardState extends State<ApiKeyInputCard> {
             ),
           ),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              if (hasKey)
-                OutlinedButton(
-                  onPressed: () {
-                    _controller.clear();
-                    widget.onSaveApiKey('');
-                  },
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.primaryLight,
-                    side: const BorderSide(color: AppColors.primaryLight),
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (hasKey)
+                  OutlinedButton(
+                    onPressed: () {
+                      _controller.clear();
+                      widget.onSaveApiKey('');
+                    },
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.primaryLight,
+                      side: const BorderSide(color: AppColors.primaryLight),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    ),
+                    child: Text(l10n.delete, style: AppTypography.body(fontWeight: FontWeight.w600)),
+                  ),
+                ElevatedButton.icon(
+                  onPressed: () => widget.onSaveApiKey(_controller.text),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
-                  child: Text(l10n.delete, style: AppTypography.body(fontWeight: FontWeight.w600)),
+                  icon: const Icon(Icons.check, size: 16),
+                  label: Text(l10n.saveKeyAction, style: AppTypography.body(fontWeight: FontWeight.w700)),
                 ),
-              const Spacer(),
-              ElevatedButton.icon(
-                onPressed: () => widget.onSaveApiKey(_controller.text),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                ),
-                icon: const Icon(Icons.check, size: 16),
-                label: Text(l10n.saveKeyAction, style: AppTypography.body(fontWeight: FontWeight.w700)),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
-      ),
-    );
+      );
+    return widget.embedded ? Padding(padding: const EdgeInsets.all(16), child: content) : VeCard(child: content);
   }
 }
