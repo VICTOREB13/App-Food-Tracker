@@ -3,13 +3,13 @@ title: Sistema de Diseño
 tipo: design_system
 proyecto: App_Food_Tracker
 estado: activo
-fecha: 2026-12-22
+fecha: 2026-12-23
 tags: [proyecto, design-system, tokens, componentes, vsa, accesibilidad]
 ---
 
 # Sistema de Diseño
 
-Sistema visual de Victor Engineer - Food Tracker para móvil, escritorio y web. Los tokens se definen en `lib/core/services/theme/theme_manager.dart` (`ThemeManager`, `AppColors`, `AppTheme`), `lib/core/services/theme/app_typography.dart` (`AppTypography`) y `lib/core/services/theme/meal_accent_palette.dart` (`MealAccentPalette`, `MealAccentStyle`), y los componentes viven en la arquitectura Vertical Slice: primitivas compartidas en `lib/core/ui/components/` y widgets específicos en `lib/features/<slice>/widgets/`.
+Sistema visual de Victor Engineer - Food Tracker para móvil, escritorio y web. Los tokens se definen en `lib/core/services/theme/theme_manager.dart` (`ThemeManager`, `AppColors`), `lib/core/services/theme/app_theme_data.dart` (`AppTheme`), `lib/core/services/theme/app_typography.dart` (`AppTypography`) y `lib/core/services/theme/meal_accent_palette.dart` (`MealAccentPalette`, `MealAccentStyle`), y los componentes viven en la arquitectura Vertical Slice: primitivas compartidas en `lib/core/ui/components/` y widgets específicos en `lib/features/<slice>/widgets/`.
 
 Documentos relacionados: [Visión general](../project_overview.md) · [Arquitectura](./architecture.md) · [Especificación de API y datos](./api_spec.md).
 
@@ -17,9 +17,9 @@ Documentos relacionados: [Visión general](../project_overview.md) · [Arquitect
 
 ### Modos y persistencia
 
-`ThemeManager` es un `ChangeNotifier` singleton con `ThemeMode.dark` como valor inicial. Persiste la preferencia en `SharedPreferences` bajo la clave `preferred_theme_mode` con los valores `dark` (por defecto), `light` y `system`; expone `loadTheme()`, `setThemeMode(mode)` y `toggleTheme()`. `AppColors.isDark(context)` consulta `Theme.of(context).brightness` para resolver todos los colores dependientes del tema.
+`ThemeManager` es un `ChangeNotifier` singleton con `ThemeMode.dark` como valor inicial. Persiste la preferencia en `SharedPreferences` bajo la clave `preferred_theme_mode` con los valores `dark` (por defecto), `light` y `system`; expone `loadTheme()`, `setThemeMode(mode)`, `toggleTheme()` e `isEffectiveDark(context)` (respeta `ThemeMode.system`). `AppColors.isDark(context)` consulta `Theme.of(context).brightness` para resolver todos los colores dependientes del tema.
 
-### Paleta base (oscuro / claro)
+### Paleta base (oscuro / claro, WCAG AA >= 4.5:1)
 
 | Token | Oscuro | Claro | Uso |
 | --- | --- | --- | --- |
@@ -28,8 +28,19 @@ Documentos relacionados: [Visión general](../project_overview.md) · [Arquitect
 | `AppColors.surfaceSubtle(context)` | `#18181B` | `#F4F4F5` | Superficies elevadas, snackbars y fondos de contraste |
 | `AppColors.border(context)` | `#27272A` | `#E4E4E7` | Bordes de 1 px y divisores |
 | `AppColors.textPrimary(context)` | `#FAFAFA` | `#09090B` | Títulos y cuerpo principal |
-| `AppColors.textSecondary(context)` | `#A1A1AA` | `#71717A` | Texto de apoyo y etiquetas |
-| `AppColors.textMuted(context)` | `#71717A` | `#A1A1AA` | Metadatos y texto terciario |
+| `AppColors.textSecondary(context)` | `#A1A1AA` | `#52525B` | Texto de apoyo y etiquetas |
+| `AppColors.textMuted(context)` | `#94949E` | `#52525B` | Metadatos y texto terciario |
+
+### Superficies semánticas IA (familia lavanda)
+
+| Token | Oscuro | Claro | Uso |
+| --- | --- | --- | --- |
+| `AppColors.aiAccent` | `#8B5CF6` | `#8B5CF6` | Acento principal de funciones IA |
+| `AppColors.aiSurface(context)` | `#1E1B2E` | `#F5F3FF` | Fondo de tarjetas `VeAiInsightCard` y hojas IA |
+| `AppColors.aiBorder(context)` | `#3B2F63` | `#DDD6FE` | Borde de 1 px para bloques IA |
+| `AppColors.aiText(context)` | `#C4B5FD` | `#5B21B6` | Etiquetas y encabezados IA con contraste WCAG AA |
+
+`AppColors.textForAccent(context, accent)` devuelve el tono oscurecido en modo claro para asegurar legibilidad WCAG AA sobre fondos claros (`#047857`, `#B45309`, `#0369A1`, `#0E7490`, `#C2410C`, `#B91C1C`, `#6D28D9`).
 
 ### Colores de marca y semántica nutricional
 
@@ -109,6 +120,8 @@ Definidos en `lib/core/services/theme/meal_accent_palette.dart` mediante `MealAc
 
 | Archivo | Componente | Rol |
 | --- | --- | --- |
+| `lib/core/ui/components/ve_ai_insight_card.dart` | Tarjeta IA lavanda | Contenedor semántico con `aiSurface`, `aiBorder` y `aiText` para respuestas del asesor y bloques inteligentes. |
+| `lib/core/ui/components/ve_floating_bottom_dock.dart` | Dock flotante inferior | Navegación de 4 pestañas con `ClipRRect`, `BackdropFilter`, objetivos >= 48 dp y `Semantics`. |
 | `lib/core/ui/components/ve_card.dart` | Superficie de tarjeta | Contenedor base con padding de 16 px, radio `AppColors.cardRadius` (22 px), borde de 1 px en `AppColors.border`, sombra sutil en modo claro controlable con `enableShadow` (`boxShadow: null` en modo oscuro) y ripple carmesí cuando recibe `onTap`. |
 | `lib/core/ui/components/ve_app_bar.dart` | Barra superior | Encabezado con título, subtítulo opcional, `VeLogo` opcional, acciones y fondo del scaffold. |
 | `lib/core/ui/components/ve_bounceable.dart` | Envoltorio táctil | Feedback de escala al presionar (`scaleFactor` 0.96, 110 ms, `Curves.easeInOut`). |
@@ -124,8 +137,8 @@ Definidos en `lib/core/services/theme/meal_accent_palette.dart` mediante `MealAc
 
 **Dashboard (`lib/features/dashboard/`)**
 
-- Vistas y control: `dashboard.view.dart`, `dashboard_header.view.dart`, `dashboard_bento_grid.view.dart`, `dashboard.controller.dart`.
-- Widgets: `widgets/calories_hero_ring.dart` (anillo principal de calorías con porcentaje tabular), `widgets/daily_calorie_summary_card.dart`, `widgets/stacked_macro_bar.dart` (barra horizontal multi-segmentada de 8 dp con distribución calórica proporcional de macros y píldoras porcentuales tabulares), `widgets/macro_bento_card.dart`, `widgets/meal_section_card.dart` (cabecera con icono y acento de `MealAccentPalette`, sin divisores redundantes), `widgets/meal_tile_card.dart` (tarjeta compacta con franja lateral de acento de 4 dp, miniatura o icono de respaldo de 52 × 52 dp y línea unificada de macros `kcal · P · C · G/F`), `widgets/dashboard_fab_menu.dart` (menú `+`: foto con IA, galería, voz, video multiángulo `Multi-Angle`/`Multi-Angulo`, código de barras, registro manual, comida rápida, agua rápida y recomendación «¿Qué comer?»), `widgets/week_calendar_strip.dart` (tira semanal con sombra sutil en modo claro, números de día tabulares y punto indicador `5 × 5 dp`), `widgets/streak_badge.dart`, `widgets/date_selector_bar.dart`, `widgets/fasting_window_bento_card.dart`, `widgets/what_to_eat_banner_card.dart`, `widgets/voice_meal_recording_dialog.dart`, `widgets/quick_meal_dialog.dart`, `widgets/analysis_progress_banner.dart`, `widgets/api_key_prompt_dialog.dart`.
+- Vistas y control: `app_shell.view.dart` (contenedor principal con `IndexedStack` perezoso y `VeFloatingBottomDock`), `dashboard.view.dart`, `dashboard_header.view.dart`, `dashboard_bento_grid.view.dart`, `dashboard.controller.dart`.
+- Widgets: `widgets/calories_hero_ring.dart` (anillo principal de calorías con porcentaje tabular), `widgets/daily_calorie_summary_card.dart`, `widgets/stacked_macro_bar.dart` (barra horizontal multi-segmentada de 8 dp con distribución calórica proporcional de macros y píldoras porcentuales tabulares), `widgets/macro_bento_card.dart`, `widgets/meal_section_card.dart` (cabecera con icono y acento de `MealAccentPalette`, sin divisores redundantes), `widgets/meal_tile_card.dart` (tarjeta compacta con franja lateral de acento de 4 dp, miniatura o icono de respaldo de 52 × 52 dp y línea unificada de macros `kcal · P · C · G/F`), `widgets/dashboard_fab_menu.dart` (menú `+`: foto con IA, galería, voz, video multiángulo `Multi-Angle`/`Multi-Angulo`, código de barras, registro manual, comida rápida, agua rápida y recomendación «¿Qué comer?»), `widgets/week_calendar_strip.dart` (tira semanal con sombra sutil en modo claro, números de día tabulares y punto indicador `5 × 5 dp`), `widgets/streak_badge.dart`, `widgets/date_selector_bar.dart`, `widgets/fasting_window_bento_card.dart`, `widgets/what_to_eat_banner_card.dart`, `widgets/voice_meal_recording_dialog.dart`, `widgets/voice/wavelogs_bottom_sheet.dart` (`wavelogs_sheet_sections.dart`, `waveform_painter.dart`, `voice_meal_analyzer.dart`), `widgets/quick_meal_dialog.dart`, `widgets/analysis_progress_banner.dart`, `widgets/analysis/dynamic_island_banner.dart` (LED pulsante envuelto en `RepaintBoundary`), `widgets/analysis/analysis_banner_actions.dart`, `widgets/api_key_prompt_dialog.dart`.
 - Recomendaciones (`widgets/recommendations/`): `what_to_eat_sheet.dart`, `recommendation_sheet_header.dart`, `recommendation_dish_card.dart`, `recommendation_diagnostic_card.dart`, `recommendation_budget_summary.dart`, `category_selector_bar.dart`, `ai_diet_pattern_sheet.dart`.
 
 **Registro de comidas (`lib/features/food_entry/`)**
@@ -140,19 +153,19 @@ Definidos en `lib/core/services/theme/meal_accent_palette.dart` mediante `MealAc
 
 **Ajustes, perfil y onboarding (`lib/features/settings_profile/`)**
 
-- Vistas y control: `settings_profile.view.dart`, `user_profile.view.dart`, `onboarding.view.dart`, `settings_profile.controller.dart`.
-- Ajustes (`widgets/`): `gemini_model_selector_card.dart`, `model_picker_bottom_sheet.dart`, `usda_api_key_card.dart`, `api_key_input_card.dart`, `daily_goals_card.dart`, `database_maintenance_card.dart`, `backup_card.dart`, `app_update_card.dart`, `in_app_update_dialog.dart`, `json_file_picker_dialog.dart`, `language_selector_card.dart`, `photo_pruning_card.dart`, `storage_mode_card.dart`, `settings_navigation_card.dart`.
-- Onboarding (`widgets/onboarding/`): `onboarding_welcome_step.dart`, `onboarding_goal_step.dart`, `onboarding_biometrics_step.dart`, `onboarding_activity_step.dart`, `onboarding_bottom_nav.dart`.
+- Vistas y control: `settings_profile.view.dart` (organizado en 3 grupos estilo iOS mediante `SettingsGroupCard` y `SettingsRowTile`), `changelog_timeline.view.dart` (línea de tiempo de versiones desde GitHub Releases), `user_profile.view.dart`, `onboarding.view.dart`, `settings_profile.controller.dart`.
+- Ajustes (`widgets/`): `settings_group_card.dart`, `settings_row_tile.dart`, `ai_provider_selector_card.dart` (Gemini, OpenRouter, OpenCode Go y OpenCode API), `gemini_model_selector_card.dart`, `model_picker_bottom_sheet.dart`, `usda_api_key_card.dart`, `api_key_input_card.dart`, `daily_goals_card.dart`, `database_maintenance_card.dart`, `backup_card.dart`, `app_update_card.dart`, `in_app_update_dialog.dart`, `changelog_sections_view.dart`, `changelog_timeline_tile.dart`, `json_file_picker_dialog.dart`, `language_selector_card.dart`, `photo_pruning_card.dart`, `storage_mode_card.dart`, `settings_navigation_card.dart`.
+- Onboarding (`widgets/onboarding/`): `onboarding_stories_bar.dart`, `onboarding_trust_seals.dart`, `onboarding_permissions_step.dart`, `biometric_wheel_picker.dart`, `onboarding_welcome_step.dart`, `onboarding_goal_step.dart`, `onboarding_biometrics_step.dart`, `onboarding_activity_step.dart`, `onboarding_bottom_nav.dart`.
 - Perfil (`widgets/profile/`): `biometric_inputs_card.dart`, `activity_goal_selector_card.dart`, `metabolic_summary_bento_card.dart`, `metabolic_stat_tile.dart`, `master_prompt_bento_trigger.dart`, `master_prompt_bottom_sheet.dart`, `body_goal_option_tile.dart`, `activity_level_option_tile.dart`.
 
 **Despensa (`lib/features/pantry_inventory/`)**
 
 - Vistas y control: `pantry_inventory.view.dart`, `pantry_inventory.controller.dart`.
-- Widgets: `widgets/pantry_item_editor_dialog.dart`, `widgets/pantry_consumption_dialog.dart`.
+- Widgets: `widgets/pantry_item_tile.dart`, `widgets/pantry_item_editor_dialog.dart`, `widgets/pantry_consumption_dialog.dart`.
 
 **Ayuno intermitente (`lib/features/fasting_tracker/`)**
 
-- Vistas y control: `fasting_tracker.view.dart`, `fasting_tracker.controller.dart`; widgets: `widgets/fasting_ticks_dial.dart` (dial radial de 24 marcas con `CustomPainter` `FastingTicksPainter`, arco interior de progreso e icono central); el resumen diario se presenta en el Dashboard mediante `widgets/fasting_window_bento_card.dart`.
+- Vistas y control: `fasting_tracker.view.dart`, `fasting_tracker.controller.dart`; widgets: `widgets/fasting_ticks_dial.dart` (dial radial de 24 marcas con `CustomPainter` `FastingTicksPainter`, arco interior de progreso e icono central) y `widgets/fasting_session_dialogs.dart`; el resumen diario se presenta en el Dashboard mediante `widgets/fasting_window_bento_card.dart`.
 
 **Respaldo (`lib/features/data_backup/`)**
 
