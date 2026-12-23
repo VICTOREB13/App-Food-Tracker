@@ -1,6 +1,9 @@
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:food_tracker/features/data_backup/services/backup_normalizer.dart';
+import 'package:food_tracker/features/fasting_tracker/models/fasting_log.dart';
+import 'package:food_tracker/features/food_entry/models/calibrated_dishware.dart';
+import 'package:food_tracker/features/food_entry/models/meal_template.dart';
 
 void main() {
   group('BackupNormalizer Tests', () {
@@ -260,6 +263,157 @@ void main() {
       const danglingCommaJson = '{"meals": [{"name": "Avena", "calories": 200.0}, ';
       final normalized2 = BackupNormalizer.decodeAndNormalize(danglingCommaJson);
       expect((normalized2['meals'] as List).first['name'], equals('Avena'));
+    });
+
+    test('normaliza meal_images (EN/ES/camelCase) y distingue presencia vs omisión v1/v2', () {
+      final v1 = BackupNormalizer.decodeAndNormalize('[{"name": "Pan"}]');
+      expect(v1.containsKey('meal_images'), isFalse);
+
+      final v2 = BackupNormalizer.decodeAndNormalize('{"meals": [{"name": "Pan"}]}');
+      expect(v2.containsKey('meal_images'), isFalse);
+      expect(v2['schema_version'], equals(2));
+
+      final v3Empty = BackupNormalizer.decodeAndNormalize('{"meals": [], "meal_images": []}');
+      expect(v3Empty.containsKey('meal_images'), isTrue);
+      expect(v3Empty['schema_version'], equals(3));
+
+      final v3Es = BackupNormalizer.decodeAndNormalize(json.encode({
+        'imagenes_comidas': [
+          {
+            'id': '  ',
+            'id_comida': 'm1',
+            'ruta': '/img/top.jpg',
+            'orden': '2',
+            'angulo': 'top',
+          }
+        ],
+      }));
+      expect(v3Es['schema_version'], equals(3));
+      final imgEs = (v3Es['meal_images'] as List).first as Map<String, dynamic>;
+      expect(imgEs['id'], isNull);
+      expect(imgEs['meal_id'], equals('m1'));
+      expect(imgEs['image_path'], equals('/img/top.jpg'));
+      expect(imgEs['sort_order'], equals(2));
+      expect(imgEs['angle_label'], equals('top'));
+
+      final v3Camel = BackupNormalizer.decodeAndNormalize(json.encode({
+        'mealImages': [
+          {'id': 'img-c', 'mealId': 'm2', 'imagePath': '/img/side.jpg', 'sortOrder': 1, 'angleLabel': 'side'}
+        ],
+      }));
+      final imgCamel = (v3Camel['meal_images'] as List).first as Map<String, dynamic>;
+      expect(imgCamel['id'], equals('img-c'));
+      expect(imgCamel['meal_id'], equals('m2'));
+      expect(imgCamel['image_path'], equals('/img/side.jpg'));
+      expect(imgCamel['sort_order'], equals(1));
+      expect(imgCamel['angle_label'], equals('side'));
+    });
+
+    test('normaliza fasting_logs, calibrated_dishware y meal_templates en español e inglés', () {
+      final payload = BackupNormalizer.decodeAndNormalize(json.encode({
+        'ayuno': [
+          {
+            'id': 'f1',
+            'inicio': '2026-10-01T20:00:00.000',
+            'horas_objetivo': 18,
+            'fin': '',
+            'activo': 'true',
+            'notas': 'Ayuno 18/6',
+          }
+        ],
+        'vajilla': [
+          {
+            'id': 'd1',
+            'nombre': 'Bowl cerámico',
+            'diametro_cm': 20.5,
+            'profundidad_cm': 6.0,
+            'forma': 'bowl',
+            'por_defecto': true,
+          }
+        ],
+        'plantillas': [
+          {
+            'id': 't1',
+            'nombre': 'Desayuno Proteico',
+            'tipo_comida': 'Desayuno',
+            'calorias': 520,
+            'proteinas': 38,
+            'carbos': 45,
+            'grasa': 18,
+            'items_json': '',
+            'ingredientes': [
+              {'name': 'Huevo', 'estimated_grams': 100, 'calories': 155, 'protein': 13, 'carbs': 1, 'fat': 11}
+            ],
+          }
+        ],
+      }));
+
+      final fast = (payload['fasting_logs'] as List).first as Map<String, dynamic>;
+      expect(fast['is_active'], equals(1));
+      expect(fast['end_time'], isNull);
+      expect(fast['target_hours'], equals(18));
+      expect(fast['notes'], equals('Ayuno 18/6'));
+
+      final dish = (payload['calibrated_dishware'] as List).first as Map<String, dynamic>;
+      expect(dish['name'], equals('Bowl cerámico'));
+      expect(dish['diameter_cm'], equals(20.5));
+      expect(dish['depth_cm'], equals(6.0));
+      expect(dish['shape'], equals('bowl'));
+      expect(dish['is_default'], equals(1));
+
+      final tpl = (payload['meal_templates'] as List).first as Map<String, dynamic>;
+      expect(tpl['name'], equals('Desayuno Proteico'));
+      expect(tpl['meal_type'], equals('Desayuno'));
+      expect(tpl['protein'], equals(38));
+      expect(tpl['items_json'], isA<String>());
+      final items = json.decode(tpl['items_json'] as String) as List;
+      expect(items, hasLength(1));
+      expect((items.first as Map)['name'], equals('Huevo'));
+    });
+
+    test('no filtra alias camelCase/legacy que sobreescriban campos canónicos en los modelos', () {
+      final normalized = BackupNormalizer.decodeAndNormalize(json.encode({
+        'meal_images': [
+          {'id': '  ', 'mealId': 'm1', 'imagePath': '/a.jpg', 'sortOrder': '2', 'angleLabel': 'top'}
+        ],
+        'fasting_logs': [
+          {'id': 'f-alias', 'start_time': '2026-12-01T20:00:00.000', 'endTime': '', 'is_active': 0, 'isActive': true}
+        ],
+        'calibrated_dishware': [
+          {'id': 'd-alias', 'name': 'Plato', 'diameter_cm': 24, 'is_default': 0, 'isDefault': true}
+        ],
+        'meal_templates': [
+          {
+            'id': 't-alias',
+            'name': 'Plantilla',
+            'items': [],
+            'items_json': '[{"name":"Avena","estimated_grams":50,"calories":190,"protein":7,"carbs":33,"fat":3}]',
+          }
+        ],
+      }));
+
+      final img = (normalized['meal_images'] as List).first as Map<String, dynamic>;
+      expect(img.containsKey('mealId'), isFalse);
+      expect(img.containsKey('imagePath'), isFalse);
+      expect(img.containsKey('sortOrder'), isFalse);
+      expect(img.containsKey('angleLabel'), isFalse);
+
+      final fastMap = (normalized['fasting_logs'] as List).first as Map<String, dynamic>;
+      expect(fastMap.containsKey('endTime'), isFalse);
+      expect(fastMap.containsKey('isActive'), isFalse);
+      final fast = FastingLog.fromMap(fastMap);
+      expect(fast.endTime, isNull);
+      expect(fast.isActive, isFalse);
+
+      final dishMap = (normalized['calibrated_dishware'] as List).first as Map<String, dynamic>;
+      expect(dishMap.containsKey('isDefault'), isFalse);
+      expect(CalibratedDishware.fromMap(dishMap).isDefault, isFalse);
+
+      final tplMap = (normalized['meal_templates'] as List).first as Map<String, dynamic>;
+      expect(tplMap.containsKey('items'), isFalse);
+      final tpl = MealTemplate.fromMap(tplMap);
+      expect(tpl.items, hasLength(1));
+      expect(tpl.items.first.name, equals('Avena'));
     });
   });
 }

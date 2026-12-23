@@ -23,6 +23,8 @@ enum BackupOperationType {
 /// Metadata summary of a backup file or exported snapshot.
 @immutable
 class BackupMetadata {
+  static const Object _sentinel = Object();
+
   final String path;
   final String filename;
   final int sizeBytes;
@@ -31,6 +33,10 @@ class BackupMetadata {
   final int pantryCount;
   final int weightLogsCount;
   final bool hasUserProfile;
+  final int mealImagesCount;
+  final int fastingLogsCount;
+  final int dishwareCount;
+  final int templatesCount;
 
   const BackupMetadata({
     required this.path,
@@ -41,10 +47,46 @@ class BackupMetadata {
     this.pantryCount = 0,
     this.weightLogsCount = 0,
     this.hasUserProfile = false,
+    this.mealImagesCount = 0,
+    this.fastingLogsCount = 0,
+    this.dishwareCount = 0,
+    this.templatesCount = 0,
   });
 
   /// Human-readable file size in Kilobytes.
   String get fileSizeKb => (sizeBytes / 1024).toStringAsFixed(1);
+
+  BackupMetadata copyWith({
+    String? path,
+    String? filename,
+    int? sizeBytes,
+    Object? exportDate = _sentinel,
+    int? mealsCount,
+    int? pantryCount,
+    int? weightLogsCount,
+    bool? hasUserProfile,
+    int? mealImagesCount,
+    int? fastingLogsCount,
+    int? dishwareCount,
+    int? templatesCount,
+  }) {
+    return BackupMetadata(
+      path: path ?? this.path,
+      filename: filename ?? this.filename,
+      sizeBytes: sizeBytes ?? this.sizeBytes,
+      exportDate: identical(exportDate, _sentinel)
+          ? this.exportDate
+          : (exportDate as String?),
+      mealsCount: mealsCount ?? this.mealsCount,
+      pantryCount: pantryCount ?? this.pantryCount,
+      weightLogsCount: weightLogsCount ?? this.weightLogsCount,
+      hasUserProfile: hasUserProfile ?? this.hasUserProfile,
+      mealImagesCount: mealImagesCount ?? this.mealImagesCount,
+      fastingLogsCount: fastingLogsCount ?? this.fastingLogsCount,
+      dishwareCount: dishwareCount ?? this.dishwareCount,
+      templatesCount: templatesCount ?? this.templatesCount,
+    );
+  }
 
   factory BackupMetadata.fromMap(Map<String, dynamic> map) {
     return BackupMetadata(
@@ -56,19 +98,27 @@ class BackupMetadata {
       pantryCount: (map['pantry_count'] as num?)?.toInt() ?? 0,
       weightLogsCount: (map['weight_logs_count'] as num?)?.toInt() ?? 0,
       hasUserProfile: (map['has_user_profile'] as bool?) ?? false,
+      mealImagesCount: (map['meal_images_count'] as num?)?.toInt() ?? 0,
+      fastingLogsCount: (map['fasting_logs_count'] as num?)?.toInt() ?? 0,
+      dishwareCount: (map['calibrated_dishware_count'] as num?)?.toInt() ?? 0,
+      templatesCount: (map['meal_templates_count'] as num?)?.toInt() ?? 0,
     );
   }
 
   Map<String, dynamic> toMap() => {
-    'path': path,
-    'filename': filename,
-    'size_bytes': sizeBytes,
-    'export_date': exportDate,
-    'meals_count': mealsCount,
-    'pantry_count': pantryCount,
-    'weight_logs_count': weightLogsCount,
-    'has_user_profile': hasUserProfile,
-  };
+        'path': path,
+        'filename': filename,
+        'size_bytes': sizeBytes,
+        'export_date': exportDate,
+        'meals_count': mealsCount,
+        'pantry_count': pantryCount,
+        'weight_logs_count': weightLogsCount,
+        'has_user_profile': hasUserProfile,
+        'meal_images_count': mealImagesCount,
+        'fasting_logs_count': fastingLogsCount,
+        'calibrated_dishware_count': dishwareCount,
+        'meal_templates_count': templatesCount,
+      };
 
   @override
   bool operator ==(Object other) =>
@@ -82,7 +132,11 @@ class BackupMetadata {
           mealsCount == other.mealsCount &&
           pantryCount == other.pantryCount &&
           weightLogsCount == other.weightLogsCount &&
-          hasUserProfile == other.hasUserProfile;
+          hasUserProfile == other.hasUserProfile &&
+          mealImagesCount == other.mealImagesCount &&
+          fastingLogsCount == other.fastingLogsCount &&
+          dishwareCount == other.dishwareCount &&
+          templatesCount == other.templatesCount;
 
   @override
   int get hashCode => Object.hash(
@@ -94,6 +148,10 @@ class BackupMetadata {
         pantryCount,
         weightLogsCount,
         hasUserProfile,
+        mealImagesCount,
+        fastingLogsCount,
+        dishwareCount,
+        templatesCount,
       );
 }
 

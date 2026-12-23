@@ -112,6 +112,10 @@ void main() {
         'pantry_count': 5,
         'weight_logs_count': 3,
         'has_user_profile': true,
+        'meal_images_count': 4,
+        'fasting_logs_count': 2,
+        'calibrated_dishware_count': 3,
+        'meal_templates_count': 6,
       };
 
       final meta = BackupMetadata.fromMap(map);
@@ -122,18 +126,37 @@ void main() {
       expect(meta.pantryCount, equals(5));
       expect(meta.weightLogsCount, equals(3));
       expect(meta.hasUserProfile, isTrue);
+      expect(meta.mealImagesCount, equals(4));
+      expect(meta.fastingLogsCount, equals(2));
+      expect(meta.dishwareCount, equals(3));
+      expect(meta.templatesCount, equals(6));
       expect(meta.fileSizeKb, equals('4.0'));
 
       expect(meta.toMap(), equals(map));
     });
 
-    test('fromMap defaults missing fields safely', () {
+    test('fromMap defaults missing fields safely and copyWith supports sentinel clear', () {
       final meta = BackupMetadata.fromMap(const {});
       expect(meta.path, isEmpty);
       expect(meta.filename, isEmpty);
       expect(meta.sizeBytes, equals(0));
       expect(meta.mealsCount, equals(0));
       expect(meta.hasUserProfile, isFalse);
+      expect(meta.mealImagesCount, equals(0));
+      expect(meta.fastingLogsCount, equals(0));
+      expect(meta.dishwareCount, equals(0));
+      expect(meta.templatesCount, equals(0));
+
+      final updated = meta.copyWith(exportDate: '2026-12-01T10:00:00Z', mealImagesCount: 2, templatesCount: 1);
+      expect(updated.exportDate, equals('2026-12-01T10:00:00Z'));
+      expect(updated.mealImagesCount, equals(2));
+      expect(updated.templatesCount, equals(1));
+      expect(updated, isNot(equals(meta)));
+      final cleared = updated.copyWith(exportDate: null);
+      expect(cleared.exportDate, isNull);
+      expect(cleared.mealImagesCount, equals(2));
+      expect(cleared.copyWith(), equals(cleared));
+      expect(cleared.copyWith().hashCode, equals(cleared.hashCode));
     });
   });
 

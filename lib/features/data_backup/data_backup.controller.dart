@@ -7,15 +7,10 @@ import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
-import 'package:sqflite/sqflite.dart';
-import 'package:food_tracker/core/database/daos/database_schema.dart';
 import 'package:food_tracker/core/di/service_locator.dart';
 import 'package:food_tracker/core/ports/database_port.dart';
-import 'package:food_tracker/features/food_entry/models/meal.dart';
-import 'package:food_tracker/features/pantry_inventory/models/pantry_item.dart';
-import 'package:food_tracker/features/settings_profile/models/user_profile.dart';
-import 'package:food_tracker/features/biometrics_weight/models/weight_log.dart';
 import 'package:food_tracker/features/data_backup/services/backup_normalizer.dart';
+import 'package:food_tracker/features/data_backup/services/backup_snapshot_helper.dart';
 import 'package:food_tracker/core/database/database_service.dart';
 import 'data_backup.model.dart';
 
@@ -78,27 +73,10 @@ class DataBackupController extends ChangeNotifier {
     return backupDir;
   }
 
-  /// Exports full database snapshot to an indented JSON string.
+  /// Exports full schema v3 database snapshot (all 8 tables) to indented JSON.
   Future<String> exportToJsonString() async {
-    final meals = await _db.getAllMeals();
-    final pantry = await _db.getPantryItems();
-    final weightLogs = await _db.getAllWeightLogs();
-    final userProfile = await _db.getUserProfile();
-
-    final exportData = {
-      'app': 'Victor Engineer Food Tracker',
-      'version': '2.0.0',
-      'schema_version': 2,
-      'export_date': DateTime.now().toIso8601String(),
-      'meals_count': meals.length,
-      'pantry_count': pantry.length,
-      'weight_logs_count': weightLogs.length,
-      'has_user_profile': userProfile != null,
-      'meals': meals.map((m) => m.toJson()).toList(),
-      'pantry_items': pantry.map((p) => p.toJson()).toList(),
-      'weight_logs': weightLogs.map((w) => w.toJson()).toList(),
-      'user_profile': userProfile?.toJson(),
-    };
+    final db = await _db.database;
+    final exportData = await BackupSnapshotHelper.buildExportSnapshot(db);
     return const JsonEncoder.withIndent('  ').convert(exportData);
   }
 
@@ -139,6 +117,10 @@ class DataBackupController extends ChangeNotifier {
       pantryCount: (normalized['pantry_items'] as List?)?.length ?? 0,
       weightLogsCount: (normalized['weight_logs'] as List?)?.length ?? 0,
       hasUserProfile: normalized['user_profile'] != null,
+      mealImagesCount: (normalized['meal_images'] as List?)?.length ?? 0,
+      fastingLogsCount: (normalized['fasting_logs'] as List?)?.length ?? 0,
+      dishwareCount: (normalized['calibrated_dishware'] as List?)?.length ?? 0,
+      templatesCount: (normalized['meal_templates'] as List?)?.length ?? 0,
     );
 
     _state = _state.copyWith(selectedFile: file, metadata: metadata);
@@ -187,61 +169,7 @@ class DataBackupController extends ChangeNotifier {
       final raw = file != null ? await file.readAsString() : (jsonContent ?? '');
       final normalized = await Isolate.run(() => BackupNormalizer.decodeAndNormalize(raw));
       final db = await _db.database;
-      int importedMeals = 0, importedPantry = 0, importedWeightLogs = 0, importedUserProfile = 0;
-
-      await db.transaction((txn) async {
-        final mealCols = await DatabaseSchema.getTableColumns(db, txn, 'meals');
-        final mealImgCols = await DatabaseSchema.getTableColumns(db, txn, 'meal_images');
-        final meals = normalized['meals'];
-        final parsedMeals = meals is List
-            ? [for (final item in meals.whereType<Map>()) Meal.fromJson(Map<String, dynamic>.from(item))]
-            : const <Meal>[];
-        final preservedImages = <Map<String, dynamic>>[];
-        if (mealImgCols.isNotEmpty && parsedMeals.isNotEmpty) {
-          final ids = parsedMeals.map((m) => m.id).toList();
-          for (var i = 0; i < ids.length; i += 500) {
-            final chunk = ids.sublist(i, i + 500 > ids.length ? ids.length : i + 500);
-            final ph = List.filled(chunk.length, '?').join(',');
-            final rows = await txn.query('meal_images', where: 'meal_id IN ($ph)', whereArgs: chunk);
-            for (final r in rows) { preservedImages.add(Map<String, dynamic>.from(r)); }
-          }
-        }
-        final batch = txn.batch();
-        for (final meal in parsedMeals) {
-          final mMap = meal.toSqliteMap();
-          if (mealCols.isNotEmpty) mMap.removeWhere((k, _) => !mealCols.contains(k));
-          batch.insert('meals', mMap, conflictAlgorithm: ConflictAlgorithm.replace);
-          importedMeals++;
-        }
-        for (final img in preservedImages) {
-          batch.insert('meal_images', img, conflictAlgorithm: ConflictAlgorithm.replace);
-        }
-        final pantry = normalized['pantry_items'];
-        if (pantry is List) {
-          for (final item in pantry.whereType<Map>()) {
-            batch.insert('pantry_items', PantryItem.fromJson(Map<String, dynamic>.from(item)).toSqliteMap(), conflictAlgorithm: ConflictAlgorithm.replace);
-            importedPantry++;
-          }
-        }
-        final weightLogs = normalized['weight_logs'];
-        if (weightLogs is List) {
-          for (final item in weightLogs.whereType<Map>()) {
-            batch.insert('weight_logs', WeightLog.fromJson(Map<String, dynamic>.from(item)).toSqliteMap(), conflictAlgorithm: ConflictAlgorithm.replace);
-            importedWeightLogs++;
-          }
-        }
-        final userProfile = normalized['user_profile'];
-        if (userProfile is Map) {
-          batch.insert('user_profile', UserProfile.fromJson(Map<String, dynamic>.from(userProfile)).toSqliteMap(), conflictAlgorithm: ConflictAlgorithm.replace);
-          importedUserProfile = 1;
-        }
-        await batch.commit(noResult: true);
-      });
-
-      final result = {
-        'imported_meals': importedMeals, 'imported_pantry': importedPantry,
-        'imported_weight_logs': importedWeightLogs, 'imported_user_profile': importedUserProfile,
-      };
+      final result = await BackupSnapshotHelper.restoreSnapshot(db, normalized);
       _state = _state.copyWith(status: BackupStatus.success, restoreResult: result);
       notifyListeners();
       return result;
