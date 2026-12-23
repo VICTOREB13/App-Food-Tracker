@@ -13,22 +13,53 @@ class DishwareDao implements IDishwareDao {
   @override
   Future<int> insertDishware(CalibratedDishware dishware) async {
     final db = await _getDatabase();
-    return await db.insert(
-      'calibrated_dishware',
-      dishware.toMap(),
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    if (!dishware.isDefault) {
+      return await db.insert(
+        'calibrated_dishware',
+        dishware.toMap(),
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    }
+    return await db.transaction((txn) async {
+      await txn.update(
+        'calibrated_dishware',
+        {'is_default': 0},
+        where: 'is_default = 1 AND id != ?',
+        whereArgs: [dishware.id],
+      );
+      return await txn.insert(
+        'calibrated_dishware',
+        dishware.toMap(),
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    });
   }
 
   @override
   Future<int> updateDishware(CalibratedDishware dishware) async {
     final db = await _getDatabase();
-    return await db.update(
-      'calibrated_dishware',
-      dishware.toMap(),
-      where: 'id = ?',
-      whereArgs: [dishware.id],
-    );
+    if (!dishware.isDefault) {
+      return await db.update(
+        'calibrated_dishware',
+        dishware.toMap(),
+        where: 'id = ?',
+        whereArgs: [dishware.id],
+      );
+    }
+    return await db.transaction((txn) async {
+      await txn.update(
+        'calibrated_dishware',
+        {'is_default': 0},
+        where: 'is_default = 1 AND id != ?',
+        whereArgs: [dishware.id],
+      );
+      return await txn.update(
+        'calibrated_dishware',
+        dishware.toMap(),
+        where: 'id = ?',
+        whereArgs: [dishware.id],
+      );
+    });
   }
 
   @override

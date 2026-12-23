@@ -13,22 +13,53 @@ class FastingDao implements IFastingDao {
   @override
   Future<int> insertFastingLog(FastingLog log) async {
     final db = await _getDatabase();
-    return await db.insert(
-      'fasting_logs',
-      log.toMap(),
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    if (!log.isActive) {
+      return await db.insert(
+        'fasting_logs',
+        log.toMap(),
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    }
+    return await db.transaction((txn) async {
+      await txn.update(
+        'fasting_logs',
+        {'is_active': 0},
+        where: 'is_active = 1 AND id != ?',
+        whereArgs: [log.id],
+      );
+      return await txn.insert(
+        'fasting_logs',
+        log.toMap(),
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    });
   }
 
   @override
   Future<int> updateFastingLog(FastingLog log) async {
     final db = await _getDatabase();
-    return await db.update(
-      'fasting_logs',
-      log.toMap(),
-      where: 'id = ?',
-      whereArgs: [log.id],
-    );
+    if (!log.isActive) {
+      return await db.update(
+        'fasting_logs',
+        log.toMap(),
+        where: 'id = ?',
+        whereArgs: [log.id],
+      );
+    }
+    return await db.transaction((txn) async {
+      await txn.update(
+        'fasting_logs',
+        {'is_active': 0},
+        where: 'is_active = 1 AND id != ?',
+        whereArgs: [log.id],
+      );
+      return await txn.update(
+        'fasting_logs',
+        log.toMap(),
+        where: 'id = ?',
+        whereArgs: [log.id],
+      );
+    });
   }
 
   @override

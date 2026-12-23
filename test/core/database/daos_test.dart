@@ -27,7 +27,8 @@ void main() {
     db = await databaseFactoryFfi.openDatabase(
       inMemoryDatabasePath,
       options: OpenDatabaseOptions(
-        version: 5,
+        version: 6,
+        singleInstance: false,
         onCreate: (db, v) => DatabaseSchema.createAllTables(db),
       ),
     );

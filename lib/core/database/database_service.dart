@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:sqflite/sqflite.dart';
 
@@ -6,11 +5,13 @@ import 'package:food_tracker/core/errors/failures.dart';
 import 'package:food_tracker/core/errors/result.dart';
 import 'package:food_tracker/core/interfaces/daos_interfaces.dart';
 import 'package:food_tracker/core/interfaces/database_service_interface.dart';
+import 'package:food_tracker/core/models/daily_macro_aggregate.dart';
 import 'package:food_tracker/features/food_entry/models/meal.dart';
 import 'package:food_tracker/features/pantry_inventory/models/pantry_item.dart';
 import 'package:food_tracker/features/settings_profile/models/user_profile.dart';
 import 'package:food_tracker/features/biometrics_weight/models/weight_log.dart';
 import 'package:food_tracker/core/database/daos/database_connection_factory.dart';
+import 'package:food_tracker/core/database/daos/database_maintenance_helper.dart';
 import 'package:food_tracker/core/database/daos/dishware_dao.dart';
 import 'package:food_tracker/core/database/daos/fasting_dao.dart';
 import 'package:food_tracker/core/database/daos/meal_dao.dart';
@@ -154,6 +155,11 @@ class DatabaseService implements IDatabaseService {
   @override
   Future<List<Meal>> getMealsOlderThanWithImages(DateTime c) =>
       _mealDao.getMealsOlderThanWithImages(c);
+  Future<List<DailyMacroAggregate>> getDailyMacroAggregates(DateTime start, DateTime end) {
+    final dao = _mealDao;
+    if (dao is MealDao) return dao.getDailyMacroAggregates(start, end);
+    throw UnsupportedError('Configured IMealDao does not support SQL daily aggregates.');
+  }
 
   @override
   Future<int> insertPantryItem(PantryItem item) => _pantryDao.insertPantryItem(item);
@@ -166,6 +172,11 @@ class DatabaseService implements IDatabaseService {
       _pantryDao.getPantryItems(query: query, category: category, onlyFavorites: onlyFavorites);
   @override
   Future<String> getPantryPromptContext() => _pantryDao.getPantryPromptContext();
+  Future<String> getRelevantPantryPromptContext({String? contextHint}) {
+    final dao = _pantryDao;
+    if (dao is PantryDao) return dao.getRelevantPantryPromptContext(contextHint: contextHint);
+    return _pantryDao.getPantryPromptContext();
+  }
 
   @override
   Future<int> insertWeightLog(WeightLog log) => _weightLogDao.insertWeightLog(log);
@@ -242,48 +253,13 @@ class DatabaseService implements IDatabaseService {
       _pantryDao.getPantryItemsResult(query: query, category: category, onlyFavorites: onlyFavorites);
 
   @override
-  Future<void> executeVacuum() async {
-    final db = await database;
-    await db.execute('VACUUM;');
-  }
+  Future<void> executeVacuum() async =>
+      DatabaseMaintenanceHelper.executeVacuum(await database);
+
+  Future<bool> runQuickCheck() async =>
+      DatabaseMaintenanceHelper.runQuickCheck(await database);
 
   @override
-  Future<Map<String, dynamic>> getDatabaseStats() async {
-    final db = await database;
-    final mealsCountRes = await db.rawQuery('SELECT COUNT(*) as count FROM meals;');
-    final mealsCount = Sqflite.firstIntValue(mealsCountRes) ?? 0;
-
-    final pantryCountRes = await db.rawQuery('SELECT COUNT(*) as count FROM pantry_items;');
-    final pantryCount = Sqflite.firstIntValue(pantryCountRes) ?? 0;
-
-    int weightCount = 0;
-    try {
-      final weightCountRes = await db.rawQuery('SELECT COUNT(*) as count FROM weight_logs;');
-      weightCount = Sqflite.firstIntValue(weightCountRes) ?? 0;
-    } catch (_) {}
-
-    int profileCount = 0;
-    try {
-      final profileCountRes = await db.rawQuery('SELECT COUNT(*) as count FROM user_profile;');
-      profileCount = Sqflite.firstIntValue(profileCountRes) ?? 0;
-    } catch (_) {}
-
-    int fileSizeBytes = 0;
-    try {
-      final dbPath = await DatabaseConnectionFactory.getDatabasePath();
-      final file = File(dbPath);
-      if (await file.exists()) {
-        fileSizeBytes = await file.length();
-      }
-    } catch (_) {}
-
-    return {
-      'meals_count': mealsCount,
-      'pantry_count': pantryCount,
-      'weight_logs_count': weightCount,
-      'has_user_profile': profileCount > 0,
-      'file_size_bytes': fileSizeBytes,
-      'file_size_kb': (fileSizeBytes / 1024).toStringAsFixed(1),
-    };
-  }
+  Future<Map<String, dynamic>> getDatabaseStats() async =>
+      DatabaseMaintenanceHelper.getDatabaseStats(await database);
 }

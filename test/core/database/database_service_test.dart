@@ -19,7 +19,8 @@ void main() {
     db = await databaseFactoryFfi.openDatabase(
       inMemoryDatabasePath,
       options: OpenDatabaseOptions(
-        version: 5,
+        version: 6,
+        singleInstance: false,
         onConfigure: (db) async {
           await db.rawQuery('PRAGMA journal_mode = WAL;');
           await db.execute('PRAGMA synchronous = NORMAL;');
@@ -65,7 +66,10 @@ void main() {
       expect(indexNames, contains('idx_pantry_name'));
       expect(indexNames, contains('idx_pantry_brand'));
       expect(indexNames, contains('idx_pantry_barcode'));
+      expect(indexNames, contains('idx_pantry_search_text'));
       expect(indexNames, contains('idx_fasting_logs_active'));
+      expect(indexNames, contains('idx_fasting_logs_single_active'));
+      expect(indexNames, contains('idx_dishware_single_default'));
       expect(indexNames, contains('idx_analysis_queue_status_created'));
     });
 
@@ -160,6 +164,9 @@ void main() {
       final stats = await service.getDatabaseStats();
       expect(stats['meals_count'], equals(1));
       expect(stats['pantry_count'], equals(1));
+      expect(stats['wal_size_bytes'], isA<int>());
+      expect(stats['wal_size_kb'], isA<String>());
+      expect(stats['quick_check_ok'], isTrue);
     });
 
     test('upsertMeal inserta y reemplaza comidas de forma atómica', () async {
