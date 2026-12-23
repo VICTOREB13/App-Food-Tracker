@@ -55,6 +55,7 @@ class _FakeVision extends Fake implements GeminiVisionService {
   double? diameter, depth;
   String? shape, pantry, language, thinking;
   int? maxTokens;
+  bool? lastHighDetail;
 
   @override
   Future<MealAnalysisResult> analyzeMealPhoto({
@@ -79,6 +80,7 @@ class _FakeVision extends Fake implements GeminiVisionService {
     thinking = thinkingLevel;
     maxTokens = maxOutputTokens;
     this.language = language;
+    lastHighDetail = highDetail;
     return MealAnalysisResult(
       dishName: 'Sopa',
       items: [FoodItem(name: 'Caldo', estimatedGrams: 300, calories: 120, protein: 8, carbs: 12, fat: 4)],
@@ -172,6 +174,38 @@ void main() {
       expect(vision.thinking, equals('HIGH'));
       expect(vision.maxTokens, equals(4096));
       expect(vision.language, equals('en'));
+      expect(vision.lastHighDetail, isFalse);
+    });
+
+    testWidgets('forwards highDetail: true when requested', (tester) async {
+      final vision = _FakeVision();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () async {
+                  await reanalyzeMealWithAi(
+                    context: context,
+                    imagePath: imgFile.path,
+                    currentDishName: 'Sopa',
+                    currentNotes: '',
+                    currentItems: const [],
+                    highDetail: true,
+                    visionServiceOverride: vision,
+                    fileBytesReader: (_) async => Uint8List.fromList([1, 2, 3, 4]),
+                  );
+                },
+                child: const Text('Reanalyze HD'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Reanalyze HD'));
+      await tester.pumpAndSettle();
+      expect(vision.lastHighDetail, isTrue);
     });
   });
 }

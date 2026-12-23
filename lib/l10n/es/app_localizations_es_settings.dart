@@ -213,5 +213,10 @@ abstract class AppLocalizationsEsSettings extends AppLocalizationsEsProfile {
   @override String get maxOutputTokensLabel => 'TOKENS MÁXIMOS DE SALIDA';
   @override String get themeSystemDarkSuffix => 'Sistema (Oscuro)';
   @override String get themeSystemLightSuffix => 'Sistema (Claro)';
+  @override String get clearPortionMemoryAction => 'Limpiar memoria de porciones';
+  @override String get portionMemoryClearedMessage => 'Memoria de porciones borrada.';
+  @override String get dbWalLabel => 'WAL';
+  @override String get dbHealthOkLabel => 'Integridad OK';
+  @override String get dbHealthWarningLabel => 'Revisar BD';
 }
 

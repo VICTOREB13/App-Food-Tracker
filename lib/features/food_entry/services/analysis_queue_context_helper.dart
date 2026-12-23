@@ -1,5 +1,7 @@
+import 'dart:io';
 import 'dart:typed_data';
 import 'package:food_tracker/core/interfaces/decision_gate_service_interface.dart';
+import 'package:food_tracker/features/food_entry/models/food_item.dart';
 import 'package:food_tracker/features/food_entry/services/correction_memory_service.dart';
 import 'package:food_tracker/features/food_entry/services/image_processing_service.dart';
 import 'package:food_tracker/features/settings_profile/settings_profile.controller.dart';
@@ -16,6 +18,38 @@ class AnalysisQueueContextHelper {
 
   static AppLocalizations currentL10n() =>
       l10nFor(SettingsProfileController.instance.currentLocale?.languageCode);
+
+  /// Returns whether a Decision Gate outcome warrants 1024 px high-detail analysis.
+  static bool isHighDetailDecision(DecisionGateResult? decision) {
+    final complexity = decision?.dishComplexity.toLowerCase().trim();
+    return complexity == 'complex' || complexity == 'extreme';
+  }
+
+  /// Formats a localized summary line of analyzed ingredients for `Meal.notes`.
+  static String? formatIngredientsSummary(List<FoodItem> items, AppLocalizations l10n) =>
+      items.isEmpty
+          ? null
+          : '${l10n.queueIngredientsPrefix}: ${items.map((e) => '${e.name} (${e.estimatedGrams.toStringAsFixed(0)}g)').join(', ')}';
+
+  /// Loads persisted extra multi-angle frames from disk, falling back to in-memory bytes when empty.
+  static Future<({List<Uint8List> bytes, List<String> paths})> loadExtraFrames({
+    required List<String> extraImagePaths,
+    required List<Uint8List>? inMemoryExtras,
+  }) async {
+    final extraBytes = <Uint8List>[];
+    final loadedPaths = <String>[];
+    for (final p in extraImagePaths) {
+      final ef = File(p);
+      if (await ef.exists()) {
+        extraBytes.add(await ef.readAsBytes());
+        loadedPaths.add(p);
+      }
+    }
+    if (extraBytes.isEmpty && inMemoryExtras != null && inMemoryExtras.isNotEmpty) {
+      extraBytes.addAll(inMemoryExtras);
+    }
+    return (bytes: extraBytes, paths: loadedPaths);
+  }
 
   /// Appends persisted portion correction references when available without throwing.
   static Future<String?> appendCorrectionContext(
@@ -42,11 +76,7 @@ class AnalysisQueueContextHelper {
     required Uint8List? originalRawBytes,
     required DecisionGateResult? decision,
   }) async {
-    if (originalRawBytes == null) return currentBytes;
-    final complexity = decision?.dishComplexity.toLowerCase().trim();
-    if (complexity != 'complex' && complexity != 'extreme') {
-      return currentBytes;
-    }
+    if (originalRawBytes == null || !isHighDetailDecision(decision)) return currentBytes;
     try {
       return await ImageProcessingService.instance.compressAndResizeAsync(
         originalRawBytes,

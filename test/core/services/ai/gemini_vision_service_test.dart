@@ -6,6 +6,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:food_tracker/core/adapters/gemini_ai_vision_adapter.dart';
+import 'package:food_tracker/core/interfaces/vision_model_provider_interface.dart';
 import 'package:food_tracker/core/services/ai/ai_cache_telemetry.dart';
 import 'package:food_tracker/core/services/ai/ai_response_cache.dart';
 import 'package:food_tracker/core/services/ai/decision_gate_service.dart';
@@ -362,6 +364,101 @@ void main() {
       await service.analyzeMealPhoto(rawImageBytes: photo, thinkingLevel: 'MEDIUM', highDetail: true);
       expect(telemetry.localCacheMisses, equals(missesBefore + 2));
       expect((lastBody?['generationConfig'] as Map)['mediaResolution'], equals('MEDIA_RESOLUTION_HIGH'));
+    });
+
+    test('analyzeVideoFramesMeal interleaves ES/EN angle labels for >=2 frames and omits for 1 frame', () async {
+      SecureStorageService.setMockInstance(SecureStorageService.withStorage(_InMemorySecureStorage()));
+      addTearDown(SecureStorageService.resetInstance);
+
+      final imageProcessor = _PassThroughImageProcessor();
+      Map<String, dynamic>? lastBody;
+      final mockClient = MockClient.streaming((request, bodyStream) async {
+        lastBody = jsonDecode(utf8.decode(await bodyStream.toBytes())) as Map<String, dynamic>;
+        final payload = jsonEncode({
+          'razonamiento_volumetrico': 'Estimación 3D',
+          'plato': 'Bowl',
+          'items': [
+            {'alimento': 'Pollo', 'gramos_estimados': 150, 'calorias': 240, 'proteinas_g': 42, 'carbohidratos_g': 0, 'grasas_g': 6},
+          ],
+        });
+        final sse = 'data: ${jsonEncode({'candidates': [{'content': {'parts': [{'text': payload}]}}]})}\n\ndata: [DONE]\n\n';
+        return http.StreamedResponse(Stream.fromIterable([utf8.encode(sse)]), 200);
+      });
+      final service = GeminiVisionService(
+        apiKey: 'AIzaSyTest',
+        restClient: GeminiRestClient(client: mockClient, telemetry: AiCacheTelemetry()),
+        decisionGate: _SpyDecisionGate(),
+        responseCache: AiResponseCache(),
+        telemetry: AiCacheTelemetry(),
+        imageProcessor: imageProcessor,
+      );
+
+      final f1 = Uint8List.fromList([1]);
+      final f2 = Uint8List.fromList([2]);
+      final f3 = Uint8List.fromList([3]);
+
+      await service.analyzeVideoFramesMeal(frameBytesList: [f1, f2, f3], thinkingLevel: 'MEDIUM', language: 'es', highDetail: true);
+      expect(imageProcessor.recordedDimensions, equals([1024, 768, 768]));
+      var parts = (lastBody?['contents'] as List).first['parts'] as List;
+      expect(parts.length, equals(7));
+      expect(parts[1]['text'], equals('[Ángulo 1: vista cenital principal]'));
+      expect(parts[2]['inlineData'], isA<Map<String, dynamic>>());
+      expect(parts[3]['text'], equals('[Ángulo 2: vista lateral / altura]'));
+      expect(parts[4]['inlineData'], isA<Map<String, dynamic>>());
+      expect(parts[5]['text'], equals('[Ángulo 3: detalle cercano]'));
+      expect(parts[6]['inlineData'], isA<Map<String, dynamic>>());
+
+      await service.analyzeVideoFramesMeal(frameBytesList: [f1, f2, f3], thinkingLevel: 'MEDIUM', language: 'en');
+      parts = (lastBody?['contents'] as List).first['parts'] as List;
+      expect(parts[1]['text'], equals('[Angle 1: primary top-down view]'));
+      expect(parts[3]['text'], equals('[Angle 2: side view / height]'));
+      expect(parts[5]['text'], equals('[Angle 3: close-up detail]'));
+
+      await service.analyzeVideoFramesMeal(frameBytesList: [f1], thinkingLevel: 'MEDIUM', language: 'es');
+      parts = (lastBody?['contents'] as List).first['parts'] as List;
+      expect(parts.length, equals(2));
+      expect(parts[1]['inlineData'], isA<Map<String, dynamic>>());
+    });
+
+    test('highDetail: true prepares primary frame once without 768->1024 recompression and adapter forwards flag', () async {
+      SecureStorageService.setMockInstance(SecureStorageService.withStorage(_InMemorySecureStorage()));
+      addTearDown(SecureStorageService.resetInstance);
+
+      final imageProcessor = _PassThroughImageProcessor();
+      final spyGate = _SpyDecisionGate()
+        ..nextResult = const DecisionGateResult(
+          isFood: true, imageQuality: 'high', dishComplexity: 'extreme', mealCategory: 'dinner',
+        );
+      final mockClient = MockClient.streaming((request, bodyStream) async {
+        await bodyStream.toBytes();
+        final payload = jsonEncode({
+          'razonamiento_volumetrico': 'Plato complejo',
+          'plato': 'Cazuela',
+          'items': [
+            {'alimento': 'Carne', 'gramos_estimados': 150, 'calorias': 260, 'proteinas_g': 32, 'carbohidratos_g': 0, 'grasas_g': 14},
+          ],
+        });
+        final sse = 'data: ${jsonEncode({'candidates': [{'content': {'parts': [{'text': payload}]}}]})}\n\ndata: [DONE]\n\n';
+        return http.StreamedResponse(Stream.fromIterable([utf8.encode(sse)]), 200);
+      });
+      final service = GeminiVisionService(
+        apiKey: 'AIzaSyTest',
+        restClient: GeminiRestClient(client: mockClient, telemetry: AiCacheTelemetry()),
+        decisionGate: spyGate,
+        responseCache: AiResponseCache(),
+        telemetry: AiCacheTelemetry(),
+        imageProcessor: imageProcessor,
+      );
+      final adapter = GeminiAiVisionAdapter(visionModelProvider: service);
+      final photo = Uint8List.fromList([0xFF, 0xD8, 0xFF, 0xE0, 5, 6]);
+
+      await adapter.analyzeMealPhoto(rawImageBytes: photo, highDetail: true);
+      expect(imageProcessor.recordedDimensions, equals([1024]));
+
+      imageProcessor.recordedDimensions.clear();
+      await adapter.analyzeVideoFramesMeal(frameBytesList: [photo, Uint8List.fromList([7])], highDetail: true);
+      expect(imageProcessor.recordedDimensions, equals([1024, 768]));
+      expect(service, isA<IVisionModelProvider>());
     });
   });
 }

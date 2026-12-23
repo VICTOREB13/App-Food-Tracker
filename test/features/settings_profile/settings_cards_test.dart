@@ -9,6 +9,7 @@ import 'package:food_tracker/core/models/github_release_model.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
 import 'package:food_tracker/features/settings_profile/settings_profile.dart';
 import 'package:food_tracker/features/settings_profile/widgets/app_update_card.dart';
+import 'package:food_tracker/features/settings_profile/widgets/database_maintenance_card.dart';
 import 'package:food_tracker/features/settings_profile/widgets/in_app_update_dialog.dart';
 import 'package:food_tracker/features/settings_profile/widgets/json_file_picker_dialog.dart';
 import 'package:food_tracker/features/settings_profile/widgets/language_selector_card.dart';
@@ -272,6 +273,81 @@ void main() {
       await tester.tap(find.text('Cancelar'));
       await tester.pumpAndSettle();
       expect(find.text('Importar Respaldo JSON'), findsNothing);
+    });
+  });
+
+  group('DatabaseMaintenanceCard Health & Portion Memory Tests', () {
+    testWidgets('omits WAL, integrity pill, and clear button when absent', (tester) async {
+      await tester.pumpWidget(
+        _wrapSettings(
+          DatabaseMaintenanceCard(
+            stats: const {'meals_count': 4, 'pantry_count': 2, 'file_size_kb': '64.0'},
+            isLoading: false,
+            onOptimize: () {},
+          ),
+          locale: const Locale('en'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('db_wal_pill')), findsNothing);
+      expect(find.byKey(const Key('db_integrity_pill')), findsNothing);
+      expect(find.byKey(const Key('clear_portion_memory_button')), findsNothing);
+    });
+
+    testWidgets('renders WAL size, OK/warning pills, and >=48dp clear memory button at 320dp', (tester) async {
+      tester.view.physicalSize = const Size(320, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      bool cleared = false;
+      await tester.pumpWidget(
+        _wrapSettings(
+          DatabaseMaintenanceCard(
+            stats: const {
+              'meals_count': 12,
+              'pantry_count': 5,
+              'file_size_kb': '128.0',
+              'wal_size_kb': '16.5',
+              'quick_check_ok': true,
+            },
+            isLoading: false,
+            onOptimize: () {},
+            onClearPortionMemory: () => cleared = true,
+          ),
+          locale: const Locale('es'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('WAL: 16.5 KB'), findsOneWidget);
+      expect(find.text('Integridad OK'), findsOneWidget);
+      final clearBtn = find.byKey(const Key('clear_portion_memory_button'));
+      expect(tester.getSize(clearBtn).height, greaterThanOrEqualTo(48));
+      await tester.tap(clearBtn);
+      expect(cleared, isTrue);
+
+      await tester.pumpWidget(
+        _wrapSettings(
+          DatabaseMaintenanceCard(
+            stats: const {
+              'meals_count': 12,
+              'pantry_count': 5,
+              'file_size_kb': '128.0',
+              'wal_size_kb': '32.0',
+              'quick_check_ok': false,
+            },
+            isLoading: false,
+            onOptimize: () {},
+            onClearPortionMemory: () {},
+          ),
+          locale: const Locale('en'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Check DB'), findsOneWidget);
+      expect(find.text('Clear portion memory'), findsOneWidget);
     });
   });
 }

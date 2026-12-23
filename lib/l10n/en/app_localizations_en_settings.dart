@@ -213,5 +213,10 @@ abstract class AppLocalizationsEnSettings extends AppLocalizationsEnProfile {
   @override String get maxOutputTokensLabel => 'MAX OUTPUT TOKENS';
   @override String get themeSystemDarkSuffix => 'System (Dark)';
   @override String get themeSystemLightSuffix => 'System (Light)';
+  @override String get clearPortionMemoryAction => 'Clear portion memory';
+  @override String get portionMemoryClearedMessage => 'Portion memory cleared.';
+  @override String get dbWalLabel => 'WAL';
+  @override String get dbHealthOkLabel => 'Integrity OK';
+  @override String get dbHealthWarningLabel => 'Check DB';
 }
 

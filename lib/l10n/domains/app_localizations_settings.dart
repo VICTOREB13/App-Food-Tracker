@@ -213,5 +213,10 @@ abstract class AppLocalizationsSettings extends AppLocalizationsProfile {
   String get maxOutputTokensLabel;
   String get themeSystemDarkSuffix;
   String get themeSystemLightSuffix;
+  String get clearPortionMemoryAction;
+  String get portionMemoryClearedMessage;
+  String get dbWalLabel;
+  String get dbHealthOkLabel;
+  String get dbHealthWarningLabel;
 }
 

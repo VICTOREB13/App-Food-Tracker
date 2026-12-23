@@ -19,6 +19,7 @@ abstract interface class IAiVisionPort {
     String? thinkingLevel,
     int? maxOutputTokens,
     String language = 'es',
+    bool highDetail = false,
   });
 
   /// Reanalyzes a meal photo with an ingredient substitution request.
@@ -63,6 +64,7 @@ abstract interface class IAiVisionPort {
     String? thinkingLevel,
     int? maxOutputTokens,
     String language = 'es',
+    bool highDetail = false,
   });
 
   /// Interactively reanalyzes or refines a meal with custom user prompt instructions.

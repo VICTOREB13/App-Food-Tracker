@@ -192,4 +192,8 @@ abstract class AppLocalizationsEnMeal extends AppLocalizationsEnDashboard {
   @override String get aiDecisionGateFallbackChip => 'AUTO → fallback';
   @override String get aiAtwaterWarningTitle => 'Check calories';
   @override String aiAtwaterWarningSummary(int count) => '$count item(s) with inconsistent calories';
+  @override String get queueIngredientsPrefix => 'Ingredients';
+  @override String get queueUnknownError => 'Unknown error';
+  @override String get aiDecisionGateNotice => 'Pre-gate skipped: default analysis used.';
+  @override String get reanalyzeHighDetailAction => 'High detail';
 }

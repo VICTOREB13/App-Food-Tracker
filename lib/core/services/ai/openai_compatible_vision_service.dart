@@ -54,16 +54,26 @@ class OpenAiCompatibleVisionService implements IVisionModelProvider {
         quality: 85,
       );
 
-  List<Map<String, dynamic>> _buildImageMessages(String system, String prompt, List<Uint8List> frames) => [
+  List<Map<String, dynamic>> _buildImageMessages(
+    String system,
+    String prompt,
+    List<Uint8List> frames, {
+    bool labelAngles = false,
+    String language = 'es',
+  }) => [
         {'role': 'system', 'content': system},
         {
           'role': 'user',
           'content': [
             {'type': 'text', 'text': prompt},
-            ...frames.map((bytes) => {
-                  'type': 'image_url',
-                  'image_url': {'url': 'data:image/jpeg;base64,${base64Encode(bytes)}'},
-                }),
+            for (var i = 0; i < frames.length; i++) ...[
+              if (labelAngles && frames.length >= 2)
+                {'type': 'text', 'text': GeminiResilienceHelper.multiAngleFrameLabel(i, language: language)},
+              {
+                'type': 'image_url',
+                'image_url': {'url': 'data:image/jpeg;base64,${base64Encode(frames[i])}'},
+              },
+            ],
           ],
         },
       ];
@@ -264,7 +274,13 @@ class OpenAiCompatibleVisionService implements IVisionModelProvider {
       );
       return await _dispatch(
         operation: 'video_frames', overrideModel: overrideModel,
-        messages: _buildImageMessages(_systemPrompt(masterPrompt, pantryContext, language), prompt, frames),
+        messages: _buildImageMessages(
+          _systemPrompt(masterPrompt, pantryContext, language),
+          prompt,
+          frames,
+          labelAngles: true,
+          language: language,
+        ),
         maxOutputTokens: maxOutputTokens, cacheKey: cacheKey,
       );
     } catch (e) {

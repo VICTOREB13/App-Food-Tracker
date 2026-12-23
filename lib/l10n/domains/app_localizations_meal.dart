@@ -195,6 +195,10 @@ abstract class AppLocalizationsMeal extends AppLocalizationsDashboard {
   String get aiDecisionGateFallbackChip;
   String get aiAtwaterWarningTitle;
   String aiAtwaterWarningSummary(int count);
+  String get queueIngredientsPrefix;
+  String get queueUnknownError;
+  String get aiDecisionGateNotice;
+  String get reanalyzeHighDetailAction;
 }
 
 /// Extension to localize invariant meal keys ('Desayuno', 'Almuerzo', 'Cena', 'Snack', 'Otro')

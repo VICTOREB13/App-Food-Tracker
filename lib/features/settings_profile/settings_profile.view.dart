@@ -5,6 +5,7 @@ import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 import 'package:food_tracker/core/ui/components/ve_app_bar.dart';
 import 'package:food_tracker/core/ui/components/ve_logo.dart';
+import 'package:food_tracker/features/food_entry/services/correction_memory_service.dart';
 import 'package:food_tracker/features/settings_profile/widgets/ai_provider_selector_card.dart';
 import 'package:food_tracker/features/settings_profile/widgets/api_key_input_card.dart';
 import 'package:food_tracker/features/settings_profile/widgets/app_update_card.dart';
@@ -241,6 +242,10 @@ class _SettingsProfileViewState extends State<SettingsProfileView> {
                 onOptimize: () async {
                   await _controller.optimizeDatabase();
                   _showSnack(l10n.sqliteDatabaseVacuumSuccess);
+                },
+                onClearPortionMemory: () async {
+                  await CorrectionMemoryService.instance.clear();
+                  _showSnack(l10n.portionMemoryClearedMessage);
                 },
               ),
               const AppUpdateCard(embedded: true),

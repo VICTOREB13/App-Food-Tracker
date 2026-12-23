@@ -267,6 +267,14 @@ Mandatory volumetric rules:
     return buffer.toString();
   }
 
+  static String multiAngleFrameLabel(int index, {String language = 'es'}) {
+    final isEn = language.toLowerCase().startsWith('en');
+    const es = ['[Ángulo 1: vista cenital principal]', '[Ángulo 2: vista lateral / altura]', '[Ángulo 3: detalle cercano]'];
+    const en = ['[Angle 1: primary top-down view]', '[Angle 2: side view / height]', '[Angle 3: close-up detail]'];
+    final labels = isEn ? en : es;
+    return index >= 0 && index < labels.length ? labels[index] : (isEn ? '[Angle ${index + 1}]' : '[Ángulo ${index + 1}]');
+  }
+
   static String buildVideoFramesUserPrompt({required int framesCount, String? userNotes, double? dishwareDiameterCm, double? dishDepthCm, String? dishShape, String language = 'es'}) {
     final isEn = language.toLowerCase().startsWith('en');
     final buffer = StringBuffer(isEn

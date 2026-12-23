@@ -142,7 +142,6 @@ class AnalysisQueueService extends ChangeNotifier {
           savedExtras.add(await ImageProcessingService.instance.saveMealImage(extra, mealType: task.mealType, date: task.date));
         }
         task.extraImagePaths = savedExtras;
-        task.rawImageBytes = null;
         task.extraFrameBytes = null;
         await _persistTaskToDb(task);
       }
@@ -152,20 +151,14 @@ class AnalysisQueueService extends ChangeNotifier {
       final file = File(task.imagePath);
       if (!await file.exists()) throw Exception(l10n.queueImageMissingError);
       final bytes = await file.readAsBytes();
-      final extraBytes = <Uint8List>[];
-      final loadedExtraPaths = <String>[];
-      for (final p in task.extraImagePaths) {
-        final ef = File(p);
-        if (await ef.exists()) {
-          extraBytes.add(await ef.readAsBytes());
-          loadedExtraPaths.add(p);
-        }
-      }
+      final extras = await AnalysisQueueContextHelper.loadExtraFrames(
+        extraImagePaths: task.extraImagePaths,
+        inMemoryExtras: task.extraFrameBytes,
+      );
+      final extraBytes = extras.bytes;
+      final loadedExtraPaths = extras.paths;
       if (loadedExtraPaths.length != task.extraImagePaths.length) {
         task.extraImagePaths = loadedExtraPaths;
-      }
-      if (extraBytes.isEmpty && task.extraFrameBytes != null && task.extraFrameBytes!.isNotEmpty) {
-        extraBytes.addAll(task.extraFrameBytes!);
       }
       if (config.shouldRunDecisionGate && !task.forceAnalyze && task.decisionResult == null) {
         await _updateProgress(task, 0.40, l10n.queueEvaluatingImage);
@@ -180,6 +173,8 @@ class AnalysisQueueService extends ChangeNotifier {
         }
       }
       final analysisBytes = await AnalysisQueueContextHelper.maybeUpgradePrimaryToHighDetail(currentBytes: bytes, originalRawBytes: rawPrimary, decision: task.decisionResult);
+      task.rawImageBytes = null;
+      final isHighDetail = AnalysisQueueContextHelper.isHighDetailDecision(task.decisionResult);
       final effectiveUserContext = await AnalysisQueueContextHelper.appendCorrectionContext(task.userContext, language: config.language);
       await _updateProgress(task, 0.45, l10n.queueQueryingModel(config.effectiveModel));
       final visionProvider = AnalysisProviderHelper.buildProvider(config: config, factoryOverride: visionFactoryOverride);
@@ -208,21 +203,21 @@ class AnalysisQueueService extends ChangeNotifier {
                 frameBytesList: [analysisBytes, ...extraBytes], userNotes: effectiveUserContext,
                 dishwareDiameterCm: diameter, dishDepthCm: depthCm, dishShape: shape,
                 pantryContext: effectivePantry, precomputedDecision: task.decisionResult,
-                thinkingLevel: config.thinkingLevel, maxOutputTokens: config.maxOutputTokens, language: config.language,
+                thinkingLevel: config.thinkingLevel, maxOutputTokens: config.maxOutputTokens,
+                language: config.language, highDetail: isHighDetail,
               )
             : await visionProvider.analyzeMealPhoto(
                 rawImageBytes: analysisBytes, userContext: effectiveUserContext,
                 dishwareDiameterCm: diameter, dishDepthCm: depthCm, dishShape: shape,
                 pantryContext: effectivePantry, precomputedDecision: task.decisionResult,
-                thinkingLevel: config.thinkingLevel, maxOutputTokens: config.maxOutputTokens, language: config.language,
+                thinkingLevel: config.thinkingLevel, maxOutputTokens: config.maxOutputTokens,
+                language: config.language, highDetail: isHighDetail,
               );
       } finally { pacingTimer?.cancel(); }
       task.extraFrameBytes = null;
 
       await _updateProgress(task, 0.90, l10n.queueSavingResult);
-      final ingredientsSummary = analysis.items.isNotEmpty
-          ? 'Ingredientes: ${analysis.items.map((e) => '${e.name} (${e.estimatedGrams.toStringAsFixed(0)}g)').join(', ')}'
-          : null;
+      final ingredientsSummary = AnalysisQueueContextHelper.formatIngredientsSummary(analysis.items, l10n);
       final existingMeal = await DatabaseService.instance.getMealByImagePath(task.imagePath);
       final meal = Meal(
         id: task.resultMeal?.id ?? existingMeal?.id ?? task.id,
@@ -241,10 +236,11 @@ class AnalysisQueueService extends ChangeNotifier {
       await NotificationService.instance.showMealAnalysisCompleted(mealName: meal.name, calories: meal.calories);
       await _refreshControllers();
     } catch (e) {
+      task.rawImageBytes = null; task.extraFrameBytes = null;
       task.status = AnalysisStatus.failed;
       task.error = AiErrorMapper.userFriendlyErrorMessage(e, providerName: activeProvider.displayName);
       await _updateProgress(task, task.progress, l10n.queueFailed);
-      await NotificationService.instance.showMealAnalysisFailed(error: task.error ?? 'Error desconocido');
+      await NotificationService.instance.showMealAnalysisFailed(error: task.error ?? l10n.queueUnknownError);
       await _refreshControllers();
     }
   }
@@ -254,7 +250,7 @@ class AnalysisQueueService extends ChangeNotifier {
 
   Future<void> confirmAndAnalyze(String taskId) async {
     final task = _findTask(taskId);
-    if (task == null) return;
+    if (task == null || task.status != AnalysisStatus.waitingConfirmation) return;
     task.forceAnalyze = true;
     task.status = AnalysisStatus.queued;
     await _updateProgress(task, 0.45, AnalysisQueueContextHelper.currentL10n().queueResuming);
@@ -289,7 +285,13 @@ class AnalysisQueueService extends ChangeNotifier {
   Future<void> _deleteFromDb(String where, List<Object?> args) async {
     try { await (await DatabaseService.instance.database).delete('analysis_queue', where: where, whereArgs: args); } catch (_) {}
   }
-  Future<void> dismissTask(String taskId) async { _tasks.removeWhere((t) => t.id == taskId); notifyListeners(); await _deleteFromDb('id = ?', [taskId]); }
+  Future<void> dismissTask(String taskId) async {
+    final task = _findTask(taskId);
+    if (task != null) { task.rawImageBytes = null; task.extraFrameBytes = null; }
+    _tasks.removeWhere((t) => t.id == taskId);
+    notifyListeners();
+    await _deleteFromDb('id = ?', [taskId]);
+  }
   Future<void> clearCompleted() async { _tasks.removeWhere((t) => t.status == AnalysisStatus.completed); notifyListeners(); await _deleteFromDb('status = ?', ['completed']); }
   @visibleForTesting void addTaskForTesting(AnalysisTask task) { _tasks.add(task); notifyListeners(); }
   @visibleForTesting void clearAllTasksForTesting() { _tasks.clear(); notifyListeners(); }
