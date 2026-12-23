@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:food_tracker/core/services/ai/decision_gate_reason.dart';
 import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
@@ -93,7 +94,8 @@ class MealAiValidationChips extends StatelessWidget {
     final isEn = (Localizations.maybeLocaleOf(context)?.languageCode ?? 'es')
         .toLowerCase()
         .startsWith('en');
-    final trimmedGateReason = decisionGateReason?.trim();
+    final trimmedGateReason =
+        DecisionGateReason.formatForDisplay(decisionGateReason, isEn: isEn);
     final gateTooltip = (trimmedGateReason != null && trimmedGateReason.isNotEmpty)
         ? (isEn ? 'Pre-gate skipped: $trimmedGateReason' : 'Gate omitido: $trimmedGateReason')
         : (isEn

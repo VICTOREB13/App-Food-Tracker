@@ -116,7 +116,7 @@ void main() {
 
       expect(find.text('Top-down bowl volume deduction.'), findsOneWidget);
       expect(find.text('Check calories'), findsOneWidget);
-      expect(find.text('Network unavailable'), findsOneWidget);
+      expect(find.text('No connection during quick pre-check.'), findsOneWidget);
     });
 
     testWidgets('omits MealReasoningCard when no reasoning, margin, gate fallback, or warnings exist', (tester) async {

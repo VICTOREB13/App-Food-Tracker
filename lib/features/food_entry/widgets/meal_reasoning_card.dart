@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:food_tracker/core/services/ai/decision_gate_reason.dart';
 import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 import 'package:food_tracker/core/ui/components/ve_card.dart';
@@ -162,7 +163,8 @@ class _MealReasoningCardState extends State<MealReasoningCard> {
     final textPrimary = AppColors.textPrimary(context);
     final textSecondary = AppColors.textSecondary(context);
     final isDark = AppColors.isDark(context);
-    final trimmedGateReason = widget.decisionGateReason?.trim() ?? '';
+    final trimmedGateReason =
+        DecisionGateReason.formatForDisplay(widget.decisionGateReason, isEn: isEn) ?? '';
 
     return Column(
       mainAxisSize: MainAxisSize.min,

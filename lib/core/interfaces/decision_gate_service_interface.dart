@@ -47,8 +47,8 @@ class DecisionGateResult {
     bool isFood = true;
     double? confidence;
     if (isFoodAns is Map<String, dynamic>) {
-      final raw = isFoodAns['probability'] ??
-          isFoodAns['noul'] ??
+      final raw = isFoodAns['noul'] ??
+          isFoodAns['probability'] ??
           isFoodAns['score'] ??
           isFoodAns['value'];
       if (raw is num) {
@@ -101,6 +101,10 @@ class DecisionGateResult {
 
   static String _extractChoice(dynamic answer, String fallback) {
     if (answer is! Map<String, dynamic>) return fallback;
+    final directChoice = answer['choice'];
+    if (directChoice is String && directChoice.trim().isNotEmpty) {
+      return directChoice.trim().toLowerCase();
+    }
     final selected = answer['selected_option'] ?? answer['selectedOption'];
     if (selected is String && selected.trim().isNotEmpty) {
       return selected.trim().toLowerCase();
@@ -121,9 +125,9 @@ class DecisionGateResult {
         return bestKey.trim().toLowerCase();
       }
     }
-    final direct = answer['choice'] ?? answer['value'];
-    if (direct is String && direct.trim().isNotEmpty) {
-      return direct.trim().toLowerCase();
+    final directValue = answer['value'];
+    if (directValue is String && directValue.trim().isNotEmpty) {
+      return directValue.trim().toLowerCase();
     }
     return fallback;
   }

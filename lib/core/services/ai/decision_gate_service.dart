@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:food_tracker/core/interfaces/decision_gate_service_interface.dart';
+import 'package:food_tracker/core/services/ai/decision_gate_reason.dart';
 import 'package:food_tracker/core/services/ai/gemini_rest_client.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
 import 'package:food_tracker/features/food_entry/services/image_processing_service.dart';
@@ -10,20 +11,22 @@ export 'package:food_tracker/core/interfaces/decision_gate_service_interface.dar
 
 /// Pre-gate decision service using 'gemini-decision-2' via POST /v1beta/decisions.
 /// Evaluates a 768px photo against 4 typed questions: is_food, image_quality, dish_complexity, meal_category.
-/// Enforces strict BYOK and fails open on timeout (>5000ms) or network drops.
+/// Enforces strict BYOK and fails open on timeout (>6000ms) or network drops.
 class DecisionGateService implements IDecisionGateService {
   final GeminiRestClient _restClient;
   final SecureStorageService _secureStorage;
   final ImageProcessingService _imageProcessor;
 
   static const String decisionModel = 'gemini-decision-2';
-  static const Duration timeoutDuration = Duration(milliseconds: 5000);
+  static const Duration timeoutDuration = Duration(milliseconds: 6000);
   static const int _compactJpegMaxBytes = 350 * 1024;
+  static const String _defaultResolution = 'medium';
 
   static const Map<String, dynamic> _decisionQuestions = {
     'is_food': {
       'type': 'noul',
-      'instructions': 'Does this image clearly show food or a beverage intended for human consumption?',
+      'instructions':
+          'Does this image clearly show food, a meal, ingredients, or a beverage intended for human consumption?',
     },
     'image_quality': {
       'type': 'choice',
@@ -42,6 +45,7 @@ class DecisionGateService implements IDecisionGateService {
         'medium': '3-4 distinct ingredients or standard home-cooked meal.',
         'complex': '5+ mixed ingredients, layered sauces, stews, or dense recipes.',
         'extreme': 'Banquet, multi-dish spread, or heavily occluded dense casserole.',
+        'other': 'Not food, unrecognizable, or impossible to determine dish complexity.',
       },
     },
     'meal_category': {
@@ -52,6 +56,7 @@ class DecisionGateService implements IDecisionGateService {
         'lunch': 'Midday main plate or balanced meal.',
         'dinner': 'Evening main meal.',
         'snack': 'Light snack, fruit, dessert, or single beverage.',
+        'other': 'Not food, raw ingredient, beverage only, or indeterminate meal type.',
       },
     },
   };
@@ -74,32 +79,34 @@ class DecisionGateService implements IDecisionGateService {
     final apiKey = await _secureStorage.getGeminiApiKey();
     if (apiKey == null || apiKey.trim().isEmpty) {
       debugPrint('DecisionGateService: API key not configured, failing open');
-      return DecisionGateResult.failOpen(
-        reason: 'API Key de Gemini no configurada. Configúrala en Ajustes.',
-      );
+      return DecisionGateResult.failOpen(reason: DecisionGateReason.missingApiKey);
     }
 
     try {
       final preparedBytes = await _ensureMax768(photoBytes);
+      final mimeType = _detectImageMimeType(preparedBytes);
       final base64Image = base64Encode(preparedBytes);
-      final payload = _buildDecisionsPayload(base64Image: base64Image, userNotes: userNotes);
+      final payload = _buildDecisionsPayload(
+        base64Image: base64Image,
+        mimeType: mimeType,
+        userNotes: userNotes,
+      );
 
-      final response = await _restClient
-          .postDecision(
-            apiKey: apiKey.trim(),
-            body: payload,
-            model: decisionModel,
-            timeout: timeoutDuration,
-          )
-          .timeout(timeoutDuration);
+      final response = await _restClient.postDecision(
+        apiKey: apiKey.trim(),
+        body: payload,
+        model: decisionModel,
+        timeout: timeoutDuration,
+      );
 
       return _parseDecisionResponse(response);
     } on TimeoutException {
-      debugPrint('DecisionGateService: Timed out (>5000ms), failing open');
-      return DecisionGateResult.failOpen(reason: 'Tiempo de evaluación excedido (>5.0s).');
+      debugPrint('DecisionGateService: [${DecisionGateReason.timeout}] exceeded ${timeoutDuration.inMilliseconds}ms');
+      return DecisionGateResult.failOpen(reason: DecisionGateReason.timeout);
     } catch (e) {
-      debugPrint('DecisionGateService: Error evaluating photo ($e), failing open');
-      return DecisionGateResult.failOpen(reason: e.toString());
+      final code = DecisionGateReason.classifyError(e);
+      debugPrint('DecisionGateService: [$code] $e');
+      return DecisionGateResult.failOpen(reason: code);
     }
   }
 
@@ -123,20 +130,47 @@ class DecisionGateService implements IDecisionGateService {
         bytes[1] == 0xD8;
   }
 
+  static String _detectImageMimeType(Uint8List bytes) {
+    if (bytes.lengthInBytes >= 4 &&
+        bytes[0] == 0x89 &&
+        bytes[1] == 0x50 &&
+        bytes[2] == 0x4E &&
+        bytes[3] == 0x47) {
+      return 'image/png';
+    }
+    if (bytes.lengthInBytes >= 12 &&
+        bytes[0] == 0x52 &&
+        bytes[1] == 0x49 &&
+        bytes[2] == 0x46 &&
+        bytes[3] == 0x46 &&
+        bytes[8] == 0x57 &&
+        bytes[9] == 0x45 &&
+        bytes[10] == 0x42 &&
+        bytes[11] == 0x50) {
+      return 'image/webp';
+    }
+    if (bytes.lengthInBytes >= 2 && bytes[0] == 0xFF && bytes[1] == 0xD8) {
+      return 'image/jpeg';
+    }
+    return 'image/jpeg';
+  }
+
   Map<String, dynamic> _buildDecisionsPayload({
     required String base64Image,
+    String mimeType = 'image/jpeg',
     String? userNotes,
   }) {
     final input = <Map<String, dynamic>>[
       {
         'type': 'image',
-        'mimeType': 'image/jpeg',
+        'mime_type': mimeType,
         'data': base64Image,
+        'resolution': _defaultResolution,
       },
       if (userNotes != null && userNotes.trim().isNotEmpty)
         {
           'type': 'text',
-          'text': 'Contexto del usuario: "${userNotes.trim()}".',
+          'text': 'User context: "${userNotes.trim()}".',
         },
     ];
     return {
@@ -149,6 +183,16 @@ class DecisionGateService implements IDecisionGateService {
   DecisionGateResult _parseDecisionResponse(Map<String, dynamic> response) {
     try {
       final answers = response['answers'];
+      final promptFeedback = response['prompt_feedback'];
+      if (promptFeedback is Map && (answers is! Map || answers.isEmpty)) {
+        final blockReason = (promptFeedback['block_reason'] ?? promptFeedback['blockReason'])
+            ?.toString()
+            .trim();
+        if (blockReason != null && blockReason.isNotEmpty) {
+          debugPrint('DecisionGateService: [${DecisionGateReason.blocked}] $blockReason');
+          return DecisionGateResult.failOpen(reason: DecisionGateReason.blocked);
+        }
+      }
       if (answers is Map<String, dynamic> && answers.isNotEmpty) {
         return DecisionGateResult.fromDecisionsAnswers(answers);
       }
@@ -178,10 +222,10 @@ class DecisionGateService implements IDecisionGateService {
           }
         }
       }
-      return DecisionGateResult.failOpen(reason: 'Respuesta de decisión vacía o sin respuestas');
+      return DecisionGateResult.failOpen(reason: DecisionGateReason.emptyResponse);
     } catch (e) {
-      debugPrint('DecisionGateService: Fallback parsing JSON: $e');
-      return DecisionGateResult.failOpen(reason: 'Respuesta de decisión no interpretable');
+      debugPrint('DecisionGateService: [${DecisionGateReason.parseError}] $e');
+      return DecisionGateResult.failOpen(reason: DecisionGateReason.parseError);
     }
   }
 }

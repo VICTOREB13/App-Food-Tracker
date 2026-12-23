@@ -73,7 +73,7 @@ void main() {
         expect(tester.widget<ExcludeFocus>(excludeFocusFinder).excluding, isFalse);
         expect(find.text('Margen estimado: ±45 kcal'), findsOneWidget);
         expect(find.text('Gate omitido: se usó análisis estándar.'), findsOneWidget);
-        expect(find.text('Timeout >5s'), findsOneWidget);
+        expect(find.text('La evaluación rápida tardó demasiado.'), findsOneWidget);
         expect(find.text('Plato de 26 cm con arroz cocido y pollo a la plancha.'), findsOneWidget);
         expect(find.text('Revisar calorías (Atwater)'), findsOneWidget);
         expect(find.text('Salsa casera: 250 kcal vs 85 kcal estimadas'), findsOneWidget);
@@ -143,6 +143,24 @@ void main() {
       expect(find.text('Detalle técnico'), findsOneWidget);
       expect(find.text('Atención macros'), findsOneWidget);
       expect(find.text('Sin pre-evaluación.'), findsOneWidget);
+    });
+
+    testWidgets('sanitizes persisted raw GeminiApiException JSON in gate notice', (tester) async {
+      const rawErr =
+          'GeminiApiException (400): {"error":{"message":"Unknown parameter \'input[0].mimeType\'.","code":"invalid_request"}}';
+      await tester.pumpWidget(wrapApp(
+        locale: const Locale('en'),
+        child: const MealReasoningCard(
+          decisionGateFailOpen: true,
+          decisionGateReason: rawErr,
+          initiallyExpanded: true,
+        ),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.text('Quick pre-check could not process this photo.'), findsOneWidget);
+      expect(find.textContaining('GeminiApiException'), findsNothing);
+      expect(find.textContaining('mimeType'), findsNothing);
+      expect(find.textContaining('{'), findsNothing);
     });
   });
 }

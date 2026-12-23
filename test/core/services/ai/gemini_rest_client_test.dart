@@ -257,7 +257,7 @@ void main() {
               'is_food': {'type': 'noul', 'noul': 0.99},
               'meal_category': {'type': 'choice', 'choice': 'lunch'},
             },
-            'usage': {'total_input_tokens': 258, 'total_output_tokens': 0},
+            'usage': {'total_input_tokens': 258, 'total_cached_tokens': 128, 'total_output_tokens': 0},
           }),
           200,
         );
@@ -274,6 +274,7 @@ void main() {
       expect(answers['is_food']['noul'], equals(0.99));
       expect(answers['meal_category']['choice'], equals('lunch'));
       expect(telemetry.totalPromptTokens, equals(258));
+      expect(telemetry.totalCachedPromptTokens, equals(128));
       expect(telemetry.recentSamples.single.operation, equals('decision_gate'));
     });
 
