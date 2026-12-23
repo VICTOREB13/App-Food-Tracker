@@ -17,6 +17,12 @@ class DatabaseMaintenanceHelper {
     await db.execute('VACUUM;');
 
     try {
+      await db.rawQuery('PRAGMA wal_checkpoint(TRUNCATE);');
+    } catch (e) {
+      debugPrint('Warning: post-VACUUM PRAGMA wal_checkpoint(TRUNCATE) failed: $e');
+    }
+
+    try {
       await db.rawQuery('PRAGMA optimize;');
     } catch (e) {
       debugPrint('Warning: PRAGMA optimize failed: $e');

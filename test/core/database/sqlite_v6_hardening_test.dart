@@ -1,7 +1,6 @@
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
-import 'package:sqflite/sqflite.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:food_tracker/core/database/daos/database_connection_factory.dart';
 import 'package:food_tracker/core/database/daos/database_schema.dart';
@@ -15,6 +14,11 @@ import 'package:food_tracker/features/fasting_tracker/models/fasting_log.dart';
 import 'package:food_tracker/features/food_entry/models/calibrated_dishware.dart';
 import 'package:food_tracker/features/food_entry/models/meal.dart';
 import 'package:food_tracker/features/pantry_inventory/models/pantry_item.dart';
+
+int? _firstInt(List<Map<String, Object?>> rows) =>
+    rows.isEmpty || rows.first.values.isEmpty
+        ? null
+        : (rows.first.values.first as num?)?.toInt();
 
 Future<Database> _openV6MemoryDb() async {
   return databaseFactoryFfi.openDatabase(
@@ -70,8 +74,8 @@ void main() {
       final db = await _openV6MemoryDb();
       final busyTimeout = await db.rawQuery('PRAGMA busy_timeout;');
       final foreignKeys = await db.rawQuery('PRAGMA foreign_keys;');
-      expect(Sqflite.firstIntValue(busyTimeout), equals(5000));
-      expect(Sqflite.firstIntValue(foreignKeys), equals(1));
+      expect(_firstInt(busyTimeout), equals(5000));
+      expect(_firstInt(foreignKeys), equals(1));
       await db.close();
     });
 
@@ -210,6 +214,12 @@ void main() {
       expect((await fastingDao.getActiveFastingLog())?.id, equals('f1'));
       expect((await fastingDao.getFastingLogById('f2'))?.isActive, isFalse);
 
+      final missingFastUpdate = await fastingDao.updateFastingLog(
+        FastingLog(id: 'missing-f', startTime: DateTime(2026, 10, 3, 8), isActive: true),
+      );
+      expect(missingFastUpdate, equals(0));
+      expect((await fastingDao.getActiveFastingLog())?.id, equals('f1'));
+
       final d1 = CalibratedDishware(id: 'd1', name: 'Plato A', diameterCm: 24, isDefault: true);
       final d2 = CalibratedDishware(id: 'd2', name: 'Plato B', diameterCm: 28, isDefault: true);
       await dishwareDao.insertDishware(d1);
@@ -220,6 +230,12 @@ void main() {
       await dishwareDao.updateDishware(d1.copyWith(isDefault: true));
       expect((await dishwareDao.getDefaultDishware())?.id, equals('d1'));
       expect((await dishwareDao.getDishwareById('d2'))?.isDefault, isFalse);
+
+      final missingDishUpdate = await dishwareDao.updateDishware(
+        CalibratedDishware(id: 'missing-d', name: 'Ghost', diameterCm: 22, isDefault: true),
+      );
+      expect(missingDishUpdate, equals(0));
+      expect((await dishwareDao.getDefaultDishware())?.id, equals('d1'));
 
       await db.close();
     });
@@ -452,6 +468,10 @@ void main() {
         final afterStats = await DatabaseService.instance.getDatabaseStats();
         expect(afterStats['meals_count'], equals(1));
         expect(afterStats['quick_check_ok'], isTrue);
+        expect(
+          afterStats['wal_size_bytes'] as int,
+          lessThanOrEqualTo(beforeStats['wal_size_bytes'] as int),
+        );
       } finally {
         await DatabaseService.instance.closeForTesting();
         if (await tempDir.exists()) {

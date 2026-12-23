@@ -47,6 +47,14 @@ class FastingDao implements IFastingDao {
       );
     }
     return await db.transaction((txn) async {
+      final exists = await txn.query(
+        'fasting_logs',
+        columns: ['id'],
+        where: 'id = ?',
+        whereArgs: [log.id],
+        limit: 1,
+      );
+      if (exists.isEmpty) return 0;
       await txn.update(
         'fasting_logs',
         {'is_active': 0},

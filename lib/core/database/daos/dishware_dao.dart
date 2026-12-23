@@ -47,6 +47,14 @@ class DishwareDao implements IDishwareDao {
       );
     }
     return await db.transaction((txn) async {
+      final exists = await txn.query(
+        'calibrated_dishware',
+        columns: ['id'],
+        where: 'id = ?',
+        whereArgs: [dishware.id],
+        limit: 1,
+      );
+      if (exists.isEmpty) return 0;
       await txn.update(
         'calibrated_dishware',
         {'is_default': 0},

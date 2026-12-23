@@ -233,7 +233,7 @@ class MealDao implements IMealDao {
     final sodiumExpr = cols.contains('sodium') ? 'COALESCE(SUM(sodium), 0.0)' : '0.0';
     final sugarExpr = cols.contains('sugar') ? 'COALESCE(SUM(sugar), 0.0)' : '0.0';
     final startIso = DateTime(start.year, start.month, start.day).toIso8601String();
-    final endExclusive = DateTime(end.year, end.month, end.day).add(const Duration(days: 1)).toIso8601String();
+    final endExclusive = DateTime(end.year, end.month, end.day + 1).toIso8601String();
     final rows = await db.rawQuery(
       '''SELECT $dateKeyExpr AS date_key, COUNT(*) AS meal_count,
         COALESCE(SUM(calories), 0.0) AS calories, COALESCE(SUM(protein), 0.0) AS protein,
