@@ -1,5 +1,6 @@
 import 'package:sqflite/sqflite.dart';
 import 'package:food_tracker/core/database/daos/database_schema.dart';
+import 'package:food_tracker/core/utils/text_normalizer.dart';
 import 'package:food_tracker/features/biometrics_weight/models/weight_log.dart';
 import 'package:food_tracker/features/fasting_tracker/models/fasting_log.dart';
 import 'package:food_tracker/features/food_entry/models/calibrated_dishware.dart';
@@ -63,10 +64,7 @@ class BackupSnapshotHelper {
 
   /// Restores a normalized v1/v2/v3 backup payload inside a single SQLite transaction.
   /// Filters every row against live table columns and preserves FK and single-row invariants.
-  static Future<Map<String, int>> restoreSnapshot(
-    Database db,
-    Map<String, dynamic> normalized,
-  ) async {
+  static Future<Map<String, int>> restoreSnapshot(Database db, Map<String, dynamic> normalized) async {
     int importedMeals = 0, importedMealImages = 0, importedPantry = 0, importedWeightLogs = 0;
     int importedUserProfile = 0, importedFastingLogs = 0, importedDishware = 0, importedTemplates = 0;
 
@@ -172,7 +170,14 @@ class BackupSnapshotHelper {
       } else {
         importedMealImages = _batchInsertModels(batch, 'meal_images', mealImgCols, validBackupImages, (i) => i.toSqliteMap());
       }
-      importedPantry = _batchInsertRaw(batch, 'pantry_items', pantryCols, normalized['pantry_items'], (m) => PantryItem.fromJson(m).toSqliteMap());
+      importedPantry = _batchInsertRaw(batch, 'pantry_items', pantryCols, normalized['pantry_items'], (m) {
+        final item = PantryItem.fromJson(m);
+        final row = item.toSqliteMap();
+        if (pantryCols.contains('search_text')) {
+          row['search_text'] = TextNormalizer.buildPantrySearchText(name: item.name, brand: item.brand, matchKeywords: item.matchKeywords);
+        }
+        return row;
+      });
       importedWeightLogs = _batchInsertRaw(batch, 'weight_logs', weightCols, normalized['weight_logs'], (m) => WeightLog.fromJson(m).toSqliteMap());
       final userProfile = normalized['user_profile'];
       if (profileCols.isNotEmpty && userProfile is Map) {
@@ -198,25 +203,14 @@ class BackupSnapshotHelper {
     };
   }
 
-  static Future<List<Map<String, dynamic>>> _exportList(
-    Database db,
-    String table,
-    String? Function(Set<String> cols) orderByBuilder,
-    Map<String, dynamic> Function(Map<String, dynamic> row) mapper,
-  ) async {
+  static Future<List<Map<String, dynamic>>> _exportList(Database db, String table, String? Function(Set<String> cols) orderByBuilder, Map<String, dynamic> Function(Map<String, dynamic> row) mapper) async {
     final cols = await DatabaseSchema.getTableColumns(db, db, table);
     if (cols.isEmpty) return <Map<String, dynamic>>[];
     final rows = await db.query(table, orderBy: orderByBuilder(cols));
     return rows.map(mapper).toList();
   }
 
-  static int _batchInsertModels<T>(
-    Batch batch,
-    String table,
-    Set<String> cols,
-    Iterable<T> models,
-    Map<String, dynamic> Function(T) toRow,
-  ) {
+  static int _batchInsertModels<T>(Batch batch, String table, Set<String> cols, Iterable<T> models, Map<String, dynamic> Function(T) toRow) {
     if (cols.isEmpty) return 0;
     var count = 0;
     for (final m in models) {

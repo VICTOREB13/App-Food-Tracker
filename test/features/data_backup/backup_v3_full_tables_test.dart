@@ -348,5 +348,39 @@ void main() {
       expect(imgRows, hasLength(1));
       expect((imgRows.first['id'] as String).trim(), isNotEmpty);
     });
+
+    test('populates pantry_items.search_text on restore so accent-free search works', () async {
+      final db = await openFullDb(foreignKeys: true);
+      DatabaseService.instance.setDatabaseForTesting(db);
+      final ctrl = DataBackupController(databasePort: SqfliteDatabaseAdapter());
+
+      final res = await ctrl.restoreBackup(
+        jsonContent: json.encode({
+          'schema_version': 3,
+          'pantry_items': [
+            {
+              'id': 'p-acc-1',
+              'name': 'Proteína Whey',
+              'brand': 'Optimum Nutrition',
+              'calories': 120,
+              'protein': 24,
+              'carbs': 3,
+              'fat': 1.5,
+              'match_keywords': 'batido,atún',
+            },
+          ],
+        }),
+      );
+      expect(res['imported_pantry'], equals(1));
+
+      final rawRows = await db.query('pantry_items', where: 'id = ?', whereArgs: ['p-acc-1']);
+      expect(rawRows.first['search_text'], equals('proteina whey optimum nutrition batido,atun'));
+
+      final matches = await DatabaseService.instance.pantryDao.getPantryItems(query: 'proteina');
+      expect(matches.map((p) => p.id), contains('p-acc-1'));
+
+      final keywordMatches = await DatabaseService.instance.pantryDao.getPantryItems(query: 'atun');
+      expect(keywordMatches.map((p) => p.id), contains('p-acc-1'));
+    });
   });
 }

@@ -185,7 +185,7 @@ class AnalysisQueueService extends ChangeNotifier {
           final defDish = await DatabaseService.instance.dishwareDao.getDefaultDishware();
           diameter ??= defDish?.diameterCm; depthCm ??= defDish?.depthCm; shape ??= defDish?.shape;
         }
-        pantryCtx = await DatabaseService.instance.pantryDao.getPantryPromptContext();
+        pantryCtx = await DatabaseService.instance.getRelevantPantryPromptContext(contextHint: task.userContext);
       } catch (_) {}
       final effectivePantry = (pantryCtx != null && pantryCtx.isNotEmpty) ? pantryCtx : null;
 
