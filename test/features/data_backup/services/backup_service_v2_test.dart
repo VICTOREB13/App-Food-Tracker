@@ -25,6 +25,7 @@ void main() {
         inMemoryDatabasePath,
         options: OpenDatabaseOptions(
           version: 3,
+          singleInstance: false,
           onCreate: (db, version) async {
             await DatabaseSchema.createAllTables(db);
           },
@@ -38,7 +39,7 @@ void main() {
       await DatabaseService.instance.closeForTesting();
     });
 
-    test('exportToJsonString genera JSON v2 completo con meals, pantry, weight_logs y user_profile', () async {
+    test('exportToJsonString genera JSON v3 completo con las 8 tablas SQLite', () async {
       final dbService = DatabaseService.instance;
 
       await dbService.insertMeal(Meal(id: 'm1', name: 'Almuerzo 1', calories: 500));
@@ -64,18 +65,26 @@ void main() {
       final decoded = json.decode(jsonString) as Map<String, dynamic>;
 
       expect(decoded['app'], equals('Victor Engineer Food Tracker'));
-      expect(decoded['version'], equals('2.0.0'));
-      expect(decoded['schema_version'], equals(2));
+      expect(decoded['version'], equals('3.0.0'));
+      expect(decoded['schema_version'], equals(3));
       expect(decoded['meals_count'], equals(1));
+      expect(decoded['meal_images_count'], equals(0));
       expect(decoded['pantry_count'], equals(1));
       expect(decoded['weight_logs_count'], equals(1));
       expect(decoded['has_user_profile'], isTrue);
+      expect(decoded['fasting_logs_count'], equals(0));
+      expect(decoded['calibrated_dishware_count'], equals(0));
+      expect(decoded['meal_templates_count'], equals(0));
 
       expect((decoded['meals'] as List).length, equals(1));
+      expect(decoded['meal_images'], isEmpty);
       expect((decoded['pantry_items'] as List).length, equals(1));
       expect((decoded['weight_logs'] as List).length, equals(1));
       expect(decoded['user_profile'], isNotNull);
       expect((decoded['user_profile'] as Map<String, dynamic>)['name'], equals('Victor'));
+      expect(decoded['fasting_logs'], isEmpty);
+      expect(decoded['calibrated_dishware'], isEmpty);
+      expect(decoded['meal_templates'], isEmpty);
     });
 
     test('importFromJsonString restaura fielmente todas las entidades v2 en SQLite', () async {
@@ -206,6 +215,7 @@ void main() {
         inMemoryDatabasePath,
         options: OpenDatabaseOptions(
           version: 3,
+          singleInstance: false,
           onCreate: (db, version) async {
             await DatabaseSchema.createAllTables(db);
           },
@@ -251,9 +261,13 @@ void main() {
 
       final metadata = await BackupService.instance.inspectBackupFile(file);
       expect(metadata['meals_count'], equals(1));
+      expect(metadata['meal_images_count'], equals(0));
       expect(metadata['pantry_count'], equals(1));
       expect(metadata['weight_logs_count'], equals(1));
       expect(metadata['has_user_profile'], isTrue);
+      expect(metadata['fasting_logs_count'], equals(0));
+      expect(metadata['calibrated_dishware_count'], equals(0));
+      expect(metadata['meal_templates_count'], equals(0));
       expect(metadata['filename'], contains('food_tracker_backup_'));
     });
 
