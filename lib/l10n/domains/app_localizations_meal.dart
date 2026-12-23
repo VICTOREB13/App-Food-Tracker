@@ -171,6 +171,30 @@ abstract class AppLocalizationsMeal extends AppLocalizationsDashboard {
   String get decisionLowQualitySubtitle;
   String get decisionRetakePhoto;
   String get decisionAnalyzeAnyway;
+
+  String get queueQueued;
+  String get queueOptimizingPhoto;
+  String queueOptimizingAngles(int count);
+  String get queueCompressingImage;
+  String get queueSavingPhoto;
+  String get queueEvaluatingImage;
+  String get queueNotFood;
+  String get queueLowQuality;
+  String queueQueryingModel(String model);
+  String get queueSavingResult;
+  String get queueCompleted;
+  String get queueFailed;
+  String get queueResuming;
+  String get queueRetrying;
+  String get queueUnclassifiedMeal;
+  String get queueImageMissingError;
+  String get queueRetryImageMissingError;
+  String photoCounterBadge(int current, int total);
+  String get aiVolumetricReasoningTitle;
+  String aiErrorMarginLabel(int kcal);
+  String get aiDecisionGateFallbackChip;
+  String get aiAtwaterWarningTitle;
+  String aiAtwaterWarningSummary(int count);
 }
 
 /// Extension to localize invariant meal keys ('Desayuno', 'Almuerzo', 'Cena', 'Snack', 'Otro')

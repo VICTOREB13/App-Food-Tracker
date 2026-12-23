@@ -168,4 +168,28 @@ abstract class AppLocalizationsEsMeal extends AppLocalizationsEsDashboard {
   @override String get decisionLowQualitySubtitle => 'La imagen parece borrosa o poco iluminada.';
   @override String get decisionRetakePhoto => 'Tomar otra foto';
   @override String get decisionAnalyzeAnyway => 'Analizar de todos modos';
+
+  @override String get queueQueued => 'En cola';
+  @override String get queueOptimizingPhoto => 'Optimizando foto...';
+  @override String queueOptimizingAngles(int count) => 'Optimizando $count ángulos...';
+  @override String get queueCompressingImage => 'Comprimiendo imagen...';
+  @override String get queueSavingPhoto => 'Guardando foto...';
+  @override String get queueEvaluatingImage => 'Evaluando imagen...';
+  @override String get queueNotFood => 'No parece comida';
+  @override String get queueLowQuality => 'Calidad de imagen baja';
+  @override String queueQueryingModel(String model) => 'Consultando $model...';
+  @override String get queueSavingResult => 'Calculando macros y guardando...';
+  @override String get queueCompleted => 'Comida analizada y registrada';
+  @override String get queueFailed => 'Error al analizar la comida';
+  @override String get queueResuming => 'Reanudando análisis...';
+  @override String get queueRetrying => 'En cola para reintento...';
+  @override String get queueUnclassifiedMeal => 'Comida sin clasificar';
+  @override String get queueImageMissingError => 'No se encontró la imagen guardada.';
+  @override String get queueRetryImageMissingError => 'No se encontró la imagen para reintentar.';
+  @override String photoCounterBadge(int current, int total) => '$current/$total';
+  @override String get aiVolumetricReasoningTitle => 'Razonamiento volumétrico';
+  @override String aiErrorMarginLabel(int kcal) => '±$kcal kcal';
+  @override String get aiDecisionGateFallbackChip => 'AUTO → respaldo';
+  @override String get aiAtwaterWarningTitle => 'Revisar calorías';
+  @override String aiAtwaterWarningSummary(int count) => '$count ítem(s) con calorías inconsistentes';
 }

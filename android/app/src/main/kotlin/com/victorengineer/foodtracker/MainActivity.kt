@@ -13,9 +13,18 @@ import java.io.File
 
 open class MainActivity: FlutterActivity() {
     private val installerChannelName = "com.victorengineer.foodtracker/app_installer"
+    private var voiceRecorderHandler: VoiceRecorderHandler? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+
+        voiceRecorderHandler?.dispose()
+        voiceRecorderHandler = VoiceRecorderHandler(this).also { handler ->
+            MethodChannel(
+                flutterEngine.dartExecutor.binaryMessenger,
+                VoiceRecorderHandler.CHANNEL_NAME
+            ).setMethodCallHandler(handler)
+        }
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, installerChannelName)
             .setMethodCallHandler { call, result ->
@@ -142,5 +151,22 @@ open class MainActivity: FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        if (voiceRecorderHandler?.handlePermissionResult(requestCode, grantResults) == true) {
+            return
+        }
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+    }
+
+    override fun onDestroy() {
+        voiceRecorderHandler?.dispose()
+        voiceRecorderHandler = null
+        super.onDestroy()
     }
 }

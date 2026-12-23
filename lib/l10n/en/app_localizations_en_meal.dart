@@ -168,4 +168,28 @@ abstract class AppLocalizationsEnMeal extends AppLocalizationsEnDashboard {
   @override String get decisionLowQualitySubtitle => 'The photo looks blurry or poorly lit.';
   @override String get decisionRetakePhoto => 'Retake photo';
   @override String get decisionAnalyzeAnyway => 'Analyze anyway';
+
+  @override String get queueQueued => 'Queued';
+  @override String get queueOptimizingPhoto => 'Optimizing photo...';
+  @override String queueOptimizingAngles(int count) => 'Optimizing $count angles...';
+  @override String get queueCompressingImage => 'Compressing image...';
+  @override String get queueSavingPhoto => 'Saving photo...';
+  @override String get queueEvaluatingImage => 'Evaluating image...';
+  @override String get queueNotFood => 'Does not look like food';
+  @override String get queueLowQuality => 'Low image quality';
+  @override String queueQueryingModel(String model) => 'Querying $model...';
+  @override String get queueSavingResult => 'Calculating macros and saving...';
+  @override String get queueCompleted => 'Meal analyzed and saved';
+  @override String get queueFailed => 'Could not analyze meal';
+  @override String get queueResuming => 'Resuming analysis...';
+  @override String get queueRetrying => 'Queued for retry...';
+  @override String get queueUnclassifiedMeal => 'Unclassified meal';
+  @override String get queueImageMissingError => 'Saved image file not found.';
+  @override String get queueRetryImageMissingError => 'Image file not found for retry.';
+  @override String photoCounterBadge(int current, int total) => '$current/$total';
+  @override String get aiVolumetricReasoningTitle => 'Volumetric reasoning';
+  @override String aiErrorMarginLabel(int kcal) => '±$kcal kcal';
+  @override String get aiDecisionGateFallbackChip => 'AUTO → fallback';
+  @override String get aiAtwaterWarningTitle => 'Check calories';
+  @override String aiAtwaterWarningSummary(int count) => '$count item(s) with inconsistent calories';
 }
