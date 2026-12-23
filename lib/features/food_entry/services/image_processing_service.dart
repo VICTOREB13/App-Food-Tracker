@@ -201,8 +201,7 @@ class ImageProcessingService implements IImageProcessingService {
 
     int deletedCount = 0;
     for (final meal in meals) {
-      final path = meal.imagePath;
-      if (path != null && path.trim().isNotEmpty) {
+      for (final path in meal.allImagePaths) {
         try {
           final file = File(MealImageFileNamer.normalizeFilePath(path));
           if (await file.exists()) {

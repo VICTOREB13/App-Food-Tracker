@@ -2,13 +2,13 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
+import 'package:food_tracker/features/food_entry/services/correction_memory_service.dart';
 import 'package:food_tracker/features/food_entry/services/image_processing_service.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
 import 'package:food_tracker/core/ui/components/ve_app_bar.dart';
 import 'package:food_tracker/features/food_entry/widgets/food_item_editor_dialog.dart';
 import 'package:food_tracker/features/food_entry/widgets/food_items_list_card.dart';
 import 'package:food_tracker/features/food_entry/widgets/meal_ai_reanalyze_button.dart';
-import 'package:food_tracker/features/food_entry/widgets/meal_ai_validation_chips.dart';
 import 'package:food_tracker/features/food_entry/widgets/meal_analysis_pacing.dart';
 import 'package:food_tracker/features/food_entry/widgets/meal_detail_actions.dart';
 import 'package:food_tracker/features/food_entry/widgets/meal_form_fields.dart';
@@ -17,6 +17,7 @@ import 'package:food_tracker/features/food_entry/widgets/meal_image_picker.dart'
 import 'package:food_tracker/features/food_entry/widgets/meal_macro_chips_row.dart';
 import 'package:food_tracker/features/food_entry/widgets/meal_micronutrient_chips_row.dart';
 import 'package:food_tracker/features/food_entry/widgets/meal_nutrition_notice_banner.dart';
+import 'package:food_tracker/features/food_entry/widgets/meal_reasoning_section.dart';
 import 'package:food_tracker/features/food_entry/widgets/meal_sticky_action_dock.dart';
 import 'food_entry.controller.dart';
 import 'food_entry.model.dart';
@@ -36,9 +37,9 @@ class _MealDetailViewState extends State<MealDetailView> {
   late final TextEditingController _nameController, _notesController;
   late String _mealType;
   late DateTime _date;
-  String? _imagePath, _aiBreakdownJson, _modelUsed, _thinkingLevel;
+  String? _imagePath, _aiBreakdownJson, _modelUsed, _thinkingLevel, _reasoning, _decisionGateReason;
   int? _confidencePercentage, _calorieErrorMargin;
-  bool _isPartial = false, _isFallback = false, _isSaving = false, _isReanalyzing = false;
+  bool _isPartial = false, _isFallback = false, _decisionGateFailOpen = false, _isSaving = false, _isReanalyzing = false;
   List<FoodItem> _items = [];
   List<String> _extraImagePaths = [];
   double _calories = 0.0, _protein = 0.0, _carbs = 0.0, _fat = 0.0, _fiber = 0.0, _sodium = 0.0, _sugar = 0.0;
@@ -65,8 +66,10 @@ class _MealDetailViewState extends State<MealDetailView> {
       _calorieErrorMargin = meal.calorieErrorMargin;
       _aiBreakdownJson = meal.aiBreakdownJson;
       _isPartial = meal.isPartial;
-      _modelUsed = meal.modelUsed; _isFallback = meal.isFallback; _thinkingLevel = meal.thinkingLevel;
-      _parseTelemetryFromJson(meal.aiBreakdownJson);
+      final telemetry = MealTelemetry.parse(meal.aiBreakdownJson);
+      _modelUsed = meal.modelUsed ?? telemetry.modelUsed; _isFallback = meal.isFallback || telemetry.isFallback;
+      _thinkingLevel = meal.thinkingLevel ?? telemetry.thinkingLevel; _reasoning = telemetry.reasoning;
+      _decisionGateFailOpen = telemetry.decisionGateFailOpen; _decisionGateReason = telemetry.decisionGateReason;
     }
   }
 
@@ -156,9 +159,9 @@ class _MealDetailViewState extends State<MealDetailView> {
           _calorieErrorMargin = analysis.calorieErrorMargin;
           _aiBreakdownJson = json.encode(analysis.toMap());
           _isPartial = analysis.isPartial;
-          _modelUsed = analysis.modelUsed;
-          _isFallback = analysis.isFallback;
-          _thinkingLevel = analysis.thinkingLevel;
+          _modelUsed = analysis.modelUsed; _isFallback = analysis.isFallback; _thinkingLevel = analysis.thinkingLevel;
+          _reasoning = analysis.reasoning; _decisionGateFailOpen = analysis.decisionGateFailOpen;
+          _decisionGateReason = analysis.decisionGateReason;
         });
         if (_items.isNotEmpty) {
           _recalculateTotals();
@@ -192,6 +195,9 @@ class _MealDetailViewState extends State<MealDetailView> {
     if (mounted) {
       setState(() => _isSaving = false);
     }
+    if (saved) {
+      unawaited(_flushPendingCorrections());
+    }
     if (saved && mounted) {
       Navigator.of(context).pop();
     }
@@ -212,39 +218,32 @@ class _MealDetailViewState extends State<MealDetailView> {
     }
   }
 
+  final List<({String name, double original, double updated})> _pendingCorrections = [];
+
   Future<void> _editItem(FoodItem item) async {
     final edited = await showFoodItemEditorDialog(context, initialItem: item);
     if (edited != null) {
       final idx = _items.indexWhere((e) => e.id == item.id);
       if (idx != -1) {
+        final original = _items[idx];
         setState(() => _items[idx] = edited);
         _recalculateTotals();
+        _pendingCorrections.add((name: edited.name, original: original.estimatedGrams, updated: edited.estimatedGrams));
       }
+    }
+  }
+
+  Future<void> _flushPendingCorrections() async {
+    final pending = List.of(_pendingCorrections);
+    _pendingCorrections.clear();
+    for (final c in pending) {
+      try { await CorrectionMemoryService.instance.recordCorrection(c.name, c.original, c.updated); } catch (_) {}
     }
   }
 
   void _deleteItem(FoodItem item) {
     setState(() => _items.removeWhere((e) => e.id == item.id));
     _recalculateTotals();
-  }
-
-  void _parseTelemetryFromJson(String? raw) {
-    if (raw == null || raw.trim().isEmpty) return;
-    try {
-      var c = raw.trim();
-      final m = RegExp(r'```(?:json)?\s*([\s\S]*?)\s*```').firstMatch(c);
-      if (m != null) c = m.group(1)!.trim();
-      final b1 = c.indexOf('{'), b2 = c.lastIndexOf('}');
-      if (b1 != -1 && b2 > b1) c = c.substring(b1, b2 + 1).trim();
-      final d = json.decode(c);
-      if (d is Map<String, dynamic>) {
-        final mod = d['model_used']?.toString() ?? d['modelUsed']?.toString();
-        if (mod != null && mod.isNotEmpty) _modelUsed = mod;
-        if (d['is_fallback'] == true || d['isFallback'] == true) _isFallback = true;
-        final t = d['thinking_level']?.toString() ?? d['thinkingLevel']?.toString();
-        if (t != null && t.isNotEmpty) _thinkingLevel = t;
-      }
-    } catch (_) {}
   }
 
   @override
@@ -265,7 +264,11 @@ class _MealDetailViewState extends State<MealDetailView> {
           const SizedBox(height: 16),
           MealMacroChipsRow(calories: _calories, protein: _protein, carbs: _carbs, fat: _fat),
           const SizedBox(height: 8),
-          MealAiValidationChips(confidencePercentage: _confidencePercentage, calorieErrorMargin: _calorieErrorMargin, isPartial: _isPartial, modelUsed: _modelUsed, isFallback: _isFallback, thinkingLevel: _thinkingLevel),
+          MealReasoningSection(
+            items: _items, confidencePercentage: _confidencePercentage, calorieErrorMargin: _calorieErrorMargin,
+            isPartial: _isPartial, modelUsed: _modelUsed, isFallback: _isFallback, thinkingLevel: _thinkingLevel,
+            reasoning: _reasoning, decisionGateFailOpen: _decisionGateFailOpen, decisionGateReason: _decisionGateReason,
+          ),
           if (_calories >= 900 || _fat >= 45)
             Padding(padding: const EdgeInsets.only(top: 10), child: MealNutritionNoticeBanner(calories: _calories, fat: _fat)),
           if (_fiber > 0 || _sodium > 0 || _sugar > 0)

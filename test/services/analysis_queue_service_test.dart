@@ -104,7 +104,7 @@ void main() {
       await service.retryTask('missing-img-task');
 
       expect(task.status, equals(AnalysisStatus.failed));
-      expect(task.error, contains('No se encontró el archivo'));
+      expect(task.error, equals('No se encontró la imagen para reintentar.'));
     });
 
     test('enqueueMealAnalysis places task immediately in step 0 with progress 0.05', () async {

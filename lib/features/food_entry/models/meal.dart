@@ -102,8 +102,8 @@ class Meal {
   }) {
     if (items != null && items.isNotEmpty) {
       int? conf, margin;
-      String? modelUsed, thinkingLevel, reasoning;
-      bool? isPartial, isFallback;
+      String? modelUsed, thinkingLevel, reasoning, gateReason;
+      bool? isPartial, isFallback, gateFailOpen;
       if (rawJson != null && rawJson.trim().isNotEmpty) {
         try {
           final d = json.decode(_cleanJson(rawJson));
@@ -123,6 +123,8 @@ class Meal {
             }
             if (d['is_partial'] == true || d['isPartial'] == true) isPartial = true;
             if (d['is_fallback'] == true || d['isFallback'] == true) isFallback = true;
+            if (d['decision_gate_fail_open'] == true || d['decisionGateFailOpen'] == true) gateFailOpen = true;
+            final gr = (d['decision_gate_reason'] ?? d['decisionGateReason'])?.toString().trim(); if (gr != null && gr.isNotEmpty) gateReason = gr;
           }
         } catch (_) {}
       }
@@ -142,6 +144,8 @@ class Meal {
         if (isFallback == true) 'is_fallback': true,
         if (thinkingLevel != null) 'thinking_level': thinkingLevel,
         if (reasoning != null) 'razonamiento_volumetrico': reasoning,
+        if (gateFailOpen == true) 'decision_gate_fail_open': true,
+        if (gateReason != null) 'decision_gate_reason': gateReason,
       });
     }
     return rawJson;
@@ -221,9 +225,13 @@ class Meal {
     final effectiveCal = eff(sumCal, calories), effectiveProt = eff(sumProt, protein);
     final effectiveCarbs = eff(sumCarbs, carbs), effectiveFat = eff(sumFat, fat);
     final effectiveFiber = eff(sumFiber, fiber), effectiveSodium = eff(sumSodium, sodium), effectiveSugar = eff(sumSugar, sugar);
+    final aiMap = _decodeAiMap();
     final conf = confidencePercentage, margin = calorieErrorMargin;
     final model = modelUsed, fallback = isFallback, thinking = thinkingLevel, partial = isPartial;
-    final reasoning = _decodeAiMap()?['razonamiento_volumetrico']?.toString();
+    final reasoning = aiMap?['razonamiento_volumetrico']?.toString();
+    final gateFailOpen = aiMap?['decision_gate_fail_open'] == true || aiMap?['decisionGateFailOpen'] == true;
+    final rawGr = (aiMap?['decision_gate_reason'] ?? aiMap?['decisionGateReason'])?.toString().trim();
+    final gateReason = (rawGr != null && rawGr.isNotEmpty) ? rawGr : null;
     final newBreakdown = json.encode({
       'plato': name,
       'items': newItems.map((e) => e.toJson()).toList(),
@@ -238,6 +246,8 @@ class Meal {
       if (fallback) 'is_fallback': true,
       if (thinking != null) 'thinking_level': thinking,
       if (reasoning != null) 'razonamiento_volumetrico': reasoning,
+      if (gateFailOpen) 'decision_gate_fail_open': true,
+      if (gateReason != null) 'decision_gate_reason': gateReason,
     });
     return copyWith(
       calories: effectiveCal, protein: effectiveProt, carbs: effectiveCarbs, fat: effectiveFat,
