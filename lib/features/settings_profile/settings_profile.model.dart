@@ -1,22 +1,31 @@
 import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:food_tracker/core/models/ai_inference_provider.dart';
 import 'package:food_tracker/core/models/daily_goals.dart';
 import 'package:food_tracker/core/models/gemini_model_info.dart';
 import 'package:food_tracker/core/models/storage_mode.dart';
 import 'package:food_tracker/features/settings_profile/models/user_profile.dart';
 
+export 'package:food_tracker/core/models/ai_inference_provider.dart';
 export 'package:food_tracker/core/models/daily_goals.dart';
 export 'package:food_tracker/core/models/gemini_model_info.dart';
 export 'package:food_tracker/core/models/storage_mode.dart';
 export 'package:food_tracker/features/settings_profile/models/user_profile.dart';
-import 'package:material_ui/material_ui.dart';
+
 /// Immutable state container for the Settings & Profile vertical slice.
 /// Implements the Immutable Sentinel Pattern for atomic field updates and BYOK keystore management.
 @immutable
 class SettingsProfileState {
   final UserProfile? profile;
+  final AiInferenceProvider activeAiProvider;
   final String? geminiApiKey;
   final String? selectedGeminiModel;
   final String? usdaApiKey;
+  final Map<AiInferenceProvider, String> providerApiKeys;
+  final Map<AiInferenceProvider, String> providerModels;
+  final Map<AiInferenceProvider, List<GeminiModelInfo>> providerAvailableModels;
+  final bool isLoadingProviderModels;
+  final bool isOnlineProviderModels;
   final List<GeminiModelInfo> availableGeminiModels;
   final bool isLoadingModels;
   final bool isOnlineModels;
@@ -33,9 +42,15 @@ class SettingsProfileState {
 
   const SettingsProfileState({
     this.profile,
+    this.activeAiProvider = AiInferenceProvider.gemini,
     this.geminiApiKey,
     this.selectedGeminiModel,
     this.usdaApiKey,
+    this.providerApiKeys = const {},
+    this.providerModels = const {},
+    this.providerAvailableModels = const {},
+    this.isLoadingProviderModels = false,
+    this.isOnlineProviderModels = false,
     this.availableGeminiModels = const [],
     this.isLoadingModels = false,
     this.isOnlineModels = false,
@@ -55,11 +70,29 @@ class SettingsProfileState {
   bool get hasUsdaApiKey => usdaApiKey != null && usdaApiKey!.trim().isNotEmpty;
   bool get isDarkMode => themeMode == ThemeMode.dark;
 
+  static bool _modelMapsEqual(
+    Map<AiInferenceProvider, List<GeminiModelInfo>> a,
+    Map<AiInferenceProvider, List<GeminiModelInfo>> b,
+  ) {
+    if (identical(a, b)) return true;
+    if (a.length != b.length) return false;
+    for (final entry in a.entries) {
+      if (!listEquals(entry.value, b[entry.key])) return false;
+    }
+    return true;
+  }
+
   SettingsProfileState copyWith({
     Object? profile = _sentinel,
+    AiInferenceProvider? activeAiProvider,
     Object? geminiApiKey = _sentinel,
     Object? selectedGeminiModel = _sentinel,
     Object? usdaApiKey = _sentinel,
+    Map<AiInferenceProvider, String>? providerApiKeys,
+    Map<AiInferenceProvider, String>? providerModels,
+    Map<AiInferenceProvider, List<GeminiModelInfo>>? providerAvailableModels,
+    bool? isLoadingProviderModels,
+    bool? isOnlineProviderModels,
     List<GeminiModelInfo>? availableGeminiModels,
     bool? isLoadingModels,
     bool? isOnlineModels,
@@ -76,6 +109,7 @@ class SettingsProfileState {
       profile: identical(profile, _sentinel)
           ? this.profile
           : (profile as UserProfile?),
+      activeAiProvider: activeAiProvider ?? this.activeAiProvider,
       geminiApiKey: identical(geminiApiKey, _sentinel)
           ? this.geminiApiKey
           : (geminiApiKey as String?),
@@ -85,6 +119,14 @@ class SettingsProfileState {
       usdaApiKey: identical(usdaApiKey, _sentinel)
           ? this.usdaApiKey
           : (usdaApiKey as String?),
+      providerApiKeys: providerApiKeys ?? this.providerApiKeys,
+      providerModels: providerModels ?? this.providerModels,
+      providerAvailableModels:
+          providerAvailableModels ?? this.providerAvailableModels,
+      isLoadingProviderModels:
+          isLoadingProviderModels ?? this.isLoadingProviderModels,
+      isOnlineProviderModels:
+          isOnlineProviderModels ?? this.isOnlineProviderModels,
       availableGeminiModels:
           availableGeminiModels ?? this.availableGeminiModels,
       isLoadingModels: isLoadingModels ?? this.isLoadingModels,
@@ -108,9 +150,18 @@ class SettingsProfileState {
       other is SettingsProfileState &&
           runtimeType == other.runtimeType &&
           profile == other.profile &&
+          activeAiProvider == other.activeAiProvider &&
           geminiApiKey == other.geminiApiKey &&
           selectedGeminiModel == other.selectedGeminiModel &&
           usdaApiKey == other.usdaApiKey &&
+          mapEquals(providerApiKeys, other.providerApiKeys) &&
+          mapEquals(providerModels, other.providerModels) &&
+          _modelMapsEqual(
+            providerAvailableModels,
+            other.providerAvailableModels,
+          ) &&
+          isLoadingProviderModels == other.isLoadingProviderModels &&
+          isOnlineProviderModels == other.isOnlineProviderModels &&
           listEquals(availableGeminiModels, other.availableGeminiModels) &&
           isLoadingModels == other.isLoadingModels &&
           isOnlineModels == other.isOnlineModels &&
@@ -126,9 +177,19 @@ class SettingsProfileState {
   @override
   int get hashCode =>
       profile.hashCode ^
+      activeAiProvider.hashCode ^
       (geminiApiKey?.hashCode ?? 0) ^
       (selectedGeminiModel?.hashCode ?? 0) ^
       (usdaApiKey?.hashCode ?? 0) ^
+      Object.hashAllUnordered(
+        providerApiKeys.entries.map((e) => Object.hash(e.key, e.value)),
+      ) ^
+      Object.hashAllUnordered(
+        providerModels.entries.map((e) => Object.hash(e.key, e.value)),
+      ) ^
+      providerAvailableModels.length.hashCode ^
+      isLoadingProviderModels.hashCode ^
+      isOnlineProviderModels.hashCode ^
       availableGeminiModels.hashCode ^
       isLoadingModels.hashCode ^
       isOnlineModels.hashCode ^

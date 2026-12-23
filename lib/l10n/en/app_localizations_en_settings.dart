@@ -191,5 +191,19 @@ abstract class AppLocalizationsEnSettings extends AppLocalizationsEnProfile {
   @override String get changelogNoNotes => 'No release notes.';
   @override String get changelogInstallAction => 'Install';
   @override String get changelogOpenGitHubAction => 'GitHub';
+
+  @override String get aiProviderHeader => 'AI Provider';
+  @override String get aiProviderSubtitle => 'Choose your inference service';
+  @override String get providerGeminiActiveNote => 'Decision Gate and Thinking active.';
+  @override String get providerNoDecisionGateNote => 'Decision Gate and Thinking apply to Gemini only.';
+  @override String get providerApiKeyHint => 'Paste API key';
+  @override String get providerApiKeySaved => 'API key saved.';
+  @override String get providerApiKeyRemoved => 'API key removed.';
+  @override String get providerModelLabel => 'Model';
+  @override String get providerSaveKeyAction => 'Save';
+  @override String get providerDeleteKeyAction => 'Delete';
+  @override String get providerRefreshModelsTooltip => 'Refresh models';
+  @override String get providerOfflineModelsNote => 'Offline catalog';
+  @override String get providerOnlineModelsNote => 'Online catalog';
 }
 

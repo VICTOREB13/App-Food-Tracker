@@ -191,5 +191,19 @@ abstract class AppLocalizationsSettings extends AppLocalizationsProfile {
   String get changelogNoNotes;
   String get changelogInstallAction;
   String get changelogOpenGitHubAction;
+
+  String get aiProviderHeader;
+  String get aiProviderSubtitle;
+  String get providerGeminiActiveNote;
+  String get providerNoDecisionGateNote;
+  String get providerApiKeyHint;
+  String get providerApiKeySaved;
+  String get providerApiKeyRemoved;
+  String get providerModelLabel;
+  String get providerSaveKeyAction;
+  String get providerDeleteKeyAction;
+  String get providerRefreshModelsTooltip;
+  String get providerOfflineModelsNote;
+  String get providerOnlineModelsNote;
 }
 

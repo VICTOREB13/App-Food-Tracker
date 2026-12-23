@@ -2,28 +2,31 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:food_tracker/core/adapters/encrypted_storage_adapter.dart';
+import 'package:food_tracker/core/database/database_service.dart';
 import 'package:food_tracker/core/di/service_locator.dart';
 import 'package:food_tracker/core/interfaces/daos_interfaces.dart';
 import 'package:food_tracker/core/ports/database_port.dart';
 import 'package:food_tracker/core/ports/secure_storage_port.dart';
-import 'package:food_tracker/features/data_backup/services/backup_service.dart';
-import 'package:food_tracker/core/database/database_service.dart';
 import 'package:food_tracker/core/services/ai/gemini_model_service.dart';
+import 'package:food_tracker/core/services/ai/openai_compatible_model_service.dart';
 import 'package:food_tracker/core/services/platform/home_widget_service.dart';
-import 'package:food_tracker/features/biometrics_weight/services/metabolic_calculator.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
+import 'package:food_tracker/features/biometrics_weight/services/metabolic_calculator.dart';
+import 'package:food_tracker/features/data_backup/services/backup_service.dart';
+import 'ai_provider_settings.mixin.dart';
 import 'settings_profile.model.dart';
 
-/// State controller for Settings & User Profile managing BYOK, theme, locale,
-/// metabolic goals, and database maintenance via hexagonal ports.
-class SettingsProfileController extends ChangeNotifier {
+/// State controller for Settings & User Profile managing multi-provider BYOK,
+/// theme, locale, metabolic goals, and database maintenance via hexagonal ports.
+class SettingsProfileController extends ChangeNotifier with AiProviderSettingsMixin {
   static SettingsProfileController instance = SettingsProfileController();
 
   final ISecureStoragePort _secureStorage;
   final IDatabasePort? _dbPort;
   final IUserProfileDao _userProfileDao;
   GeminiModelService _geminiModelService;
+  final OpenAiCompatibleModelService _openAiModelService;
   final ThemeManager _themeManager;
   SettingsProfileState _state = SettingsProfileState.initial;
 
@@ -32,28 +35,40 @@ class SettingsProfileController extends ChangeNotifier {
     IDatabasePort? databasePort,
     IUserProfileDao? userProfileDao,
     GeminiModelService? geminiModelService,
+    OpenAiCompatibleModelService? openAiModelService,
     ThemeManager? themeManager,
   })  : _secureStorage = secureStoragePort ?? (getIt.isRegistered<ISecureStoragePort>() ? getIt<ISecureStoragePort>() : EncryptedStorageAdapter(service: SecureStorageService.instance)),
         _dbPort = databasePort ?? (getIt.isRegistered<IDatabasePort>() ? getIt<IDatabasePort>() : null),
         _userProfileDao = userProfileDao ?? (databasePort?.userProfileDao ?? (getIt.isRegistered<IUserProfileDao>() ? getIt<IUserProfileDao>() : DatabaseService.instance.userProfileDao)),
         _geminiModelService = geminiModelService ?? GeminiModelService.instance,
+        _openAiModelService = openAiModelService ?? OpenAiCompatibleModelService.instance,
         _themeManager = themeManager ?? ThemeManager.instance;
 
   @visibleForTesting static void setMockInstance(SettingsProfileController mock) => instance = mock;
   @visibleForTesting static void resetInstance() => instance = SettingsProfileController();
   @visibleForTesting void setGeminiModelServiceForTesting(GeminiModelService s) => _geminiModelService = s;
 
-  SettingsProfileState get state => _state;
-  UserProfile? get profile => _state.profile; String? get geminiApiKey => _state.geminiApiKey;
-  bool get hasApiKey => _state.hasApiKey; bool get hasUsdaApiKey => _state.hasUsdaApiKey;
+  @override SettingsProfileState get state => _state;
+  @override ISecureStoragePort get secureStoragePort => _secureStorage;
+  @override OpenAiCompatibleModelService get openAiModelService => _openAiModelService;
+  @override void updateProviderState(SettingsProfileState next) { _state = next; notifyListeners(); }
+
+  UserProfile? get profile => _state.profile;
+  String? get geminiApiKey => _state.geminiApiKey;
+  bool get hasApiKey => _state.hasApiKey;
+  bool get hasUsdaApiKey => _state.hasUsdaApiKey;
   String? get selectedGeminiModel => _state.selectedGeminiModel;
   String? get usdaApiKey => _state.usdaApiKey;
   List<GeminiModelInfo> get availableGeminiModels => _state.availableGeminiModels;
-  bool get isLoadingModels => _state.isLoadingModels; bool get isOnlineModels => _state.isOnlineModels;
+  bool get isLoadingModels => _state.isLoadingModels;
+  bool get isOnlineModels => _state.isOnlineModels;
   DailyGoals get dailyGoals => _state.dailyGoals;
   Map<String, dynamic> get dbStats => _state.dbStats;
-  bool get isLoading => _state.isLoading; bool get isSaving => _state.isSaving;
-  StorageMode get storageMode => _state.storageMode; Locale? get currentLocale => _state.locale; ThemeMode get themeMode => _state.themeMode;
+  bool get isLoading => _state.isLoading;
+  bool get isSaving => _state.isSaving;
+  StorageMode get storageMode => _state.storageMode;
+  Locale? get currentLocale => _state.locale;
+  ThemeMode get themeMode => _state.themeMode;
 
   Future<void> init() async {
     _state = _state.copyWith(isLoading: true);
@@ -81,6 +96,7 @@ class SettingsProfileController extends ChangeNotifier {
           selectedGeminiModel: model ?? GeminiModelService.fallbackModels.first.name,
         );
       }
+      await initProviderSettings();
     } finally {
       _state = _state.copyWith(isLoading: false);
       notifyListeners();
@@ -89,8 +105,7 @@ class SettingsProfileController extends ChangeNotifier {
 
   Future<void> loadProfile() async {
     try {
-      final saved = await _userProfileDao.getUserProfile();
-      _state = _state.copyWith(profile: saved);
+      _state = _state.copyWith(profile: await _userProfileDao.getUserProfile());
       notifyListeners();
     } catch (_) {}
   }
@@ -133,15 +148,12 @@ class SettingsProfileController extends ChangeNotifier {
     await _secureStorage.setStorageMode(mode);
   }
 
+  @override
   Future<void> saveApiKey(String key) async {
     final trimmed = key.trim();
     if (trimmed.isEmpty) {
       await _secureStorage.deleteGeminiApiKey();
-      _state = _state.copyWith(
-        geminiApiKey: null,
-        availableGeminiModels: GeminiModelService.fallbackModels,
-        isOnlineModels: false,
-      );
+      _state = _state.copyWith(geminiApiKey: null, availableGeminiModels: GeminiModelService.fallbackModels, isOnlineModels: false);
     } else {
       await _secureStorage.setGeminiApiKey(trimmed);
       _state = _state.copyWith(geminiApiKey: trimmed);
@@ -150,6 +162,7 @@ class SettingsProfileController extends ChangeNotifier {
     notifyListeners();
   }
 
+  @override
   Future<void> saveSelectedGeminiModel(String modelName) async {
     final trimmed = modelName.trim();
     if (trimmed.isEmpty) {
@@ -178,10 +191,8 @@ class SettingsProfileController extends ChangeNotifier {
     final key = _state.geminiApiKey?.trim();
     if (key == null || key.isEmpty) {
       _state = _state.copyWith(
-        availableGeminiModels: GeminiModelService.fallbackModels,
-        isOnlineModels: false,
-        isLoadingModels: false,
-        selectedGeminiModel: _state.selectedGeminiModel ?? GeminiModelService.fallbackModels.first.name,
+        availableGeminiModels: GeminiModelService.fallbackModels, isOnlineModels: false,
+        isLoadingModels: false, selectedGeminiModel: _state.selectedGeminiModel ?? GeminiModelService.fallbackModels.first.name,
       );
       notifyListeners();
       return;
@@ -190,27 +201,19 @@ class SettingsProfileController extends ChangeNotifier {
     notifyListeners();
     try {
       final models = await _geminiModelService.fetchAvailableModels(key);
-      _state = _state.copyWith(
-        availableGeminiModels: models.isNotEmpty ? models : GeminiModelService.fallbackModels,
-        isOnlineModels: models.isNotEmpty,
-      );
+      _state = _state.copyWith(availableGeminiModels: models.isNotEmpty ? models : GeminiModelService.fallbackModels, isOnlineModels: models.isNotEmpty);
     } catch (_) {
       _state = _state.copyWith(availableGeminiModels: GeminiModelService.fallbackModels, isOnlineModels: false);
     } finally {
-      final eff = GeminiModelService.resolveEffectiveModel(
-        availableModels: _state.availableGeminiModels,
-        savedSelection: _state.selectedGeminiModel,
-      );
-      String? sel = _state.selectedGeminiModel;
-      if (sel == null || !_state.availableGeminiModels.any((m) => m.name == sel)) sel = eff;
+      final eff = GeminiModelService.resolveEffectiveModel(availableModels: _state.availableGeminiModels, savedSelection: _state.selectedGeminiModel);
+      final sel = (_state.selectedGeminiModel != null && _state.availableGeminiModels.any((m) => m.name == _state.selectedGeminiModel)) ? _state.selectedGeminiModel : eff;
       _state = _state.copyWith(isLoadingModels: false, selectedGeminiModel: sel);
       notifyListeners();
     }
   }
 
   Future<void> refreshDailyGoals([DailyGoals? goals]) async {
-    final effective = goals ?? await _secureStorage.getDailyGoals();
-    _state = _state.copyWith(dailyGoals: effective);
+    _state = _state.copyWith(dailyGoals: goals ?? await _secureStorage.getDailyGoals());
     notifyListeners();
   }
 
@@ -221,10 +224,7 @@ class SettingsProfileController extends ChangeNotifier {
       final prof = (await _userProfileDao.getUserProfile()) ?? MetabolicCalculator.calculateProfile(
         age: 25, gender: 'male', height: 175, weight: 70, activityLevel: 'moderate', bodyGoal: 'maintenance',
       );
-      final updated = prof.copyWith(
-        targetCalories: goals.calories, targetProtein: goals.protein,
-        targetCarbs: goals.carbs, targetFat: goals.fat, updatedAt: DateTime.now(),
-      );
+      final updated = prof.copyWith(targetCalories: goals.calories, targetProtein: goals.protein, targetCarbs: goals.carbs, targetFat: goals.fat, updatedAt: DateTime.now());
       final newPrompt = MetabolicCalculator.generateMasterPrompt(updated);
       final finalProfile = updated.copyWith(masterPrompt: newPrompt);
       await _userProfileDao.saveUserProfile(finalProfile);
@@ -234,45 +234,22 @@ class SettingsProfileController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> setThemeMode(ThemeMode mode) async {
-    _state = _state.copyWith(themeMode: mode);
-    notifyListeners();
-    await _themeManager.setThemeMode(mode);
-  }
+  Future<void> setThemeMode(ThemeMode mode) async { _state = _state.copyWith(themeMode: mode); notifyListeners(); await _themeManager.setThemeMode(mode); }
+  Future<void> toggleTheme() async { await _themeManager.toggleTheme(); _state = _state.copyWith(themeMode: _themeManager.themeMode); notifyListeners(); }
 
-  Future<void> toggleTheme() async {
-    await _themeManager.toggleTheme();
-    _state = _state.copyWith(themeMode: _themeManager.themeMode);
-    notifyListeners();
-  }
-
-  Future<void> optimizeDatabase() async {
-    _state = _state.copyWith(isLoading: true);
-    notifyListeners();
-    try {
-      if (_dbPort != null) {
-        await _dbPort.executeVacuum();
-        _state = _state.copyWith(dbStats: await _dbPort.getDatabaseStats());
-      } else {
-        await DatabaseService.instance.executeVacuum();
-        _state = _state.copyWith(dbStats: await DatabaseService.instance.getDatabaseStats());
-      }
-    } finally {
-      _state = _state.copyWith(isLoading: false);
-      notifyListeners();
-    }
-  }
-
+  Future<void> optimizeDatabase() => _runWithDbSync(() => _dbPort != null ? _dbPort.executeVacuum() : DatabaseService.instance.executeVacuum());
   Future<String> exportBackup() async => BackupService.instance.exportToJsonString();
   Future<File> exportBackupToFile({String? customDirectoryPath}) => BackupService.instance.exportToJsonFile(customDirectoryPath: customDirectoryPath);
+  Future<List<File>> listBackups({String? customDirectoryPath}) async => BackupService.instance.listAvailableBackups(customDirectoryPath: customDirectoryPath);
+  Future<Map<String, int>> importBackup(String jsonContent) => _runWithDbSync(() => BackupService.instance.importFromJsonString(jsonContent));
+  Future<Map<String, int>> importBackupFromFile(File file) => _runWithDbSync(() => BackupService.instance.importFromFile(file));
 
-  Future<T> _runWithBackupSync<T>(Future<T> Function() action) async {
+  Future<T> _runWithDbSync<T>(Future<T> Function() action) async {
     _state = _state.copyWith(isLoading: true);
     notifyListeners();
     try {
       final res = await action();
-      final stats = await (_dbPort?.getDatabaseStats() ?? DatabaseService.instance.getDatabaseStats());
-      _state = _state.copyWith(dbStats: stats);
+      _state = _state.copyWith(dbStats: await (_dbPort?.getDatabaseStats() ?? DatabaseService.instance.getDatabaseStats()));
       return res;
     } finally {
       _state = _state.copyWith(isLoading: false);
@@ -280,17 +257,5 @@ class SettingsProfileController extends ChangeNotifier {
     }
   }
 
-  Future<List<File>> listBackups({String? customDirectoryPath}) async =>
-      BackupService.instance.listAvailableBackups(customDirectoryPath: customDirectoryPath);
-
-  Future<Map<String, int>> importBackup(String jsonContent) =>
-      _runWithBackupSync(() => BackupService.instance.importFromJsonString(jsonContent));
-
-  Future<Map<String, int>> importBackupFromFile(File file) =>
-      _runWithBackupSync(() => BackupService.instance.importFromFile(file));
-
-  void notifyProfileUpdated() {
-    loadProfile();
-    notifyListeners();
-  }
+  void notifyProfileUpdated() { loadProfile(); notifyListeners(); }
 }

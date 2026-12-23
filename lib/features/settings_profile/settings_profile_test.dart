@@ -39,12 +39,22 @@ class _FakeSecureStoragePort implements ISecureStoragePort {
   final Map<String, String> _storage = {};
   DailyGoals _goals = const DailyGoals();
   StorageMode _mode = StorageMode.public;
+  AiInferenceProvider _provider = AiInferenceProvider.gemini;
 
   @override Future<String?> read(String key) async => _storage[key];
   @override Future<void> write(String key, String value) async => _storage[key] = value;
   @override Future<void> delete(String key) async => _storage.remove(key);
   @override Future<bool> containsKey(String key) async => _storage.containsKey(key);
   @override Future<void> deleteAll() async => _storage.clear();
+
+  @override Future<AiInferenceProvider> getAiInferenceProvider() async => _provider;
+  @override Future<void> setAiInferenceProvider(AiInferenceProvider provider) async => _provider = provider;
+  @override Future<String?> getApiKeyForProvider(AiInferenceProvider p) async => p == AiInferenceProvider.gemini ? getGeminiApiKey() : _storage[p.apiKeyStorageKey];
+  @override Future<void> setApiKeyForProvider(AiInferenceProvider p, String k) async { if (p == AiInferenceProvider.gemini) { await setGeminiApiKey(k); } else { _storage[p.apiKeyStorageKey] = k; } }
+  @override Future<void> deleteApiKeyForProvider(AiInferenceProvider p) async { if (p == AiInferenceProvider.gemini) { await deleteGeminiApiKey(); } else { _storage.remove(p.apiKeyStorageKey); } }
+  @override Future<String?> getModelForProvider(AiInferenceProvider p) async => p == AiInferenceProvider.gemini ? getSelectedGeminiModel() : _storage[p.modelStorageKey];
+  @override Future<void> setModelForProvider(AiInferenceProvider p, String m) async { if (p == AiInferenceProvider.gemini) { await setSelectedGeminiModel(m); } else { _storage[p.modelStorageKey] = m; } }
+  @override Future<void> deleteModelForProvider(AiInferenceProvider p) async { if (p == AiInferenceProvider.gemini) { await deleteSelectedGeminiModel(); } else { _storage.remove(p.modelStorageKey); } }
 
   @override Future<String?> getGeminiApiKey() async => _storage['gemini_api_key'];
   @override Future<void> setGeminiApiKey(String apiKey) async => _storage['gemini_api_key'] = apiKey;
@@ -152,6 +162,24 @@ void main() {
       expect(controller.hasUsdaApiKey, isTrue);
       expect(controller.usdaApiKey, equals('USDA_SECRET_KEY'));
       expect(await fakeSecure.getUsdaApiKey(), equals('USDA_SECRET_KEY'));
+    });
+
+    test('multi-provider BYOK switches provider and persists per-provider keys/models', () async {
+      expect(controller.activeProvider, equals(AiInferenceProvider.gemini));
+
+      await controller.selectAiProvider(AiInferenceProvider.openRouter);
+      expect(controller.activeProvider, equals(AiInferenceProvider.openRouter));
+      expect(await fakeSecure.getAiInferenceProvider(), equals(AiInferenceProvider.openRouter));
+
+      await controller.saveProviderApiKey(AiInferenceProvider.openRouter, 'sk-or-test');
+      expect(controller.apiKeyForProvider(AiInferenceProvider.openRouter), equals('sk-or-test'));
+      expect(await fakeSecure.getApiKeyForProvider(AiInferenceProvider.openRouter), equals('sk-or-test'));
+
+      await controller.saveProviderModel(AiInferenceProvider.openRouter, 'openai/gpt-4o-mini');
+      expect(controller.selectedModelForProvider(AiInferenceProvider.openRouter), equals('openai/gpt-4o-mini'));
+
+      await controller.saveProviderApiKey(AiInferenceProvider.openRouter, '');
+      expect(controller.apiKeyForProvider(AiInferenceProvider.openRouter), isNull);
     });
   });
 
