@@ -196,7 +196,7 @@ void main() {
       expect(hdPressed, isTrue);
 
       await tester.pumpWidget(buildLocalized(const Locale('en'), busy: true));
-      await tester.pumpAndSettle();
+      await tester.pump();
       expect(tester.takeException(), isNull);
       expect(find.text('High detail'), findsOneWidget);
       expect(tester.widget<OutlinedButton>(hdFinder).onPressed, isNull);
