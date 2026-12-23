@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
+import 'package:food_tracker/l10n/app_localizations.dart';
 
 /// Soft amber notice shown when a meal has high caloric density or fat content.
 class MealNutritionNoticeBanner extends StatelessWidget {
@@ -17,22 +18,16 @@ class MealNutritionNoticeBanner extends StatelessWidget {
     required this.fat,
   });
 
-  String _message(bool isEnglish) {
+  String _message(AppLocalizations l10n) {
     final highCalories = calories >= 900;
     final highFat = fat >= 45;
     if (highCalories && highFat) {
-      return isEnglish
-          ? 'High caloric density and fat content in this meal.'
-          : 'Alta densidad calórica y contenido graso en esta comida.';
+      return l10n.mealNoticeHighCaloriesAndFat;
     }
     if (highCalories) {
-      return isEnglish
-          ? 'High caloric density in this meal (${calories.toStringAsFixed(0)} kcal).'
-          : 'Alta densidad calórica en esta comida (${calories.toStringAsFixed(0)} kcal).';
+      return l10n.mealNoticeHighCalories(calories.toStringAsFixed(0));
     }
-    return isEnglish
-        ? 'High fat content in this meal (${fat.toStringAsFixed(0)} g).'
-        : 'Alto contenido graso en esta comida (${fat.toStringAsFixed(0)} g).';
+    return l10n.mealNoticeHighFat(fat.toStringAsFixed(0));
   }
 
   @override
@@ -41,7 +36,7 @@ class MealNutritionNoticeBanner extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
-    final isEnglish = Localizations.localeOf(context).languageCode.startsWith('en');
+    final l10n = AppLocalizations.of(context);
     final textColor = AppColors.isDark(context)
         ? const Color(0xFFFCD34D)
         : const Color(0xFF92400E);
@@ -60,7 +55,7 @@ class MealNutritionNoticeBanner extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              _message(isEnglish),
+              _message(l10n),
               style: AppTypography.body(
                 fontSize: 12,
                 fontWeight: FontWeight.w500,

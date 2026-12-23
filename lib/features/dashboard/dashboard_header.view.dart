@@ -22,23 +22,31 @@ class DashboardHeaderView extends StatelessWidget implements PreferredSizeWidget
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final hideNavIcons = onMetricsTap == null && onSettingsTap == null;
 
     return VeAppBar(
       automaticallyImplyLeading: false,
       title: l10n.dashboardTitle,
       subtitle: l10n.dashboardSubtitle,
       actions: [
-        Center(child: StreakBadge(streakDays: streakDays)),
-        IconButton(
-          icon: const Icon(Icons.insights_outlined),
-          tooltip: l10n.metrics,
-          onPressed: onMetricsTap,
+        Center(
+          child: Padding(
+            padding: EdgeInsets.only(right: hideNavIcons ? 12 : 0),
+            child: StreakBadge(streakDays: streakDays),
+          ),
         ),
-        IconButton(
-          icon: const Icon(Icons.settings_outlined),
-          tooltip: l10n.settings,
-          onPressed: onSettingsTap,
-        ),
+        if (onMetricsTap != null)
+          IconButton(
+            icon: const Icon(Icons.insights_outlined),
+            tooltip: l10n.metrics,
+            onPressed: onMetricsTap,
+          ),
+        if (onSettingsTap != null)
+          IconButton(
+            icon: const Icon(Icons.settings_outlined),
+            tooltip: l10n.settings,
+            onPressed: onSettingsTap,
+          ),
       ],
     );
   }

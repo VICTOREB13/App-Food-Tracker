@@ -18,13 +18,13 @@ Future<void> showRecommendationDiagnosticDialog(
   return showDialog<void>(
     context: context,
     builder: (ctx) => Dialog(
-      backgroundColor: AppColors.surface(context),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: AppColors.border(context))),
+      backgroundColor: AppColors.surface(ctx),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: AppColors.border(ctx))),
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       child: SizedBox(
         width: 400,
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.85),
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.85),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -32,7 +32,14 @@ Future<void> showRecommendationDiagnosticDialog(
                 padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
                 child: Row(
                   children: [
-                    Expanded(child: Text(l10n.nutritionalDiagnosticTitle, style: AppTypography.display(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.textPrimary(context)))),
+                    Expanded(
+                      child: Text(
+                        l10n.nutritionalDiagnosticTitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.display(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.textPrimary(ctx)),
+                      ),
+                    ),
                     IconButton(icon: const Icon(Icons.close, size: 20), tooltip: l10n.closeButton, onPressed: () => Navigator.of(ctx).pop()),
                   ],
                 ),
@@ -104,10 +111,12 @@ class _RecommendationDiagnosticCardState extends State<RecommendationDiagnosticC
             children: [
               const Icon(Icons.analytics_outlined, color: AppColors.protein, size: 20),
               const SizedBox(width: 8),
-              Expanded(child: Text(l10n.nutritionalRecommendationEngine, style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: AppColors.textSecondary(context)))),
+              Expanded(child: Text(l10n.nutritionalRecommendationEngine, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: AppColors.textSecondary(context)))),
               IconButton(
                 icon: const Icon(Icons.auto_awesome, size: 18, color: AppColors.primary),
-                tooltip: 'Diagnóstico IA', padding: EdgeInsets.zero, constraints: const BoxConstraints(),
+                tooltip: l10n.aiDiagnosticTooltip,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                 onPressed: () => AiDietPatternSheet.show(context, initialDays: _selectedDays, service: widget.service),
               ),
             ],
@@ -145,7 +154,7 @@ class _RecommendationDiagnosticCardState extends State<RecommendationDiagnosticC
               child: OutlinedButton.icon(
                 onPressed: () => AiDietPatternSheet.show(context, initialDays: _selectedDays, service: widget.service),
                 icon: const Icon(Icons.auto_awesome, size: 15, color: AppColors.primary),
-                label: Text('Auditoría Profunda con IA (${_selectedDays}d)', style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.w700)),
+                label: Text(l10n.aiDeepAuditAction(_selectedDays), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.w700)),
                 style: OutlinedButton.styleFrom(
                   side: BorderSide(color: AppColors.primary.withValues(alpha: 0.4)),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -246,9 +255,9 @@ class _RecommendationDiagnosticCardState extends State<RecommendationDiagnosticC
               text: TextSpan(
                 style: AppTypography.body(fontSize: 11, color: AppColors.textPrimary(context)),
                 children: [
-                  TextSpan(text: '${swap.originalFood} → ', style: const TextStyle(decoration: TextDecoration.lineThrough, color: Colors.grey)),
-                  TextSpan(text: swap.substituteFood, style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.protein)),
-                  TextSpan(text: ' (${swap.rationale})', style: TextStyle(color: AppColors.textSecondary(context), fontSize: 10)),
+                  TextSpan(text: '${swap.originalFood} → ', style: AppTypography.body(fontSize: 11, color: AppColors.textMuted(context)).copyWith(decoration: TextDecoration.lineThrough)),
+                  TextSpan(text: swap.substituteFood, style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.textForAccent(context, AppColors.protein))),
+                  TextSpan(text: ' (${swap.rationale})', style: AppTypography.body(fontSize: 10, color: AppColors.textSecondary(context))),
                 ],
               ),
             ),

@@ -29,15 +29,18 @@ class FoodItemsListCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                l10n.ingredientsBreakdownTitle('${items.length}'),
-                style: AppTypography.body(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1.0,
-                  color: AppColors.textSecondary(context),
+              Expanded(
+                child: Text(
+                  l10n.ingredientsBreakdownTitle('${items.length}'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.body(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.0,
+                    color: AppColors.textSecondary(context),
+                  ),
                 ),
               ),
               IconButton(
@@ -98,6 +101,7 @@ class FoodItemsListCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   item.name,
+                  maxLines: 1,
                   style: AppTypography.display(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
@@ -155,7 +159,7 @@ class FoodItemsListCard extends StatelessWidget {
                 isCompact: true,
               ),
               MacroIndicatorChip(
-                label: 'G',
+                label: l10n.macroFatShort,
                 value: '${item.fat.toStringAsFixed(1)}g',
                 accentColor: AppColors.fat,
                 isCompact: true,

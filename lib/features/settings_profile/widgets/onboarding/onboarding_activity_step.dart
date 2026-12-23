@@ -1,3 +1,4 @@
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
@@ -22,6 +23,8 @@ class OnboardingActivityStep extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final numberFormat = NumberFormat.decimalPattern(l10n.localeName);
+    final primaryText = AppColors.textForAccent(context, AppColors.primary);
 
     final activityOptions = [
       {
@@ -74,14 +77,9 @@ class OnboardingActivityStep extends StatelessWidget {
           Text(
             l10n.activityStepSubtitle,
             textAlign: TextAlign.center,
-            style: AppTypography.body(
-              fontSize: 13,
-              color: AppColors.textSecondary(context),
-            ),
+            style: AppTypography.body(fontSize: 13, color: AppColors.textSecondary(context)),
           ),
           const SizedBox(height: 24),
-
-          // Activity options
           VeCard(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -89,6 +87,8 @@ class OnboardingActivityStep extends StatelessWidget {
               children: [
                 Text(
                   l10n.activityLevelHeader,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: AppTypography.body(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
@@ -131,7 +131,7 @@ class OnboardingActivityStep extends StatelessWidget {
                               child: Icon(
                                 opt['icon'] as IconData,
                                 size: 20,
-                                color: isSelected ? AppColors.primary : AppColors.textSecondary(context),
+                                color: isSelected ? primaryText : AppColors.textSecondary(context),
                               ),
                             ),
                             const SizedBox(width: 12),
@@ -139,17 +139,21 @@ class OnboardingActivityStep extends StatelessWidget {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Row(
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 4,
+                                    crossAxisAlignment: WrapCrossAlignment.center,
                                     children: [
                                       Text(
                                         opt['title'] as String,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
                                         style: AppTypography.display(
                                           fontSize: 14,
                                           fontWeight: FontWeight.w700,
-                                          color: isSelected ? AppColors.primary : AppColors.textPrimary(context),
+                                          color: isSelected ? primaryText : AppColors.textPrimary(context),
                                         ),
                                       ),
-                                      const SizedBox(width: 6),
                                       Container(
                                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                         decoration: BoxDecoration(
@@ -159,8 +163,8 @@ class OnboardingActivityStep extends StatelessWidget {
                                         ),
                                         child: Text(
                                           opt['factor'] as String,
-                                          style: AppTypography.body(
-                                            fontSize: 10,
+                                          style: AppTypography.numeric(
+                                            fontSize: 11,
                                             fontWeight: FontWeight.w600,
                                             color: AppColors.textSecondary(context),
                                           ),
@@ -171,16 +175,17 @@ class OnboardingActivityStep extends StatelessWidget {
                                   const SizedBox(height: 2),
                                   Text(
                                     opt['subtitle'] as String,
-                                    style: AppTypography.body(
-                                      fontSize: 11,
-                                      color: AppColors.textSecondary(context),
-                                    ),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTypography.body(fontSize: 11, color: AppColors.textSecondary(context)),
                                   ),
                                 ],
                               ),
                             ),
-                            if (isSelected)
-                              const Icon(Icons.check_circle_rounded, size: 20, color: AppColors.primary),
+                            if (isSelected) ...[
+                              const SizedBox(width: 6),
+                              Icon(Icons.check_circle_rounded, size: 20, color: primaryText),
+                            ],
                           ],
                         ),
                       ),
@@ -191,31 +196,33 @@ class OnboardingActivityStep extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 16),
-
-          // Daily steps chips
           VeCard(
             padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      l10n.estimatedDailySteps,
-                      style: AppTypography.body(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 1.0,
-                        color: AppColors.textSecondary(context),
+                    Expanded(
+                      child: Text(
+                        l10n.estimatedDailySteps,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.body(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 1.0,
+                          color: AppColors.textSecondary(context),
+                        ),
                       ),
                     ),
-                    Text(
-                      l10n.formattedSteps(estimatedSteps.toString().replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (m) => '${m[1]},')),
-                      style: AppTypography.display(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.primary,
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        l10n.formattedSteps(numberFormat.format(estimatedSteps)),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.numeric(fontSize: 13, fontWeight: FontWeight.w700, color: primaryText),
                       ),
                     ),
                   ],
@@ -226,20 +233,18 @@ class OnboardingActivityStep extends StatelessWidget {
                   runSpacing: 8,
                   children: _stepOptions.map((steps) {
                     final isSelected = estimatedSteps == steps;
-                    final formatted = steps.toString().replaceAllMapped(
-                          RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
-                          (m) => '${m[1]},',
-                        );
                     return ChoiceChip(
-                      label: Text(l10n.formattedSteps(formatted)),
+                      label: Text(
+                        l10n.formattedSteps(numberFormat.format(steps)),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                       selected: isSelected,
                       onSelected: (_) => onChanged(estimatedSteps: steps),
                       selectedColor: AppColors.primary,
                       backgroundColor: AppColors.surfaceSubtle(context),
-                      side: BorderSide(
-                        color: isSelected ? AppColors.primary : AppColors.border(context),
-                      ),
-                      labelStyle: AppTypography.body(
+                      side: BorderSide(color: isSelected ? AppColors.primary : AppColors.border(context)),
+                      labelStyle: AppTypography.numeric(
                         fontSize: 12,
                         fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                         color: isSelected ? Colors.white : AppColors.textSecondary(context),

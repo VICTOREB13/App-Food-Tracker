@@ -198,4 +198,13 @@ abstract class AppLocalizationsCore {
   String get thirtyDaysLabel;
   String get ninetyDaysLabel;
   String get fifteenDaysLabel;
+  String get wavelogsTitle;
+  String get wavelogsStartAction;
+  String get wavelogsStopAction;
+  String get wavelogsRecordingStatus;
+  String get wavelogsDictationFallbackNotice;
+  String get wavelogsReadyStatus;
+  String get wavelogsAnalyzeAction;
+  String get wavelogsCancelAction;
+  String get wavelogsTranscriptHint;
 }

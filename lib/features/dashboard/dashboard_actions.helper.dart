@@ -1,0 +1,133 @@
+import 'package:image_picker/image_picker.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:food_tracker/core/constants/app_constants.dart';
+import 'package:food_tracker/core/di/service_locator.dart';
+import 'package:food_tracker/core/interfaces/app_update_service_interface.dart';
+import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
+import 'package:food_tracker/core/services/theme/theme_manager.dart';
+import 'package:food_tracker/core/ui/components/barcode_scanner_dialog.dart';
+import 'package:food_tracker/features/biometrics_weight/biometrics_weight.dart';
+import 'package:food_tracker/features/dashboard/widgets/api_key_prompt_dialog.dart';
+import 'package:food_tracker/features/dashboard/widgets/quick_meal_dialog.dart';
+import 'package:food_tracker/features/dashboard/widgets/recommendations/what_to_eat_sheet.dart';
+import 'package:food_tracker/features/food_entry/food_entry.dart';
+import 'package:food_tracker/features/food_entry/services/analysis_queue_service.dart';
+import 'package:food_tracker/features/food_entry/services/image_processing_service.dart';
+import 'package:food_tracker/features/food_entry/widgets/meal_image_picker.dart';
+import 'package:food_tracker/features/pantry_inventory/models/pantry_item.dart';
+import 'package:food_tracker/features/settings_profile/widgets/in_app_update_dialog.dart';
+import 'package:food_tracker/l10n/app_localizations.dart';
+import 'dashboard.controller.dart';
+
+/// Stateless action and deep-link handlers extracted from [DashboardView].
+abstract final class DashboardActionsHelper {
+  static bool _hasCheckedForUpdatesInSession = false;
+
+  static void _showSnack(BuildContext context, String text, {Color? bg, int seconds = 4, SnackBarAction? action}) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text), backgroundColor: bg, duration: Duration(seconds: seconds), action: action));
+  }
+
+  static Future<void> checkUpdateSilently(BuildContext context) async {
+    if (_hasCheckedForUpdatesInSession) return;
+    _hasCheckedForUpdatesInSession = true;
+    try {
+      if (!getIt.isRegistered<IAppUpdateService>()) return;
+      final service = getIt<IAppUpdateService>();
+      final release = await service.checkLatestRelease();
+      if (!context.mounted || release == null) return;
+      if (service.isUpdateAvailable(AppConstants.appVersion, release.tagName)) {
+        final l10n = AppLocalizations.of(context);
+        _showSnack(context, l10n.updateAvailable(release.tagName), seconds: 8,
+            action: SnackBarAction(label: l10n.viewUpdateAction, textColor: AppColors.primaryLight, onPressed: () => showInAppUpdateDialog(context, release: release)));
+      }
+    } catch (_) {}
+  }
+
+  static void handleWidgetDeepLink(BuildContext context, DashboardController controller, Uri uri, {ValueChanged<int>? onNavigateToTab}) {
+    final action = uri.host.isNotEmpty ? uri.host : uri.path.replaceAll('/', '');
+    switch (action) {
+      case 'scan_food': handleAiPhotoScan(context, controller, ImageSource.camera);
+      case 'scan_barcode': handleBarcodeScan(context, controller);
+      case 'new_meal': openManualEntry(context, controller);
+      case 'quick_meal': handleQuickMeal(context, controller);
+      case 'add_water': handleQuickWater(context, controller);
+      case 'metrics':
+        if (onNavigateToTab != null) {
+          onNavigateToTab(1);
+        } else {
+          Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MetricsScreen()));
+        }
+      case 'fasting': Navigator.of(context).popUntil((route) => route.isFirst);
+    }
+  }
+
+  static Future<bool> _ensureApiKeyOrPrompt(BuildContext context) async {
+    final apiKey = await SecureStorageService.instance.getGeminiApiKey();
+    if (!context.mounted) return false;
+    if (apiKey == null || apiKey.trim().isEmpty) {
+      showApiKeyPromptDialog(context);
+      return false;
+    }
+    return true;
+  }
+
+  static Future<void> handleAiPhotoScan(BuildContext context, DashboardController controller, [ImageSource source = ImageSource.camera]) async {
+    if (!await _ensureApiKeyOrPrompt(context)) return;
+    final file = await ImagePicker().pickImage(source: source);
+    if (file == null || !context.mounted) return;
+    final bytes = await file.readAsBytes();
+    if (!context.mounted) return;
+    await AnalysisQueueService.instance.enqueueMealAnalysis(rawImageBytes: bytes, mealType: ImageProcessingService.inferMealTypeByTime(), date: controller.selectedDate);
+    if (context.mounted) _showSnack(context, AppLocalizations.of(context).analyzingMealBackground, bg: AppColors.primary, seconds: 3);
+  }
+
+  static Future<void> handleMultiAngleScan(BuildContext context, DashboardController controller) async {
+    if (!await _ensureApiKeyOrPrompt(context) || !context.mounted) return;
+    final frames = await pickMultiAngleMealImages(context: context);
+    if (frames == null || frames.isEmpty || !context.mounted) return;
+    await AnalysisQueueService.instance.enqueueMultiAngleMealAnalysis(rawFramesBytes: frames, mealType: ImageProcessingService.inferMealTypeByTime(), date: controller.selectedDate);
+    if (context.mounted) _showSnack(context, AppLocalizations.of(context).analyzingMealBackground, bg: AppColors.primary, seconds: 3);
+  }
+
+  static Future<void> handleBarcodeScan(BuildContext context, DashboardController controller) async {
+    final PantryItem? item = await showBarcodeScannerDialog(context);
+    if (item == null || !context.mounted) return;
+    final foodItem = FoodItem(name: item.name, estimatedGrams: 100, calories: item.calories, protein: item.protein, carbs: item.carbs, fat: item.fat, visualJustification: AppLocalizations.of(context).barcodeScannedDefaultNote);
+    final meal = Meal(name: item.name, date: controller.selectedDate, calories: item.calories, protein: item.protein, carbs: item.carbs, fat: item.fat).recalculateFromItems([foodItem]);
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => MealDetailView(initialMeal: meal)));
+  }
+
+  static void openManualEntry(BuildContext context, DashboardController controller, {String? defaultType}) {
+    final type = defaultType ?? ImageProcessingService.inferMealTypeByTime(controller.selectedDate);
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => MealDetailView(defaultMealType: type)));
+  }
+
+  static Future<void> handleQuickWater(BuildContext context, DashboardController controller) async {
+    final l10n = AppLocalizations.of(context);
+    try {
+      await controller.logWater(mealName: l10n.quickWaterMealName, notes: l10n.quickHydrationNote);
+      if (context.mounted) _showSnack(context, l10n.waterLoggedSuccess, bg: AppColors.water, seconds: 2);
+    } catch (e) {
+      if (context.mounted) _showSnack(context, l10n.waterLogError('$e'), bg: AppColors.primary);
+    }
+  }
+
+  static Future<void> handleQuickMeal(BuildContext context, DashboardController controller) async {
+    final quickMeal = await showQuickMealDialog(context, date: controller.selectedDate);
+    if (quickMeal == null || !context.mounted) return;
+    final l10n = AppLocalizations.of(context);
+    try {
+      await controller.saveMeal(quickMeal);
+      if (context.mounted) _showSnack(context, l10n.quickMealLoggedSuccess(quickMeal.name, quickMeal.calories.toInt().toString()), bg: AppColors.protein);
+    } catch (e) {
+      if (context.mounted) _showSnack(context, l10n.quickMealLogError('$e'), bg: AppColors.primary);
+    }
+  }
+
+  static void openWhatToEatSheet(BuildContext context, DashboardController controller) {
+    showModalBottomSheet<void>(
+      context: context, isScrollControlled: true, backgroundColor: Colors.transparent,
+      builder: (_) => WhatToEatSheet(date: controller.selectedDate),
+    );
+  }
+}

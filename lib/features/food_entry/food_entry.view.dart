@@ -165,7 +165,7 @@ class _FoodEntryViewState extends State<FoodEntryView> {
           children: [
             Icon(icon, color: primary ? AppColors.primary : AppColors.textPrimary(context), size: 24),
             const SizedBox(height: 10),
-            Text(title, style: AppTypography.display(fontSize: 13, fontWeight: FontWeight.w700), maxLines: 1),
+            Text(title, style: AppTypography.display(fontSize: 13, fontWeight: FontWeight.w700), maxLines: 1, overflow: TextOverflow.ellipsis),
             const SizedBox(height: 4),
             Text(
               subtitle,
@@ -181,9 +181,16 @@ class _FoodEntryViewState extends State<FoodEntryView> {
 
   Widget _buildSectionHeader(String title, String count) {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(title, style: AppTypography.display(fontSize: 14, fontWeight: FontWeight.w700)),
+        Expanded(
+          child: Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTypography.display(fontSize: 14, fontWeight: FontWeight.w700),
+          ),
+        ),
+        const SizedBox(width: 8),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
           decoration: BoxDecoration(color: AppColors.surface(context), borderRadius: BorderRadius.circular(10)),
@@ -214,7 +221,7 @@ class _FoodEntryViewState extends State<FoodEntryView> {
           contentPadding: EdgeInsets.zero,
           title: Text(meal.name, style: AppTypography.display(fontSize: 14, fontWeight: FontWeight.w700)),
           subtitle: Text(
-            '${meal.calories.toStringAsFixed(0)} kcal • P: ${meal.protein.toStringAsFixed(0)}g C: ${meal.carbs.toStringAsFixed(0)}g G: ${meal.fat.toStringAsFixed(0)}g',
+            '${meal.calories.toStringAsFixed(0)} kcal • P: ${meal.protein.toStringAsFixed(0)}g C: ${meal.carbs.toStringAsFixed(0)}g ${l10n.macroFatShort}: ${meal.fat.toStringAsFixed(0)}g',
             style: AppTypography.body(fontSize: 11, color: AppColors.textSecondary(context)),
           ),
           trailing: IconButton(

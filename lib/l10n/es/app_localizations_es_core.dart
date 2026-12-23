@@ -195,4 +195,13 @@ abstract class AppLocalizationsEsCore extends AppLocalizations {
   @override String get thirtyDaysLabel => '30 días';
   @override String get ninetyDaysLabel => '90 días';
   @override String get fifteenDaysLabel => '15 días';
+  @override String get wavelogsTitle => 'Dictado por Voz';
+  @override String get wavelogsStartAction => 'Grabar';
+  @override String get wavelogsStopAction => 'Detener';
+  @override String get wavelogsRecordingStatus => 'Grabando audio';
+  @override String get wavelogsDictationFallbackNotice => 'Audio nativo no disponible. Escribe o usa dictado del teclado.';
+  @override String get wavelogsReadyStatus => 'Listo para grabar';
+  @override String get wavelogsAnalyzeAction => 'Analizar con IA';
+  @override String get wavelogsCancelAction => 'Cancelar';
+  @override String get wavelogsTranscriptHint => 'Ej. 2 huevos, 1 tostada y café';
 }
