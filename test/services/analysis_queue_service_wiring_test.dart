@@ -345,6 +345,38 @@ void main() {
       expect(vision.lastLanguage, equals('en'));
       expect(task.resultMeal?.imagePath, isNotEmpty);
       expect(task.extraFrameBytes, isNull);
+      expect(task.extraImagePaths.length, equals(2));
+
+      final storedMeal = await DatabaseService.instance.getMealById(task.resultMeal!.id);
+      expect(storedMeal?.extraImagePaths, equals(task.extraImagePaths));
+      expect(storedMeal?.allImagePaths.length, equals(3));
+
+      final queueRows = await db.query('analysis_queue', where: 'id = ?', whereArgs: [task.id]);
+      expect(queueRows.first['extra_image_paths'], isNotNull);
+    });
+
+    test('multi-angle retry after simulated restart loads extra angles from disk', () async {
+      final p1 = File('${tempDir.path}/saved_1.jpg')..writeAsBytesSync([1, 2, 3]);
+      final p2 = File('${tempDir.path}/saved_2.jpg')..writeAsBytesSync([4, 5, 6]);
+      final p3 = File('${tempDir.path}/saved_3.jpg')..writeAsBytesSync([7, 8, 9]);
+      final persisted = AnalysisTask(
+        id: 'retry-multi-1',
+        imagePath: p1.path,
+        extraImagePaths: [p2.path, p3.path],
+        mealType: 'Almuerzo',
+        date: DateTime(2026, 10, 4),
+        status: AnalysisStatus.failed,
+      );
+      await db.insert('analysis_queue', persisted.toDbMap());
+      AnalysisQueueService.instance.addTaskForTesting(persisted);
+
+      await AnalysisQueueService.instance.retryTask(persisted.id);
+      await awaitTaskSettled(persisted, allowWaitingConfirmation: false);
+
+      expect(persisted.status, equals(AnalysisStatus.completed));
+      expect(vision.videoCalls, equals(1));
+      expect(vision.lastFramesCount, equals(3));
+      expect(persisted.resultMeal?.extraImagePaths, equals([p2.path, p3.path]));
     });
   });
 }

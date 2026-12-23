@@ -40,6 +40,7 @@ class _MealDetailViewState extends State<MealDetailView> {
   int? _confidencePercentage, _calorieErrorMargin;
   bool _isPartial = false, _isFallback = false, _isSaving = false, _isReanalyzing = false;
   List<FoodItem> _items = [];
+  List<String> _extraImagePaths = [];
   double _calories = 0.0, _protein = 0.0, _carbs = 0.0, _fat = 0.0, _fiber = 0.0, _sodium = 0.0, _sugar = 0.0;
   String? _analysisStage;
   double? _analysisProgress;
@@ -57,6 +58,7 @@ class _MealDetailViewState extends State<MealDetailView> {
 
     if (meal != null) {
       _items = List.from(meal.items);
+      _extraImagePaths = List.from(meal.extraImagePaths);
       _calories = meal.calories; _protein = meal.protein; _carbs = meal.carbs; _fat = meal.fat;
       _fiber = meal.fiber; _sodium = meal.sodium; _sugar = meal.sugar;
       _confidencePercentage = meal.confidencePercentage;
@@ -257,7 +259,7 @@ class _MealDetailViewState extends State<MealDetailView> {
       body: ListView(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
         children: [
-          MealImageCard(imagePath: _imagePath, dishName: _nameController.text, onPickImage: _pickImage, isAnalyzing: _isReanalyzing, analysisStage: _analysisStage, analysisProgress: _analysisProgress),
+          MealImageCard(imagePath: _imagePath, extraImagePaths: _extraImagePaths, dishName: _nameController.text, onPickImage: _pickImage, isAnalyzing: _isReanalyzing, analysisStage: _analysisStage, analysisProgress: _analysisProgress),
           if (_imagePath != null)
             Padding(padding: const EdgeInsets.only(top: 10), child: MealAiReanalyzeButton(isReanalyzing: _isReanalyzing, onPressed: _reanalyzeWithAi)),
           const SizedBox(height: 16),

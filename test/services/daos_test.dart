@@ -27,7 +27,7 @@ void main() {
     db = await databaseFactoryFfi.openDatabase(
       inMemoryDatabasePath,
       options: OpenDatabaseOptions(
-        version: 3,
+        version: 5,
         onCreate: (db, v) => DatabaseSchema.createAllTables(db),
       ),
     );
@@ -65,6 +65,7 @@ void main() {
 
       final dayMeals = await mealDao.getMealsForDay(DateTime(2026, 9, 13));
       expect(dayMeals.length, equals(1));
+      expect(await mealDao.getDistinctMealDates(), equals(['2026-09-13']));
     });
 
     test('WeightLogDao records time-series and queries ranges', () async {

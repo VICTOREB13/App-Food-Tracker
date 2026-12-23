@@ -1,57 +1,75 @@
 import 'package:sqflite/sqflite.dart';
 
-/// Database schema definitions, DDL migrations, and index configurations.
+/// Database schema definitions, DDL migrations, cached metadata, and indices.
 class DatabaseSchema {
+  static final Expando<Map<String, Set<String>>> _columnsCache =
+      Expando<Map<String, Set<String>>>('db_table_columns_cache');
+
+  /// Returns cached column names for [table] on [db], querying via [executor] once.
+  /// Returns an empty set when the table does not exist.
+  static Future<Set<String>> getTableColumns(
+    Database db,
+    DatabaseExecutor executor,
+    String table,
+  ) async {
+    final cached = _columnsCache[db]?[table];
+    if (cached != null) return cached;
+    final rows = await executor.rawQuery('PRAGMA table_info($table);');
+    final cols = Set<String>.unmodifiable(
+      rows.map((r) => r['name']?.toString() ?? '').where((n) => n.isNotEmpty),
+    );
+    final map = _columnsCache[db] ??= <String, Set<String>>{};
+    map[table] = cols;
+    return cols;
+  }
+
+  /// Clears cached table metadata for [db] (e.g. after running schema upgrades).
+  static void invalidateTableCache(Database db) {
+    _columnsCache[db] = null;
+  }
+
   static Future<void> createAllTables(DatabaseExecutor db) async {
     await createMealsTable(db);
     await createMealItemsTable(db);
+    await createMealImagesTable(db);
     await createPantryTable(db);
     await createWeightLogsTable(db);
     await createUserProfileTable(db);
     await createDishwareTable(db);
     await createMealTemplatesTable(db);
     await createFastingLogsTable(db);
+    await createAnalysisQueueTable(db);
     await createIndices(db);
   }
 
   static Future<void> createMealsTable(DatabaseExecutor db) async {
-    await db.execute('''
-      CREATE TABLE IF NOT EXISTS meals (
-        id TEXT PRIMARY KEY,
-        name TEXT NOT NULL,
-        meal_type TEXT NOT NULL,
-        date TEXT NOT NULL,
-        image_path TEXT,
-        calories REAL NOT NULL,
-        protein REAL NOT NULL,
-        carbs REAL NOT NULL,
-        fat REAL NOT NULL,
-        fiber REAL NOT NULL DEFAULT 0.0,
-        sodium REAL NOT NULL DEFAULT 0.0,
-        sugar REAL NOT NULL DEFAULT 0.0,
-        notes TEXT,
-        ai_breakdown_json TEXT
-      )
-    ''');
+    await db.execute('''CREATE TABLE IF NOT EXISTS meals (
+      id TEXT PRIMARY KEY, name TEXT NOT NULL, meal_type TEXT NOT NULL,
+      date TEXT NOT NULL, date_key TEXT, image_path TEXT,
+      calories REAL NOT NULL, protein REAL NOT NULL, carbs REAL NOT NULL,
+      fat REAL NOT NULL, fiber REAL NOT NULL DEFAULT 0.0,
+      sodium REAL NOT NULL DEFAULT 0.0, sugar REAL NOT NULL DEFAULT 0.0,
+      notes TEXT, ai_breakdown_json TEXT)''');
   }
 
   static Future<void> createMealItemsTable(DatabaseExecutor db) async {
-    await db.execute('''
-      CREATE TABLE IF NOT EXISTS meal_items (
-        id TEXT PRIMARY KEY,
-        meal_id TEXT NOT NULL,
-        name TEXT NOT NULL,
-        calories REAL NOT NULL,
-        protein REAL NOT NULL,
-        carbs REAL NOT NULL,
-        fat REAL NOT NULL,
-        fiber REAL NOT NULL DEFAULT 0.0,
-        sodium REAL NOT NULL DEFAULT 0.0,
-        sugar REAL NOT NULL DEFAULT 0.0,
-        FOREIGN KEY (meal_id) REFERENCES meals (id) ON DELETE CASCADE
-      )
-    ''');
+    await db.execute('''CREATE TABLE IF NOT EXISTS meal_items (
+      id TEXT PRIMARY KEY, meal_id TEXT NOT NULL, name TEXT NOT NULL,
+      calories REAL NOT NULL, protein REAL NOT NULL, carbs REAL NOT NULL,
+      fat REAL NOT NULL, fiber REAL NOT NULL DEFAULT 0.0,
+      sodium REAL NOT NULL DEFAULT 0.0, sugar REAL NOT NULL DEFAULT 0.0,
+      FOREIGN KEY (meal_id) REFERENCES meals (id) ON DELETE CASCADE)''');
     await db.execute('CREATE INDEX IF NOT EXISTS idx_meal_items_meal_id ON meal_items(meal_id);');
+  }
+
+  static Future<void> createMealImagesTable(DatabaseExecutor db) async {
+    await db.execute('''CREATE TABLE IF NOT EXISTS meal_images (
+      id TEXT PRIMARY KEY, meal_id TEXT NOT NULL, image_path TEXT NOT NULL,
+      sort_order INTEGER NOT NULL DEFAULT 0, angle_label TEXT, created_at TEXT NOT NULL,
+      FOREIGN KEY (meal_id) REFERENCES meals (id) ON DELETE CASCADE)''');
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_meal_images_meal_order ON meal_images(meal_id, sort_order);',
+    );
   }
 
   static Future<void> createPantryTable(DatabaseExecutor db) async {
@@ -163,25 +181,39 @@ class DatabaseSchema {
     ''');
   }
 
+  static Future<void> createAnalysisQueueTable(DatabaseExecutor db) async {
+    await db.execute('''CREATE TABLE IF NOT EXISTS analysis_queue (
+      id TEXT PRIMARY KEY, image_path TEXT NOT NULL, extra_image_paths TEXT,
+      meal_type TEXT NOT NULL, date TEXT NOT NULL, status TEXT NOT NULL,
+      progress REAL NOT NULL DEFAULT 0.0, stage TEXT NOT NULL DEFAULT 'En cola',
+      error TEXT, result_meal_id TEXT, created_at TEXT NOT NULL)''');
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_analysis_queue_status_created ON analysis_queue(status, created_at);',
+    );
+  }
+
   static Future<void> createIndices(DatabaseExecutor db) async {
     await db.execute('CREATE INDEX IF NOT EXISTS idx_meals_date ON meals(date);');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_meals_date_key ON meals(date_key);');
     await db.execute('CREATE INDEX IF NOT EXISTS idx_meals_meal_type ON meals(meal_type);');
     await db.execute('CREATE INDEX IF NOT EXISTS idx_meals_date_type ON meals(date, meal_type);');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_meals_image_path ON meals(image_path) WHERE image_path IS NOT NULL;');
     await db.execute('CREATE INDEX IF NOT EXISTS idx_pantry_name ON pantry_items(name COLLATE NOCASE);');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_pantry_brand ON pantry_items(brand COLLATE NOCASE);');
     await db.execute('CREATE INDEX IF NOT EXISTS idx_pantry_category ON pantry_items(category);');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_pantry_barcode ON pantry_items(barcode);');
     await db.execute('CREATE INDEX IF NOT EXISTS idx_pantry_favorite ON pantry_items(is_favorite);');
     await db.execute('CREATE INDEX IF NOT EXISTS idx_weight_logs_date ON weight_logs(date);');
     await db.execute('CREATE INDEX IF NOT EXISTS idx_calibrated_dishware_default ON calibrated_dishware(is_default);');
     await db.execute('CREATE INDEX IF NOT EXISTS idx_meal_templates_meal_type ON meal_templates(meal_type);');
     await db.execute('CREATE INDEX IF NOT EXISTS idx_fasting_logs_start ON fasting_logs(start_time);');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_fasting_logs_active ON fasting_logs(is_active);');
   }
 
   static Future<void> _safeAddColumn(DatabaseExecutor db, String table, String colDef) async {
     try {
       await db.execute('ALTER TABLE $table ADD COLUMN $colDef;');
-    } catch (_) {
-      // Column may already exist or table already upgraded.
-    }
+    } catch (_) {}
   }
 
   static Future<void> onUpgrade(Database db, int oldVersion, int newVersion) async {
@@ -194,11 +226,9 @@ class DatabaseSchema {
       await _safeAddColumn(db, 'meals', 'fiber REAL NOT NULL DEFAULT 0.0');
       await _safeAddColumn(db, 'meals', 'sodium REAL NOT NULL DEFAULT 0.0');
       await _safeAddColumn(db, 'meals', 'sugar REAL NOT NULL DEFAULT 0.0');
-
       await _safeAddColumn(db, 'meal_items', 'fiber REAL NOT NULL DEFAULT 0.0');
       await _safeAddColumn(db, 'meal_items', 'sodium REAL NOT NULL DEFAULT 0.0');
       await _safeAddColumn(db, 'meal_items', 'sugar REAL NOT NULL DEFAULT 0.0');
-
       await _safeAddColumn(db, 'pantry_items', 'serving_size REAL DEFAULT 100.0');
       await _safeAddColumn(db, 'pantry_items', 'serving_unit TEXT DEFAULT \'g\'');
       await _safeAddColumn(db, 'pantry_items', 'fiber REAL DEFAULT 0.0');
@@ -208,11 +238,9 @@ class DatabaseSchema {
       await _safeAddColumn(db, 'pantry_items', 'nutrition_label_image_path TEXT');
       await _safeAddColumn(db, 'pantry_items', 'is_verified_by_user INTEGER DEFAULT 0');
       await _safeAddColumn(db, 'pantry_items', 'match_keywords TEXT');
-
       await createDishwareTable(db);
       await createMealTemplatesTable(db);
       await createFastingLogsTable(db);
-
       await db.execute('CREATE INDEX IF NOT EXISTS idx_calibrated_dishware_default ON calibrated_dishware(is_default);');
       await db.execute('CREATE INDEX IF NOT EXISTS idx_meal_templates_meal_type ON meal_templates(meal_type);');
       await db.execute('CREATE INDEX IF NOT EXISTS idx_fasting_logs_start ON fasting_logs(start_time);');
@@ -222,5 +250,19 @@ class DatabaseSchema {
       await _safeAddColumn(db, 'pantry_items', 'expiration_date TEXT');
       await _safeAddColumn(db, 'pantry_items', 'stock_quantity REAL');
     }
+    if (oldVersion < 5) {
+      await _safeAddColumn(db, 'meals', 'date_key TEXT');
+      await db.execute("UPDATE meals SET date_key = substr(date, 1, 10) WHERE date_key IS NULL OR date_key = '';");
+      await createMealImagesTable(db);
+      await createAnalysisQueueTable(db);
+      await _safeAddColumn(db, 'analysis_queue', 'extra_image_paths TEXT');
+      await db.execute('CREATE INDEX IF NOT EXISTS idx_meals_date_key ON meals(date_key);');
+      await db.execute('CREATE INDEX IF NOT EXISTS idx_meals_image_path ON meals(image_path) WHERE image_path IS NOT NULL;');
+      await db.execute('CREATE INDEX IF NOT EXISTS idx_pantry_barcode ON pantry_items(barcode);');
+      await db.execute('CREATE INDEX IF NOT EXISTS idx_pantry_brand ON pantry_items(brand COLLATE NOCASE);');
+      await db.execute('CREATE INDEX IF NOT EXISTS idx_fasting_logs_active ON fasting_logs(is_active);');
+      await db.execute('CREATE INDEX IF NOT EXISTS idx_analysis_queue_status_created ON analysis_queue(status, created_at);');
+    }
+    invalidateTableCache(db);
   }
 }

@@ -6,8 +6,9 @@ import 'package:food_tracker/core/services/theme/theme_manager.dart';
 import 'package:food_tracker/core/ui/components/ve_loading_ring.dart';
 import 'food_image_viewer_dialog.dart';
 
-class MealImageCard extends StatelessWidget {
+class MealImageCard extends StatefulWidget {
   final String? imagePath;
+  final List<String> extraImagePaths;
   final String? dishName;
   final VoidCallback onPickImage;
   final bool isAnalyzing;
@@ -17,6 +18,7 @@ class MealImageCard extends StatelessWidget {
   const MealImageCard({
     super.key,
     required this.imagePath,
+    this.extraImagePaths = const [],
     this.dishName,
     required this.onPickImage,
     this.isAnalyzing = false,
@@ -25,10 +27,74 @@ class MealImageCard extends StatelessWidget {
   });
 
   @override
+  State<MealImageCard> createState() => _MealImageCardState();
+}
+
+class _MealImageCardState extends State<MealImageCard> {
+  PageController? _pageController;
+  int _currentIndex = 0;
+
+  List<String> get _allPaths {
+    final primary = widget.imagePath?.trim() ?? '';
+    final seen = <String>{};
+    final result = <String>[];
+    for (final raw in [if (primary.isNotEmpty) primary, ...widget.extraImagePaths]) {
+      final trimmed = raw.trim();
+      if (trimmed.isNotEmpty && seen.add(trimmed)) result.add(trimmed);
+    }
+    return result;
+  }
+
+  void _syncController(int count) {
+    if (count >= 2) {
+      _currentIndex = _currentIndex.clamp(0, count - 1);
+      _pageController ??= PageController(initialPage: _currentIndex);
+    } else {
+      _currentIndex = 0;
+      _pageController?.dispose();
+      _pageController = null;
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _syncController(_allPaths.length);
+  }
+
+  @override
+  void didUpdateWidget(covariant MealImageCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final count = _allPaths.length;
+    final prevIndex = _currentIndex;
+    _syncController(count);
+    if (_pageController != null && _pageController!.hasClients && prevIndex != _currentIndex) {
+      _pageController!.jumpToPage(_currentIndex);
+    }
+  }
+
+  @override
+  void dispose() {
+    _pageController?.dispose();
+    super.dispose();
+  }
+
+  void _openViewer(List<String> paths, int index) {
+    showFoodImageViewer(
+      context,
+      imagePath: paths.first,
+      imagePaths: paths.length >= 2 ? paths : null,
+      initialIndex: index,
+      dishName: widget.dishName,
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final path = imagePath?.trim() ?? '';
-    final hasImage = path.isNotEmpty;
+    final paths = _allPaths;
+    final hasImage = paths.isNotEmpty;
+    final hasMulti = paths.length >= 2;
     final buttonStyle = ElevatedButton.styleFrom(
       backgroundColor: AppColors.surface(context).withValues(alpha: 0.90),
       foregroundColor: AppColors.textPrimary(context),
@@ -53,77 +119,103 @@ class MealImageCard extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            if (hasImage)
-              GestureDetector(
-                onTap: () => showFoodImageViewer(
-                  context,
-                  imagePath: path,
-                  dishName: dishName,
-                ),
-                child: Hero(
-                  tag: 'meal_image_inspect_$path',
-                  child: Image.file(
-                    File(path),
-                    cacheWidth: 960,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => _buildPlaceholder(context),
-                  ),
-                ),
+            if (hasMulti)
+              PageView.builder(
+                controller: _pageController,
+                itemCount: paths.length,
+                onPageChanged: (i) => setState(() => _currentIndex = i),
+                itemBuilder: (_, index) => _buildImageSlide(context, paths, index),
               )
+            else if (hasImage)
+              _buildImageSlide(context, paths, 0)
             else
               _buildPlaceholder(context),
+            if (hasMulti)
+              Positioned(
+                top: 10,
+                right: 10,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.65),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    '${_currentIndex + 1}/${paths.length}',
+                    style: AppTypography.numeric(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
             Positioned(
               left: 12,
               right: 12,
               bottom: 12,
-              child: Row(
-                mainAxisAlignment: hasImage
-                    ? MainAxisAlignment.spaceBetween
-                    : MainAxisAlignment.end,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (hasImage) ...[
-                    Flexible(
-                      child: ElevatedButton.icon(
-                        onPressed: () => showFoodImageViewer(
-                          context,
-                          imagePath: path,
-                          dishName: dishName,
+                  if (hasMulti) ...[
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        for (var i = 0; i < paths.length; i++)
+                          Container(
+                            width: i == _currentIndex ? 14 : 6,
+                            height: 6,
+                            margin: const EdgeInsets.symmetric(horizontal: 2.5),
+                            decoration: BoxDecoration(
+                              color: i == _currentIndex
+                                  ? Colors.white
+                                  : Colors.white.withValues(alpha: 0.5),
+                              borderRadius: BorderRadius.circular(3),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                  Row(
+                    mainAxisAlignment:
+                        hasImage ? MainAxisAlignment.spaceBetween : MainAxisAlignment.end,
+                    children: [
+                      if (hasImage) ...[
+                        Flexible(
+                          child: ElevatedButton.icon(
+                            onPressed: () => _openViewer(paths, _currentIndex),
+                            style: buttonStyle,
+                            icon: const Icon(Icons.fullscreen_rounded, size: 18),
+                            label: Text(
+                              l10n.inspectMeal,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w600),
+                            ),
+                          ),
                         ),
-                        style: buttonStyle,
-                        icon: const Icon(Icons.fullscreen_rounded, size: 18),
-                        label: Text(
-                          l10n.inspectMeal,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTypography.body(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
+                        const SizedBox(width: 8),
+                      ],
+                      Flexible(
+                        child: ElevatedButton.icon(
+                          onPressed: widget.onPickImage,
+                          style: buttonStyle,
+                          icon: const Icon(Icons.camera_alt_outlined, size: 16),
+                          label: Text(
+                            hasImage ? l10n.changePhoto : l10n.takePhotoAction,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w600),
                           ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                  ],
-                  Flexible(
-                    child: ElevatedButton.icon(
-                      onPressed: onPickImage,
-                      style: buttonStyle,
-                      icon: const Icon(Icons.camera_alt_outlined, size: 16),
-                      label: Text(
-                        hasImage ? l10n.changePhoto : l10n.takePhotoAction,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.body(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
+                    ],
                   ),
                 ],
               ),
             ),
-            if (isAnalyzing)
+            if (widget.isAnalyzing)
               Positioned.fill(
                 child: Container(
                   color: Colors.black.withValues(alpha: 0.65),
@@ -132,33 +224,19 @@ class MealImageCard extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         VeLoadingRing(
-                          size: 60,
-                          strokeWidth: 4.5,
-                          color: Colors.white,
-                          progress: analysisProgress,
-                          child: analysisProgress != null
-                              ? Text(
-                                  '${(analysisProgress! * 100).toInt()}%',
-                                  style: AppTypography.body(
-                                    color: Colors.white,
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                )
+                          size: 60, strokeWidth: 4.5, color: Colors.white,
+                          progress: widget.analysisProgress,
+                          child: widget.analysisProgress != null
+                              ? Text('${(widget.analysisProgress! * 100).toInt()}%',
+                                  style: AppTypography.body(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold))
                               : null,
                         ),
                         const SizedBox(height: 12),
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 16),
-                          child: Text(
-                            analysisStage ?? l10n.reanalyzingAi,
+                          child: Text(widget.analysisStage ?? l10n.reanalyzingAi,
                             textAlign: TextAlign.center,
-                            style: AppTypography.body(
-                              color: Colors.white,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
+                            style: AppTypography.body(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
                         ),
                       ],
                     ),
@@ -171,26 +249,32 @@ class MealImageCard extends StatelessWidget {
     );
   }
 
+  Widget _buildImageSlide(BuildContext context, List<String> paths, int index) {
+    final path = paths[index];
+    return GestureDetector(
+      onTap: () => _openViewer(paths, index),
+      child: Hero(
+        tag: 'meal_image_inspect_$path',
+        child: Image.file(
+          File(path),
+          cacheWidth: 960,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => _buildPlaceholder(context),
+        ),
+      ),
+    );
+  }
+
   Widget _buildPlaceholder(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            Icons.camera_enhance_outlined,
-            size: 44,
-            color: AppColors.textMuted(context),
-          ),
+          Icon(Icons.camera_enhance_outlined, size: 44, color: AppColors.textMuted(context)),
           const SizedBox(height: 8),
-          Text(
-            l10n.noMealImage,
-            style: AppTypography.display(
-              fontSize: 14,
-              color: AppColors.textSecondary(context),
-              fontWeight: FontWeight.w500,
-            ),
-          ),
+          Text(l10n.noMealImage,
+            style: AppTypography.display(fontSize: 14, color: AppColors.textSecondary(context), fontWeight: FontWeight.w500)),
         ],
       ),
     );

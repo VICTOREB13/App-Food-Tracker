@@ -19,7 +19,7 @@ void main() {
     db = await databaseFactoryFfi.openDatabase(
       inMemoryDatabasePath,
       options: OpenDatabaseOptions(
-        version: 3,
+        version: 5,
         onConfigure: (db) async {
           await db.rawQuery('PRAGMA journal_mode = WAL;');
           await db.execute('PRAGMA synchronous = NORMAL;');
@@ -57,9 +57,16 @@ void main() {
       final indexNames = indexRes.map((r) => r['name'] as String).toList();
 
       expect(indexNames, contains('idx_meals_date'));
+      expect(indexNames, contains('idx_meals_date_key'));
       expect(indexNames, contains('idx_meals_meal_type'));
       expect(indexNames, contains('idx_meals_date_type'));
+      expect(indexNames, contains('idx_meals_image_path'));
+      expect(indexNames, contains('idx_meal_images_meal_order'));
       expect(indexNames, contains('idx_pantry_name'));
+      expect(indexNames, contains('idx_pantry_brand'));
+      expect(indexNames, contains('idx_pantry_barcode'));
+      expect(indexNames, contains('idx_fasting_logs_active'));
+      expect(indexNames, contains('idx_analysis_queue_status_created'));
     });
 
     test('Operaciones CRUD completas de Meals en SQLite', () async {

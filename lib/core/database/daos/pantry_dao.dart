@@ -1,4 +1,5 @@
 import 'package:sqflite/sqflite.dart';
+import 'package:food_tracker/core/database/daos/database_schema.dart';
 import 'package:food_tracker/core/errors/failures.dart';
 import 'package:food_tracker/core/errors/result.dart';
 import 'package:food_tracker/core/interfaces/daos_interfaces.dart';
@@ -48,9 +49,14 @@ class PantryDao implements IPantryDao {
     final whereArgs = <dynamic>[];
 
     if (query != null && query.trim().isNotEmpty) {
-      whereClauses.add('(name LIKE ? OR brand LIKE ?)');
-      whereArgs.add('%${query.trim()}%');
-      whereArgs.add('%${query.trim()}%');
+      final escaped = query
+          .trim()
+          .replaceAll(r'\', r'\\')
+          .replaceAll('%', r'\%')
+          .replaceAll('_', r'\_');
+      whereClauses.add(r"(name LIKE ? ESCAPE '\' OR brand LIKE ? ESCAPE '\')");
+      whereArgs.add('%$escaped%');
+      whereArgs.add('%$escaped%');
     }
 
     if (category != null && category.trim().isNotEmpty) {
@@ -76,8 +82,7 @@ class PantryDao implements IPantryDao {
   @override
   Future<String> getPantryPromptContext() async {
     final db = await _getDatabase();
-    final tableInfo = await db.rawQuery('PRAGMA table_info(pantry_items);');
-    final cols = tableInfo.map((c) => c['name']?.toString() ?? '').toSet();
+    final cols = await DatabaseSchema.getTableColumns(db, db, 'pantry_items');
     final orderParts = <String>[
       if (cols.contains('is_verified_by_user')) 'is_verified_by_user DESC',
       if (cols.contains('is_favorite')) 'is_favorite DESC',
