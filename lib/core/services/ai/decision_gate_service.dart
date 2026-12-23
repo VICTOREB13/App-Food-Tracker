@@ -8,7 +8,7 @@ import 'package:food_tracker/features/food_entry/services/image_processing_servi
 
 export 'package:food_tracker/core/interfaces/decision_gate_service_interface.dart';
 
-/// Pre-gate decision service using 'gemini-decision-1' via POST /v1beta/decisions.
+/// Pre-gate decision service using 'gemini-decision-2' via POST /v1beta/decisions.
 /// Evaluates a 768px photo against 4 typed questions: is_food, image_quality, dish_complexity, meal_category.
 /// Enforces strict BYOK and fails open on timeout (>5000ms) or network drops.
 class DecisionGateService implements IDecisionGateService {
@@ -16,9 +16,9 @@ class DecisionGateService implements IDecisionGateService {
   final SecureStorageService _secureStorage;
   final ImageProcessingService _imageProcessor;
 
-  static const String decisionModel = 'gemini-decision-1';
+  static const String decisionModel = 'gemini-decision-2';
   static const Duration timeoutDuration = Duration(milliseconds: 5000);
-  static const int _compactJpegMaxBytes = 220 * 1024;
+  static const int _compactJpegMaxBytes = 350 * 1024;
 
   static const Map<String, dynamic> _decisionQuestions = {
     'is_food': {

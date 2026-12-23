@@ -4,7 +4,10 @@ import 'package:food_tracker/core/database/database_service.dart';
 import 'package:food_tracker/core/interfaces/database_service_interface.dart';
 import 'package:food_tracker/core/interfaces/diet_advisor_service_interface.dart';
 import 'package:food_tracker/core/models/models.dart';
+import 'package:food_tracker/core/services/ai/ai_cache_telemetry.dart';
+import 'package:food_tracker/core/services/ai/ai_response_cache.dart';
 import 'package:food_tracker/core/services/ai/gemini_rest_client.dart';
+import 'package:food_tracker/core/services/ai/sha256_util.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
 
 /// Clinical Diet Pattern Recommendation Engine powered by Gemini AI.
@@ -14,6 +17,8 @@ class DietAdvisorService implements IDietAdvisorService {
   final IDatabaseService _db;
   final SecureStorageService _storage;
   final GeminiRestClient _restClient;
+  final AiResponseCache _responseCache;
+  final AiCacheTelemetry _telemetry;
 
   static DietAdvisorService? _mockInstance;
   static final DietAdvisorService _defaultInstance = DietAdvisorService();
@@ -22,85 +27,99 @@ class DietAdvisorService implements IDietAdvisorService {
   @visibleForTesting
   static void setMockInstance(DietAdvisorService? mock) => _mockInstance = mock;
 
+  static const Map<String, dynamic> _systemInstruction = {
+    'parts': [{
+      'text': 'Eres un nutricionista clínico experto en análisis de patrones alimentarios cotidianos. '
+          'Responde únicamente en JSON válido acorde al esquema solicitado.',
+    }],
+  };
+
+  static const Map<String, dynamic> _insightSchema = {
+    'type': 'OBJECT',
+    'required': [
+      'days_analyzed', 'fat_insight', 'protein_insight', 'fiber_insight',
+      'sodium_insight', 'visual_hand_menu', 'suggested_swaps', 'general_summary',
+    ],
+    'properties': {
+      'days_analyzed': {'type': 'INTEGER'},
+      'fat_insight': {'type': 'STRING'},
+      'protein_insight': {'type': 'STRING'},
+      'fiber_insight': {'type': 'STRING'},
+      'sodium_insight': {'type': 'STRING'},
+      'visual_hand_menu': {'type': 'ARRAY', 'items': {'type': 'STRING'}},
+      'suggested_swaps': {'type': 'ARRAY', 'items': {'type': 'STRING'}},
+      'general_summary': {'type': 'STRING'},
+    },
+  };
+
   DietAdvisorService({
-    IDatabaseService? dbService,
-    SecureStorageService? storageService,
-    GeminiRestClient? restClient,
+    IDatabaseService? dbService, SecureStorageService? storageService, GeminiRestClient? restClient,
+    AiResponseCache? responseCache, AiCacheTelemetry? telemetry,
   })  : _db = dbService ?? DatabaseService.instance,
         _storage = storageService ?? SecureStorageService.instance,
-        _restClient = restClient ?? GeminiRestClient.instance;
-
-  final Map<int, ({DietPatternInsight insight, DateTime time})> _cacheMap = {};
+        _restClient = restClient ?? GeminiRestClient.instance,
+        _responseCache = responseCache ?? AiResponseCache.instance,
+        _telemetry = telemetry ?? AiCacheTelemetry.instance;
 
   @override
-  Future<DietPatternInsight> getDietPatternInsights({
-    int days = 7,
-    bool forceRefresh = false,
-  }) async {
-    final now = DateTime.now();
-    final cached = _cacheMap[days];
-    if (!forceRefresh &&
-        cached != null &&
-        now.difference(cached.time).inMinutes < 60) {
-      return cached.insight;
-    }
-
+  Future<DietPatternInsight> getDietPatternInsights({int days = 7, bool forceRefresh = false}) async {
     try {
+      final now = DateTime.now();
       final start = DateTime(now.year, now.month, now.day).subtract(Duration(days: days));
       final end = DateTime(now.year, now.month, now.day, 23, 59, 59);
-
       final meals = await _db.getMealsByRange(start, end);
       final profile = await _db.getUserProfile();
-
-      if (meals.isEmpty) {
-        final fallback = DietPatternInsight.fallback(days: days);
-        _cache(fallback, days);
-        return fallback;
-      }
+      if (meals.isEmpty) return DietPatternInsight.fallback(days: days);
 
       final apiKey = await _storage.getGeminiApiKey();
-      if (apiKey == null || apiKey.trim().isEmpty) {
-        final fallback = DietPatternInsight.fallback(days: days);
-        _cache(fallback, days);
-        return fallback;
-      }
+      if (apiKey == null || apiKey.trim().isEmpty) return DietPatternInsight.fallback(days: days);
 
       final model = await _storage.getSelectedGeminiModel() ?? 'gemini-3.8-flash';
+      final cacheKey = _buildFingerprint(days: days, model: model, profile: profile, meals: meals);
+      if (!forceRefresh) {
+        final cached = _responseCache.get<DietPatternInsight>(cacheKey);
+        if (cached != null) {
+          _telemetry.recordLocalCacheHit(model: model, operation: 'diet_advisor');
+          return cached;
+        }
+      }
+      _telemetry.recordLocalCacheMiss();
+
       final summary = _computeMetricsSummary(meals, days, profile);
-      final prompt = _buildAdvisorPrompt(summary, days, profile);
-
-      final responseText = await _restClient.generateContent(
-        apiKey: apiKey.trim(),
-        model: model,
-        contents: [
-          {
-            'role': 'user',
-            'parts': [
-              {'text': prompt}
-            ]
-          }
-        ],
-        generationConfig: {
-          'temperature': 0.3,
-          'maxOutputTokens': 4096,
-          'responseMimeType': 'application/json',
-        },
-        timeout: const Duration(seconds: 40),
+      final generationConfig = GeminiRestClient.buildGenerationConfig(
+        model: model, thinkingLevel: 'LOW', temperature: 1.0, maxOutputTokens: 4096,
+        responseMimeType: 'application/json', responseSchema: _insightSchema,
       );
-
+      final responseText = await _restClient.generateContent(
+        apiKey: apiKey.trim(), model: model, systemInstruction: _systemInstruction,
+        contents: [{'role': 'user', 'parts': [{'text': _buildAdvisorPrompt(summary, days, profile)}]}],
+        generationConfig: generationConfig, timeout: const Duration(seconds: 40), operation: 'diet_advisor',
+      );
       final insight = _parseInsightResponse(responseText, days);
-      _cache(insight, days);
+      _responseCache.put<DietPatternInsight>(cacheKey, insight, ttl: AiResponseCache.dietAdvisorTtl);
       return insight;
     } catch (e) {
       debugPrint('DietAdvisorService: Error analyzing patterns ($e), using deterministic fallback');
-      final fallback = DietPatternInsight.fallback(days: days);
-      _cache(fallback, days);
-      return fallback;
+      return DietPatternInsight.fallback(days: days);
     }
   }
 
-  void _cache(DietPatternInsight insight, int days) {
-    _cacheMap[days] = (insight: insight, time: DateTime.now());
+  String _buildFingerprint({
+    required int days, required String model, required UserProfile? profile, required List<Meal> meals,
+  }) {
+    String latestMealIso = '';
+    double totalCalories = 0.0;
+    for (final meal in meals) {
+      totalCalories += meal.calories;
+      final iso = meal.date.toIso8601String();
+      if (iso.compareTo(latestMealIso) > 0) latestMealIso = iso;
+    }
+    final canonical = [
+      days, GeminiRestClient.normalizeModelId(model).toLowerCase(),
+      (profile?.bodyGoal ?? '').trim().toLowerCase(), (profile?.targetCalories ?? 0.0).toStringAsFixed(0),
+      meals.length, latestMealIso, totalCalories.round(),
+    ].join('|');
+    return 'diet_advisor:${sha256String(canonical)}';
   }
 
   String _computeMetricsSummary(List<Meal> meals, int days, UserProfile? profile) {
@@ -108,7 +127,6 @@ class DietAdvisorService implements IDietAdvisorService {
     double totalFiber = 0, totalSodium = 0, totalSugar = 0;
     final dishFrequencies = <String, int>{};
     final loggedDates = <String>{};
-
     for (final m in meals) {
       loggedDates.add(m.date.toIso8601String().substring(0, 10));
       totalCal += m.calories;
@@ -120,12 +138,9 @@ class DietAdvisorService implements IDietAdvisorService {
       totalSugar += m.sugar;
       dishFrequencies[m.name] = (dishFrequencies[m.name] ?? 0) + 1;
     }
-
     final divisor = loggedDates.isNotEmpty ? loggedDates.length : days;
-    final topDishes = dishFrequencies.entries.toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
+    final topDishes = dishFrequencies.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
     final dishListStr = topDishes.take(5).map((e) => '${e.key} (${e.value}x)').join(', ');
-
     return '''
 Días con registros: ${loggedDates.length} de $days días.
 Promedios diarios:
@@ -140,36 +155,14 @@ Platos más frecuentes: $dishListStr.
 ''';
   }
 
-  String _buildAdvisorPrompt(String metricsSummary, int days, UserProfile? profile) {
-    final goal = profile?.bodyGoal ?? 'mantenimiento';
-    return '''
-Eres un nutricionista clínico experto en análisis de patrones alimentarios cotidianos.
+  String _buildAdvisorPrompt(String metricsSummary, int days, UserProfile? profile) => '''
 Analiza el historial nutricional del comensal de los últimos $days días:
 
 $metricsSummary
 
-Objetivo del comensal: $goal.
-
-Responde ÚNICAMENTE en JSON válido con este esquema exacto:
-{
-  "days_analyzed": $days,
-  "fat_insight": "Diagnóstico de grasas, aceites y frituras, balance de saturadas vs insaturadas.",
-  "protein_insight": "Diagnóstico proteico respecto a masa muscular y saciedad para $goal.",
-  "fiber_insight": "Diagnóstico de fibra vegetal, granos y saciedad digestiva.",
-  "sodium_insight": "Diagnóstico de sodio, quesos, embutidos y alimentos procesados.",
-  "visual_hand_menu": [
-    "Desayuno: [Alimento (palma/puño/pulgar)]",
-    "Almuerzo: [Alimento (palma/puño/pulgar)]",
-    "Cena: [Alimento (palma/puño/pulgar)]"
-  ],
-  "suggested_swaps": [
-    "Sustitución 1 adaptada a alimentos locales accesibles",
-    "Sustitución 2 de snack práctico y económico"
-  ],
-  "general_summary": "Resumen clínico claro y conciso de los hábitos observados."
-}
+Objetivo del comensal: ${profile?.bodyGoal ?? 'mantenimiento'}.
+Genera diagnósticos de grasas, proteína, fibra y sodio, menú visual por mano (desayuno/almuerzo/cena), sustituciones prácticas locales y un resumen clínico conciso.
 ''';
-  }
 
   DietPatternInsight _parseInsightResponse(String responseText, int days) {
     try {
@@ -180,17 +173,12 @@ Responde ÚNICAMENTE en JSON válido con este esquema exacto:
       } else {
         final b1 = cleaned.indexOf('{');
         final b2 = cleaned.lastIndexOf('}');
-        if (b1 != -1 && b2 > b1) {
-          cleaned = cleaned.substring(b1, b2 + 1).trim();
-        }
+        if (b1 != -1 && b2 > b1) cleaned = cleaned.substring(b1, b2 + 1).trim();
       }
-      final decoded = jsonDecode(cleaned) as Map<String, dynamic>;
-      return DietPatternInsight.fromJson(decoded);
+      return DietPatternInsight.fromJson(jsonDecode(cleaned) as Map<String, dynamic>);
     } catch (_) {
       try {
-        final repaired = JsonRepairHelper.repair(responseText);
-        final decoded = jsonDecode(repaired) as Map<String, dynamic>;
-        return DietPatternInsight.fromJson(decoded);
+        return DietPatternInsight.fromJson(jsonDecode(JsonRepairHelper.repair(responseText)) as Map<String, dynamic>);
       } catch (_) {
         return DietPatternInsight.fallback(days: days);
       }

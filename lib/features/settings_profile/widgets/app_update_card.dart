@@ -8,6 +8,7 @@ import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 import 'package:food_tracker/core/services/platform/app_update_service.dart';
 import 'package:food_tracker/core/ui/components/ve_card.dart';
+import '../changelog_timeline.view.dart';
 import 'in_app_update_dialog.dart';
 
 /// Bento card in Settings allowing users to check for GitHub Releases.
@@ -140,6 +141,32 @@ class _AppUpdateCardState extends State<AppUpdateCard> {
               label: Text(
                 _isChecking ? l10n.checkingUpdates : l10n.checkUpdatesAction,
                 style: AppTypography.body(fontWeight: FontWeight.w600, fontSize: 13),
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          SizedBox(
+            width: double.infinity,
+            child: TextButton.icon(
+              key: const Key('view_changelog_button'),
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.textSecondary(context),
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => ChangelogTimelineView(
+                    currentVersion: widget.currentVersion,
+                    updateService: _updateService,
+                    installerService: widget.installerService,
+                  ),
+                ),
+              ),
+              icon: const Icon(Icons.history_rounded, size: 16),
+              label: Text(
+                l10n.viewChangelogAction,
+                style: AppTypography.body(fontWeight: FontWeight.w600, fontSize: 12),
               ),
             ),
           ),

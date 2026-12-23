@@ -24,6 +24,9 @@ class GitHubReleaseModel {
   /// Web URL pointing to the release page on GitHub.
   final String htmlUrl;
 
+  /// Whether this release is marked as a prerelease (alpha/beta/rc) on GitHub.
+  final bool isPrerelease;
+
   const GitHubReleaseModel({
     required this.tagName,
     required this.title,
@@ -32,6 +35,7 @@ class GitHubReleaseModel {
     this.apkSizeBytes,
     required this.publishedAt,
     required this.htmlUrl,
+    this.isPrerelease = false,
   });
 
   /// Factory parser for GitHub Releases REST API payload.
@@ -41,6 +45,7 @@ class GitHubReleaseModel {
     final title = (rawTitle != null && rawTitle.isNotEmpty) ? rawTitle : (rawTag.isNotEmpty ? rawTag : 'Release');
     final releaseNotes = (json['body'] as String?) ?? '';
     final htmlUrl = (json['html_url'] as String?) ?? '';
+    final isPrerelease = json['prerelease'] as bool? ?? false;
     final publishedAtStr = json['published_at'] as String?;
     final publishedAt = (publishedAtStr != null)
         ? (DateTime.tryParse(publishedAtStr) ?? DateTime.now())
@@ -71,6 +76,35 @@ class GitHubReleaseModel {
       apkSizeBytes: apkSize,
       publishedAt: publishedAt,
       htmlUrl: htmlUrl,
+      isPrerelease: isPrerelease,
+    );
+  }
+
+  /// Factory parser for flat local cache JSON produced by [toJson].
+  factory GitHubReleaseModel.fromCacheJson(Map<String, dynamic> json) {
+    final rawTag = (json['tag_name'] as String?)?.trim() ?? '';
+    final rawTitle = (json['title'] as String?)?.trim();
+    final title = (rawTitle != null && rawTitle.isNotEmpty)
+        ? rawTitle
+        : (rawTag.isNotEmpty ? rawTag : 'Release');
+    final publishedAtStr = json['published_at'] as String?;
+    final publishedAt = publishedAtStr != null
+        ? (DateTime.tryParse(publishedAtStr) ??
+            DateTime.fromMillisecondsSinceEpoch(0))
+        : DateTime.fromMillisecondsSinceEpoch(0);
+    final rawSize = json['apk_size_bytes'];
+    final apkSize =
+        rawSize is int ? rawSize : (rawSize is num ? rawSize.toInt() : null);
+
+    return GitHubReleaseModel(
+      tagName: rawTag,
+      title: title,
+      releaseNotes: (json['release_notes'] as String?) ?? '',
+      apkDownloadUrl: json['apk_download_url'] as String?,
+      apkSizeBytes: apkSize,
+      publishedAt: publishedAt,
+      htmlUrl: (json['html_url'] as String?) ?? '',
+      isPrerelease: json['is_prerelease'] as bool? ?? false,
     );
   }
 
@@ -86,6 +120,7 @@ class GitHubReleaseModel {
     'apk_size_bytes': apkSizeBytes,
     'published_at': publishedAt.toIso8601String(),
     'html_url': htmlUrl,
+    'is_prerelease': isPrerelease,
   };
 
   @override

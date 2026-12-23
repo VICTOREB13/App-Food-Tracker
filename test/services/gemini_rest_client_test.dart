@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:food_tracker/core/errors/gemini_api_exception.dart';
+import 'package:food_tracker/core/services/ai/ai_cache_telemetry.dart';
 import 'package:food_tracker/core/services/ai/gemini_rest_client.dart';
 
 void main() {
@@ -83,6 +84,18 @@ void main() {
       expect(configLiteExplicit['thinkingConfig'], equals({'thinkingLevel': 'LOW'}));
 
       expect(GeminiRestClient.normalizeModelId('models/gemini-3.1-pro'), equals('gemini-3.1-pro-preview'));
+
+      final configWithRes = GeminiRestClient.buildGenerationConfig(
+        model: 'gemini-3.8-flash',
+        mediaResolution: 'MEDIA_RESOLUTION_MEDIUM',
+      );
+      expect(configWithRes['mediaResolution'], equals('MEDIA_RESOLUTION_MEDIUM'));
+
+      final configG2Res = GeminiRestClient.buildGenerationConfig(
+        model: 'gemini-2.5-flash',
+        mediaResolution: 'MEDIA_RESOLUTION_HIGH',
+      );
+      expect(configG2Res.containsKey('mediaResolution'), isFalse);
     });
 
     test('generateContent sends valid headers and extracts candidate text', () async {
@@ -231,34 +244,116 @@ void main() {
       );
     });
 
-    test('postDecision posts to /v1beta/decisions with gemini-decision-1 and parses answers', () async {
+    test('postDecision posts to /v1beta/decisions with gemini-decision-2 and normalizes body model', () async {
       final mockClient = MockClient((request) async {
         expect(request.method, equals('POST'));
         expect(request.url.path, endsWith('/v1beta/decisions'));
         expect(request.headers['x-goog-api-key'], equals(cleanApiKey));
         final body = jsonDecode(request.body) as Map<String, dynamic>;
-        expect(body['model'], equals('gemini-decision-1'));
+        expect(body['model'], equals('gemini-decision-2'));
         return http.Response(
           jsonEncode({
             'answers': {
               'is_food': {'type': 'noul', 'noul': 0.99},
               'meal_category': {'type': 'choice', 'choice': 'lunch'},
             },
-            'usage': {'total_output_tokens': 0},
+            'usage': {'total_input_tokens': 258, 'total_output_tokens': 0},
           }),
           200,
         );
       });
 
-      final client = GeminiRestClient(client: mockClient);
+      final telemetry = AiCacheTelemetry();
+      final client = GeminiRestClient(client: mockClient, telemetry: telemetry);
       final decision = await client.postDecision(
         apiKey: testApiKey,
-        body: {'input': 'lunch photo', 'questions': {}},
+        body: {'model': 'models/gemini-decision-2', 'input': 'lunch photo', 'questions': {}},
       );
 
       final answers = decision['answers'] as Map<String, dynamic>;
       expect(answers['is_food']['noul'], equals(0.99));
       expect(answers['meal_category']['choice'], equals('lunch'));
+      expect(telemetry.totalPromptTokens, equals(258));
+      expect(telemetry.recentSamples.single.operation, equals('decision_gate'));
+    });
+
+    test('records usageMetadata once on unary, SSE stream, and SSE fallback without double counting', () async {
+      final telemetry = AiCacheTelemetry();
+      final unaryClient = GeminiRestClient(
+        telemetry: telemetry,
+        client: MockClient((request) async {
+          return http.Response(
+            jsonEncode({
+              'candidates': [
+                {'content': {'parts': [{'text': 'ok'}]}}
+              ],
+              'usageMetadata': {
+                'promptTokenCount': 1000,
+                'cachedContentTokenCount': 400,
+                'candidatesTokenCount': 200,
+                'thoughtsTokenCount': 50,
+                'totalTokenCount': 1250,
+              },
+            }),
+            200,
+          );
+        }),
+      );
+      await unaryClient.generateContent(
+        apiKey: testApiKey,
+        model: 'gemini-3.8-flash',
+        contents: [],
+        operation: 'meal_photo',
+      );
+      expect(telemetry.recentSamples, hasLength(1));
+      expect(telemetry.totalCachedPromptTokens, equals(400));
+
+      final sseTelemetry = AiCacheTelemetry();
+      final sseClient = GeminiRestClient(
+        telemetry: sseTelemetry,
+        client: MockClient.streaming((request, bodyStream) async {
+          final sseData =
+              'data: {"candidates":[{"content":{"parts":[{"text":"A"}]}}],"usageMetadata":{"promptTokenCount":500,"cachedContentTokenCount":100}}\n\n'
+              'data: {"candidates":[{"content":{"parts":[{"text":"B"}]}}],"usageMetadata":{"promptTokenCount":500,"cachedContentTokenCount":300,"candidatesTokenCount":50}}\n\n'
+              'data: [DONE]\n\n';
+          return http.StreamedResponse(Stream.fromIterable([utf8.encode(sseData)]), 200);
+        }),
+      );
+      final chunks = await sseClient.streamGenerateContent(
+        apiKey: testApiKey,
+        model: 'gemini-3.8-flash',
+        contents: [],
+      ).toList();
+      expect(chunks, equals(['A', 'B']));
+      expect(sseTelemetry.recentSamples, hasLength(1));
+      expect(sseTelemetry.totalCachedPromptTokens, equals(300));
+
+      final fallbackTelemetry = AiCacheTelemetry();
+      final fallbackClient = GeminiRestClient(
+        telemetry: fallbackTelemetry,
+        client: MockClient.streaming((request, bodyStream) async {
+          if (request.url.toString().contains('streamGenerateContent')) {
+            final controller = StreamController<List<int>>();
+            controller.addError(http.ClientException('reset before first chunk'));
+            return http.StreamedResponse(controller.stream, 200);
+          }
+          final body = jsonEncode({
+            'candidates': [
+              {'content': {'parts': [{'text': 'fallback'}]}}
+            ],
+            'usageMetadata': {'promptTokenCount': 600, 'cachedContentTokenCount': 200},
+          });
+          return http.StreamedResponse(Stream.fromIterable([utf8.encode(body)]), 200);
+        }),
+      );
+      final fbChunks = await fallbackClient.streamGenerateContent(
+        apiKey: testApiKey,
+        model: 'gemini-3.8-flash',
+        contents: [],
+      ).toList();
+      expect(fbChunks, equals(['fallback']));
+      expect(fallbackTelemetry.recentSamples, hasLength(1));
+      expect(fallbackTelemetry.totalPromptTokens, equals(600));
     });
 
     test('createCachedContent, getCachedContent, and deleteCachedContent execute properly', () async {

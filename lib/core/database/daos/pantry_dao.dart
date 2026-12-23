@@ -81,7 +81,8 @@ class PantryDao implements IPantryDao {
     final orderParts = <String>[
       if (cols.contains('is_verified_by_user')) 'is_verified_by_user DESC',
       if (cols.contains('is_favorite')) 'is_favorite DESC',
-      'rowid DESC',
+      'name COLLATE NOCASE ASC',
+      'id ASC',
     ];
     final rows = await db.query(
       'pantry_items',

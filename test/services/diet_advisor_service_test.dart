@@ -7,6 +7,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:food_tracker/core/database/daos/database_schema.dart';
 import 'package:food_tracker/core/database/database_service.dart';
 import 'package:food_tracker/core/models/diet_pattern_insight.dart';
+import 'package:food_tracker/core/services/ai/ai_response_cache.dart';
 import 'package:food_tracker/core/services/ai/diet_advisor_service.dart';
 import 'package:food_tracker/core/services/ai/gemini_rest_client.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
@@ -57,6 +58,7 @@ void main() {
     await DatabaseService.instance.closeForTesting();
     SecureStorageService.resetInstance();
     DietAdvisorService.setMockInstance(null);
+    AiResponseCache.instance.clear();
   });
 
   group('DietPatternInsight Model Tests', () {
@@ -227,6 +229,68 @@ void main() {
       await service.getDietPatternInsights(days: 14);
       final cached7Again = await service.getDietPatternInsights(days: 7);
       expect(identical(cached7Again, insight), isTrue);
+    });
+
+    test('invalidates cached insight automatically when a new meal is inserted', () async {
+      var httpCalls = 0;
+      await DatabaseService.instance.insertMeal(Meal(
+        id: 'meal_inv_1', name: 'Avena', mealType: 'Desayuno',
+        date: DateTime.now(), calories: 350, protein: 12, carbs: 55, fat: 8,
+      ));
+      await storageService.setGeminiApiKey('AIzaSyFakeKeyTest');
+
+      final mockHttp = MockClient((request) async {
+        httpCalls++;
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        expect(body['systemInstruction'], isNotNull);
+        final genConfig = body['generationConfig'] as Map<String, dynamic>;
+        expect(genConfig['temperature'], equals(1.0));
+        expect(genConfig['responseSchema'], isNotNull);
+
+        return http.Response(jsonEncode({
+          'candidates': [
+            {
+              'content': {
+                'parts': [
+                  {
+                    'text': jsonEncode({
+                      'days_analyzed': 7,
+                      'fat_insight': 'Call $httpCalls',
+                      'protein_insight': 'OK',
+                      'fiber_insight': 'OK',
+                      'sodium_insight': 'OK',
+                      'visual_hand_menu': ['Desayuno: Avena'],
+                      'suggested_swaps': ['Fruta fresca'],
+                      'general_summary': 'Resumen $httpCalls',
+                    })
+                  }
+                ]
+              }
+            }
+          ]
+        }), 200, headers: {'content-type': 'application/json'});
+      });
+
+      final service = DietAdvisorService(
+        dbService: DatabaseService.instance,
+        storageService: storageService,
+        restClient: GeminiRestClient(client: mockHttp),
+      );
+
+      final first = await service.getDietPatternInsights(days: 7);
+      final cached = await service.getDietPatternInsights(days: 7);
+      expect(identical(cached, first), isTrue);
+      expect(httpCalls, equals(1));
+
+      await DatabaseService.instance.insertMeal(Meal(
+        id: 'meal_inv_2', name: 'Salmón con arroz', mealType: 'Cena',
+        date: DateTime.now(), calories: 600, protein: 42, carbs: 48, fat: 22,
+      ));
+
+      final refreshed = await service.getDietPatternInsights(days: 7);
+      expect(httpCalls, equals(2));
+      expect(identical(refreshed, first), isFalse);
+      expect(refreshed.fatInsight, equals('Call 2'));
     });
 
     test('parses conversational response without markdown fences via JsonRepairHelper', () async {

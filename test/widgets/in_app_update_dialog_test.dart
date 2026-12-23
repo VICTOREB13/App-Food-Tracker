@@ -16,6 +16,12 @@ class _MockUpdateService implements IAppUpdateService {
   Future<GitHubReleaseModel?> checkLatestRelease() async => null;
 
   @override
+  Future<List<GitHubReleaseModel>> fetchReleases({
+    int perPage = 15,
+    bool forceRefresh = false,
+  }) async => const [];
+
+  @override
   bool isUpdateAvailable(String currentVersion, String latestTag) => true;
 
   @override
@@ -40,6 +46,12 @@ class _SlowMockUpdateService implements IAppUpdateService {
   Future<GitHubReleaseModel?> checkLatestRelease() async => null;
 
   @override
+  Future<List<GitHubReleaseModel>> fetchReleases({
+    int perPage = 15,
+    bool forceRefresh = false,
+  }) async => const [];
+
+  @override
   bool isUpdateAvailable(String currentVersion, String latestTag) => true;
 
   @override
@@ -61,6 +73,12 @@ class _FailingMockUpdateService implements IAppUpdateService {
 
   @override
   Future<GitHubReleaseModel?> checkLatestRelease() async => null;
+
+  @override
+  Future<List<GitHubReleaseModel>> fetchReleases({
+    int perPage = 15,
+    bool forceRefresh = false,
+  }) async => const [];
 
   @override
   bool isUpdateAvailable(String currentVersion, String latestTag) => true;

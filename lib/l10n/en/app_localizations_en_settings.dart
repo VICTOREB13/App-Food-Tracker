@@ -165,5 +165,31 @@ abstract class AppLocalizationsEnSettings extends AppLocalizationsEnProfile {
   @override String get widgetActionQuickMeal => 'QUICK';
   @override String get widgetActionWater => '+250ML';
   @override List<String> get weekDaysLetters => const ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+
+  @override String get changelogTimelineTitle => 'Release History';
+  @override String get changelogTimelineSubtitle => 'App updates and changes';
+  @override String get viewChangelogAction => 'Changelog';
+  @override String get changelogSectionAdded => 'Added';
+  @override String get changelogSectionChanged => 'Changed';
+  @override String get changelogSectionFixed => 'Fixed';
+  @override String get changelogSectionRemoved => 'Removed';
+  @override String get changelogSectionSecurity => 'Security';
+  @override String get changelogSectionOther => 'Notes';
+  @override String get changelogCurrentBadge => 'Installed';
+  @override String get changelogNewBadge => 'New';
+  @override String get changelogPrereleaseBadge => 'Beta';
+  @override String get changelogFilterAll => 'All';
+  @override String get changelogFilterStable => 'Stable';
+  @override String get changelogEmptyTitle => 'No releases found';
+  @override String get changelogLoadError => 'Could not load releases.';
+  @override String get changelogRetryAction => 'Retry';
+  @override String get changelogOfflineNotice => 'Showing saved releases.';
+  @override String get changelogTechnicalDetails => 'Technical Details';
+  @override String get changelogSha256Label => 'SHA-256';
+  @override String get changelogCopiedChecksum => 'Checksum copied';
+  @override String get changelogCopyChecksumTooltip => 'Copy SHA-256';
+  @override String get changelogNoNotes => 'No release notes.';
+  @override String get changelogInstallAction => 'Install';
+  @override String get changelogOpenGitHubAction => 'GitHub';
 }
 

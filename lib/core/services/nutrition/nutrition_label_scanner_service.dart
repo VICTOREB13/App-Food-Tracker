@@ -82,20 +82,20 @@ class NutritionLabelScannerService implements INutritionLabelScannerService {
     final promptText = '''
 Eres un experto en lectura clínica y análisis OCR de etiquetas nutricionales comerciales (Nutrition Facts / Información Nutricional).
 Analiza detalladamente la tabla nutricional y empaque de la foto.
-Extrae con máxima precisión los valores por porción declarada.$brandNote
-Calcula o infiere palabras clave de preparaciones habituales derivadas para asociar en la despensa (ej. para Harina PAN: arepa, masa, empanada, bollo).
+Extrae con máxima precisión los valores por porción declarada.
+Calcula o infiere palabras clave de preparaciones habituales derivadas para asociar en la despensa (ej. para Harina PAN: arepa, masa, empanada, bollo).$brandNote
 ''';
 
     final contents = [
       {
         'parts': [
+          {'text': promptText},
           {
             'inlineData': {
               'mimeType': 'image/jpeg',
               'data': base64Encode(compressedBytes),
             }
           },
-          {'text': promptText},
         ]
       }
     ];
@@ -114,9 +114,11 @@ Calcula o infiere palabras clave de preparaciones habituales derivadas para asoc
       action: (attempt, currentModel) async {
         final generationConfig = GeminiRestClient.buildGenerationConfig(
           model: currentModel,
-          temperature: 0.1,
+          thinkingLevel: 'LOW',
+          temperature: 1.0,
           responseMimeType: 'application/json',
           responseSchema: _labelSchema,
+          mediaResolution: 'MEDIA_RESOLUTION_HIGH',
         );
 
         final text = await _restClient.generateContent(
@@ -126,6 +128,7 @@ Calcula o infiere palabras clave de preparaciones habituales derivadas para asoc
           systemInstruction: systemInstruction,
           generationConfig: generationConfig,
           timeout: const Duration(seconds: 30),
+          operation: 'nutrition_label_scan',
         );
 
         if (text.trim().isEmpty) {

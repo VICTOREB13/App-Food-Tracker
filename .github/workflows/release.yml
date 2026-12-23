@@ -448,25 +448,17 @@ jobs:
 
           {body}
 
-          ---
-
-          ### 🛡️ Quality Gate & Verificación de Binarios
-
-          | Métrica | Estado / Resultado |
-          |---|---|
-          | **Quality Gate** | `STATUS: PASS` (Auditado por Systems-Auditor) |
-          | **Pruebas Automatizadas** | 73 Suites Verificadas (100% PASS) |
-          | **Esquema de Datos** | SQLite v3 Idempotente |
-          | **Linter Estático** | `flutter analyze` 0 issues |
-
-          ### 📦 Integridad del Paquete de Instalación
+          <details>
+          <summary>Detalles técnicos y verificación SHA-256</summary>
 
           | Archivo | Tamaño | SHA-256 Checksum |
           |---|---|---|
           | `Victor-Engineer-Food-Tracker-Android.apk` | {size_mb} | `{sha256}` |
 
-          > *Para verificar la autenticidad del binario:*  
+          > *Para verificar la autenticidad del binario:*
           > `certutil -hashfile Victor-Engineer-Food-Tracker-Android.apk SHA256` *(Windows)* o `sha256sum Victor-Engineer-Food-Tracker-Android.apk` *(Linux/macOS)*
+
+          </details>
           """
 
           out = Path("dist/RELEASE_NOTES.md")

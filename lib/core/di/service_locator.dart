@@ -16,6 +16,8 @@ import 'package:food_tracker/core/services/ai/gemini_model_service.dart';
 import 'package:food_tracker/core/services/ai/gemini_vision_service.dart';
 import 'package:food_tracker/core/services/ai/gemini_rest_client.dart';
 import 'package:food_tracker/core/services/ai/decision_gate_service.dart';
+import 'package:food_tracker/core/services/ai/ai_cache_telemetry.dart';
+import 'package:food_tracker/core/services/ai/ai_response_cache.dart';
 import 'package:food_tracker/core/services/ai/gemini_cache_service.dart';
 import 'package:food_tracker/core/services/ai/diet_advisor_service.dart';
 import 'package:food_tracker/features/food_entry/services/image_processing_service.dart';
@@ -94,6 +96,8 @@ void setupServiceLocator({bool isTesting = false}) {
   getIt.registerLazySingleton<GeminiRestClient>(() => restClient);
   getIt.registerLazySingleton<IDecisionGateService>(() => DecisionGateService.instance);
   getIt.registerLazySingleton<DecisionGateService>(() => DecisionGateService.instance);
+  getIt.registerLazySingleton<AiCacheTelemetry>(() => AiCacheTelemetry.instance);
+  getIt.registerLazySingleton<AiResponseCache>(() => AiResponseCache.instance);
   getIt.registerLazySingleton<GeminiCacheService>(() => GeminiCacheService.instance);
   getIt.registerLazySingleton<IDietAdvisorService>(() => DietAdvisorService.instance);
   getIt.registerLazySingleton<DietAdvisorService>(() => DietAdvisorService.instance);
