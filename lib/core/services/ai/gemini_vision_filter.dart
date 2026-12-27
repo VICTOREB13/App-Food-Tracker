@@ -87,14 +87,16 @@ class GeminiVisionFilter {
       if (displayName.contains('gemini 1.') || displayName.contains('gemini 2.')) return false;
     }
 
-    final description = (model['description'] ?? '').toString().toLowerCase();
     for (final keyword in prohibitedKeywords) {
+      final wordPattern = RegExp(r'\b' + RegExp.escape(keyword) + r'\b');
       if (keyword == 'custom') {
-        if (cleanName.endsWith('custom') || cleanName.endsWith('-custom') || displayName.contains('custom')) {
+        if (cleanName.endsWith('custom') ||
+            cleanName.endsWith('-custom') ||
+            wordPattern.hasMatch(displayName)) {
           return false;
         }
       } else {
-        if (cleanName.contains(keyword) || displayName.contains(keyword) || description.contains(keyword)) {
+        if (wordPattern.hasMatch(cleanName) || wordPattern.hasMatch(displayName)) {
           return false;
         }
       }

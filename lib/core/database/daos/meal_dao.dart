@@ -24,6 +24,15 @@ class MealDao implements IMealDao {
     final db = await _getDatabase();
     return await db.transaction((txn) async {
       final mealColumns = await DatabaseSchema.getTableColumns(db, txn, 'meals');
+      final imageColumns = await DatabaseSchema.getTableColumns(db, txn, 'meal_images');
+      final existingImages = <String, Map<String, Object?>>{};
+      if (imageColumns.isNotEmpty) {
+        final existing = await txn.query('meal_images', where: 'meal_id = ?', whereArgs: [meal.id]);
+        for (final row in existing) {
+          final path = row['image_path']?.toString().trim() ?? '';
+          if (path.isNotEmpty) existingImages[path] = row;
+        }
+      }
       final mealMap = Map<String, dynamic>.from(meal.toSqliteMap());
       if (mealColumns.isNotEmpty) {
         mealMap.removeWhere((k, _) => !mealColumns.contains(k));
@@ -54,20 +63,22 @@ class MealDao implements IMealDao {
         }
       }
 
-      final imageColumns = await DatabaseSchema.getTableColumns(db, txn, 'meal_images');
       if (imageColumns.isNotEmpty) {
         await txn.delete('meal_images', where: 'meal_id = ?', whereArgs: [meal.id]);
         final allPaths = meal.allImagePaths;
         final now = DateTime.now();
         for (var i = 0; i < allPaths.length; i++) {
+          final row = existingImages[allPaths[i].trim()];
+          final rowId = row?['id']?.toString().trim();
           await txn.insert(
             'meal_images',
             MealImage(
-              id: '${meal.id}_img_$i',
+              id: (rowId != null && rowId.isNotEmpty) ? rowId : null,
               mealId: meal.id,
               imagePath: allPaths[i],
               sortOrder: i,
-              createdAt: now,
+              angleLabel: row?['angle_label']?.toString(),
+              createdAt: DateTime.tryParse(row?['created_at']?.toString() ?? '') ?? now,
             ).toSqliteMap(),
             conflictAlgorithm: ConflictAlgorithm.replace,
           );
@@ -152,8 +163,7 @@ class MealDao implements IMealDao {
   Future<List<Meal>> getMealsByRange(DateTime start, DateTime end) async {
     final db = await _getDatabase();
     final startIso = DateTime(start.year, start.month, start.day).toIso8601String();
-    final endExclusive =
-        DateTime(end.year, end.month, end.day).add(const Duration(days: 1)).toIso8601String();
+    final endExclusive = DateTime(end.year, end.month, end.day + 1).toIso8601String();
     final results = await db.query(
       'meals',
       where: 'date >= ? AND date < ?',
@@ -166,10 +176,14 @@ class MealDao implements IMealDao {
   @override
   Future<Meal?> getMealByImagePath(String imagePath) async {
     final db = await _getDatabase();
+    final hasImages = (await DatabaseSchema.getTableColumns(db, db, 'meal_images')).isNotEmpty;
+    final where = hasImages
+        ? 'image_path = ? OR EXISTS (SELECT 1 FROM meal_images mi WHERE mi.meal_id = meals.id AND mi.image_path = ?)'
+        : 'image_path = ?';
     final results = await db.query(
       'meals',
-      where: 'image_path = ?',
-      whereArgs: [imagePath],
+      where: where,
+      whereArgs: hasImages ? [imagePath, imagePath] : [imagePath],
       limit: 1,
     );
     if (results.isEmpty) return null;
@@ -181,17 +195,10 @@ class MealDao implements IMealDao {
   Future<List<String>> getDistinctMealDates() async {
     final db = await _getDatabase();
     final mealColumns = await DatabaseSchema.getTableColumns(db, db, 'meals');
-    if (mealColumns.contains('date_key')) {
-      final indexed = await db.rawQuery(
-        "SELECT DISTINCT date_key AS meal_date FROM meals WHERE date_key IS NOT NULL AND date_key != '' ORDER BY date_key DESC",
-      );
-      if (indexed.isNotEmpty) {
-        return indexed.map((r) => r['meal_date'] as String?).whereType<String>().toList();
-      }
-    }
-    final results = await db.rawQuery(
-      'SELECT DISTINCT substr(date, 1, 10) AS meal_date FROM meals ORDER BY meal_date DESC',
-    );
+    final sql = mealColumns.contains('date_key')
+        ? "SELECT DISTINCT COALESCE(NULLIF(date_key, ''), substr(date, 1, 10)) AS meal_date FROM meals ORDER BY meal_date DESC"
+        : 'SELECT DISTINCT substr(date, 1, 10) AS meal_date FROM meals ORDER BY meal_date DESC';
+    final results = await db.rawQuery(sql);
     return results.map((r) => r['meal_date'] as String?).whereType<String>().toList();
   }
 

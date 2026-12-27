@@ -75,6 +75,21 @@ void main() {
       expect(telemetry.decisionGateReason, equals('Timeout >5s'));
     });
 
+    test('MealTelemetry.parse extracts fallback_reason from top-level and nested rawJson', () {
+      final raw = json.encode({
+        'model_used': 'gemini-3.6-flash',
+        'is_fallback': true,
+        'fallback_reason': 'quota_exhausted',
+      });
+      final parsed = MealTelemetry.parse(raw);
+      expect(parsed.fallbackReason, equals('quota_exhausted'));
+
+      final nested = json.encode({
+        'rawJson': json.encode({'fallbackReason': 'timeout'}),
+      });
+      expect(MealTelemetry.parse(nested).fallbackReason, equals('timeout'));
+    });
+
     testWidgets('wires MealAiValidationChips and MealReasoningCard with Atwater warnings', (tester) async {
       tester.view.physicalSize = const Size(320, 800);
       tester.view.devicePixelRatio = 1.0;

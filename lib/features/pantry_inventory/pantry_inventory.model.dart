@@ -1,5 +1,6 @@
 import 'package:food_tracker/features/pantry_inventory/models/pantry_item.dart';
 import 'package:flutter/foundation.dart';
+import 'package:food_tracker/core/utils/text_normalizer.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 export 'package:food_tracker/features/pantry_inventory/models/pantry_item.dart';
 
@@ -83,17 +84,18 @@ class PantryInventoryState {
   static const PantryInventoryState initial = PantryInventoryState();
 
   List<PantryItem> get filteredItems {
-    final query = searchQuery.trim().toLowerCase();
+    final hasQuery = searchQuery.trim().isNotEmpty;
+    final query = TextNormalizer.normalize(searchQuery);
     return items.where((item) {
       final matchesCategory = selectedCategory == PantryCategory.all ||
           (item.category != null &&
               item.category!.toLowerCase() == selectedCategory.canonicalValue.toLowerCase());
       if (!matchesCategory) return false;
-      if (query.isEmpty) return true;
-      final nameMatches = item.name.toLowerCase().contains(query);
-      final brandMatches = item.brand != null && item.brand!.toLowerCase().contains(query);
-      final keywordMatches =
-          item.matchKeywords != null && item.matchKeywords!.toLowerCase().contains(query);
+      if (!hasQuery) return true;
+      if (query.isEmpty) return false;
+      final nameMatches = TextNormalizer.normalize(item.name).contains(query);
+      final brandMatches = TextNormalizer.normalize(item.brand).contains(query);
+      final keywordMatches = TextNormalizer.normalize(item.matchKeywords).contains(query);
       return nameMatches || brandMatches || keywordMatches;
     }).toList();
   }

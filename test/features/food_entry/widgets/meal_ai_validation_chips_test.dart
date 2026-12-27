@@ -161,5 +161,41 @@ void main() {
       final defaultTooltip = tester.widget<Tooltip>(find.byType(Tooltip));
       expect(defaultTooltip.message, contains('Gate no disponible'));
     });
+
+    testWidgets('suppresses ±0 kcal, formats provider prefix, and shows honest fallbackReason tooltip', (tester) async {
+      await tester.pumpWidget(buildTestableWidget(
+        const MealAiValidationChips(
+          calorieErrorMargin: 0,
+        ),
+        locale: const Locale('es'),
+      ));
+      expect(find.text('±0 kcal'), findsNothing);
+      expect(find.byType(Wrap), findsNothing);
+
+      await tester.pumpWidget(buildTestableWidget(
+        const MealAiValidationChips(
+          modelUsed: 'openai/gpt-4o-mini',
+          isFallback: true,
+          fallbackReason: 'rate_limited',
+        ),
+        locale: const Locale('es'),
+      ));
+      expect(find.text('Fallback: OpenAI · GPT 4o Mini'), findsOneWidget);
+      final esTooltip = tester.widget<Tooltip>(find.byType(Tooltip));
+      expect(esTooltip.message, equals('Se usó un modelo de reserva. (Límite temporal de solicitudes.)'));
+      expect(esTooltip.message, isNot(contains('corte de red')));
+
+      await tester.pumpWidget(buildTestableWidget(
+        const MealAiValidationChips(
+          modelUsed: 'gemini-3.6-flash',
+          isFallback: true,
+          fallbackReason: 'quota_exhausted',
+        ),
+        locale: const Locale('en'),
+      ));
+      final enTooltip = tester.widget<Tooltip>(find.byType(Tooltip));
+      expect(enTooltip.message, equals('A fallback model was used. (Quota or token limit reached.)'));
+      expect(enTooltip.message, isNot(contains('network interruption')));
+    });
   });
 }

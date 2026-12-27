@@ -90,6 +90,7 @@ void main() {
                 is_favorite INTEGER NOT NULL DEFAULT 0
               )
             ''');
+            await DatabaseSchema.createUserProfileTable(db);
           },
         ),
       );

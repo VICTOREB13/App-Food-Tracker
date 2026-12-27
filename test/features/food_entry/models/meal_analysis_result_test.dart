@@ -293,9 +293,19 @@ void main() {
       final copied = legacy.copyWith(
         decisionGateFailOpen: true,
         decisionGateReason: 'API Key ausente',
+        fallbackReason: 'rate_limited',
       );
       expect(copied.decisionGateFailOpen, isTrue);
       expect(copied.decisionGateReason, equals('API Key ausente'));
+      expect(copied.fallbackReason, equals('rate_limited'));
+      expect(copied.toMap()['fallback_reason'], equals('rate_limited'));
+
+      final withFallback = MealAnalysisResult.fromJsonString(
+        '{"plato": "Avena", "items": [], "is_fallback": true, "fallback_reason": "quota_exhausted"}',
+      );
+      expect(withFallback.isFallback, isTrue);
+      expect(withFallback.fallbackReason, equals('quota_exhausted'));
+      expect(withFallback.toMap()['fallback_reason'], equals('quota_exhausted'));
     });
   });
 }

@@ -17,6 +17,8 @@ class FastingTrackerController extends ChangeNotifier {
   final IFastingDao _dao;
   FastingState _state = FastingState.initial;
   Timer? _ticker;
+  bool _disposed = false;
+  bool _stopping = false;
 
   FastingTrackerController({
     IDatabasePort? databasePort,
@@ -58,10 +60,12 @@ class FastingTrackerController extends ChangeNotifier {
   }
 
   Future<void> loadActiveFast() async {
+    if (_disposed) return;
     _state = _state.copyWith(isLoading: true);
     notifyListeners();
     try {
       final active = await _dao.getActiveFastingLog();
+      if (_disposed) return;
       final protocol = active != null
           ? FastingProtocol.fromHours(active.targetHours)
           : _state.protocol;
@@ -72,13 +76,16 @@ class FastingTrackerController extends ChangeNotifier {
       _recalculateDurationsAndPhase();
       _manageTicker();
     } catch (e) {
+      if (_disposed) return;
       debugPrint('FastingTrackerController: Error loading active fast: $e');
       _state = _state.copyWith(activeFast: null);
       _recalculateDurationsAndPhase();
     } finally {
-      _state = _state.copyWith(isLoading: false);
-      notifyListeners();
-      _syncWidgetFasting();
+      if (!_disposed) {
+        _state = _state.copyWith(isLoading: false);
+        notifyListeners();
+        _syncWidgetFasting();
+      }
     }
   }
 
@@ -87,24 +94,25 @@ class FastingTrackerController extends ChangeNotifier {
     FastingProtocol? protocol,
     String? notes,
   }) async {
-    if (isFastingActive) {
-      await stopActiveFast();
-    }
-
     final resolvedProtocol = protocol ??
         (targetHours != null
             ? FastingProtocol.fromHours(targetHours)
             : _state.protocol);
     final resolvedHours = targetHours ?? resolvedProtocol.targetHours;
-
     final newLog = FastingLog(
       startTime: DateTime.now(),
       targetHours: resolvedHours,
       isActive: true,
       notes: notes,
     );
+    if (_disposed) return newLog;
+    if (isFastingActive) {
+      await stopActiveFast();
+      if (_disposed) return newLog;
+    }
 
     await _dao.insertFastingLog(newLog);
+    if (_disposed) return newLog;
     _state = _state.copyWith(
       activeFast: newLog,
       protocol: resolvedProtocol,
@@ -123,24 +131,31 @@ class FastingTrackerController extends ChangeNotifier {
   }
 
   Future<FastingLog?> stopActiveFast({String? notes}) async {
+    if (_disposed || _stopping) return null;
     final active = _state.activeFast;
     if (active == null) return null;
 
-    final updated = active.copyWith(
-      endTime: DateTime.now(),
-      isActive: false,
-      notes: notes ?? active.notes,
-    );
+    _stopping = true;
+    try {
+      final updated = active.copyWith(
+        endTime: DateTime.now(),
+        isActive: false,
+        notes: notes ?? active.notes,
+      );
 
-    await _dao.updateFastingLog(updated);
-    _state = _state.copyWith(activeFast: null);
-    _recalculateDurationsAndPhase();
-    _manageTicker();
-    notifyListeners();
-    _syncWidgetFasting();
+      await _dao.updateFastingLog(updated);
+      if (_disposed) return updated;
+      _state = _state.copyWith(activeFast: null);
+      _recalculateDurationsAndPhase();
+      _manageTicker();
+      notifyListeners();
+      _syncWidgetFasting();
 
-    await NotificationService.instance.cancelFastingReminder();
-    return updated;
+      await NotificationService.instance.cancelFastingReminder();
+      return updated;
+    } finally {
+      _stopping = false;
+    }
   }
 
   void setProtocol(FastingProtocol protocol) {
@@ -197,16 +212,18 @@ class FastingTrackerController extends ChangeNotifier {
 
   void _manageTicker() {
     _ticker?.cancel();
-    if (isFastingActive) {
-      _ticker = Timer.periodic(const Duration(seconds: 30), (_) {
-        _recalculateDurationsAndPhase();
-        notifyListeners();
-      });
-    }
+    _ticker = null;
+    if (_disposed || !isFastingActive) return;
+    _ticker = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (_disposed) return;
+      _recalculateDurationsAndPhase();
+      notifyListeners();
+    });
   }
 
   @override
   void dispose() {
+    _disposed = true;
     _ticker?.cancel();
     _ticker = null;
     super.dispose();

@@ -127,7 +127,11 @@ class DatabaseSchema {
       id TEXT PRIMARY KEY, image_path TEXT NOT NULL, extra_image_paths TEXT,
       meal_type TEXT NOT NULL, date TEXT NOT NULL, status TEXT NOT NULL,
       progress REAL NOT NULL DEFAULT 0.0, stage TEXT NOT NULL DEFAULT 'En cola',
-      error TEXT, result_meal_id TEXT, created_at TEXT NOT NULL)''');
+      error TEXT, result_meal_id TEXT, created_at TEXT NOT NULL,
+      user_context TEXT, dishware_diameter_cm REAL, dish_depth_cm REAL, dish_shape TEXT,
+      force_analyze INTEGER NOT NULL DEFAULT 0, decision_result_json TEXT,
+      is_partial INTEGER NOT NULL DEFAULT 0, retry_count INTEGER NOT NULL DEFAULT 0,
+      error_code TEXT, updated_at TEXT)''');
     await db.execute(
       'CREATE INDEX IF NOT EXISTS idx_analysis_queue_status_created ON analysis_queue(status, created_at);',
     );
@@ -165,7 +169,9 @@ class DatabaseSchema {
   static Future<void> _safeAddColumn(DatabaseExecutor db, String table, String colDef) async {
     try {
       await db.execute('ALTER TABLE $table ADD COLUMN $colDef;');
-    } catch (_) {}
+    } catch (e) {
+      if (!e.toString().toLowerCase().contains('duplicate column name')) rethrow;
+    }
   }
 
   static Future<void> onUpgrade(Database db, int oldVersion, int newVersion) async {
@@ -266,6 +272,22 @@ class DatabaseSchema {
               SELECT id FROM calibrated_dishware WHERE is_default = 1
               ORDER BY created_at DESC, id DESC LIMIT 1);''');
           await db.execute('CREATE UNIQUE INDEX IF NOT EXISTS idx_dishware_single_default ON calibrated_dishware(is_default) WHERE is_default = 1;');
+        }
+      }
+      if (oldVersion < 7) {
+        if (await _tableExists(db, 'analysis_queue')) {
+          await _safeAddColumn(db, 'analysis_queue', 'user_context TEXT');
+          await _safeAddColumn(db, 'analysis_queue', 'dishware_diameter_cm REAL');
+          await _safeAddColumn(db, 'analysis_queue', 'dish_depth_cm REAL');
+          await _safeAddColumn(db, 'analysis_queue', 'dish_shape TEXT');
+          await _safeAddColumn(db, 'analysis_queue', 'force_analyze INTEGER NOT NULL DEFAULT 0');
+          await _safeAddColumn(db, 'analysis_queue', 'decision_result_json TEXT');
+          await _safeAddColumn(db, 'analysis_queue', 'is_partial INTEGER NOT NULL DEFAULT 0');
+          await _safeAddColumn(db, 'analysis_queue', 'retry_count INTEGER NOT NULL DEFAULT 0');
+          await _safeAddColumn(db, 'analysis_queue', 'error_code TEXT');
+          await _safeAddColumn(db, 'analysis_queue', 'updated_at TEXT');
+        } else {
+          await createAnalysisQueueTable(db);
         }
       }
     } finally {

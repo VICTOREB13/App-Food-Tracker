@@ -152,7 +152,7 @@ abstract class AppLocalizationsEsMeal extends AppLocalizationsEsDashboard {
   @override String get aiSwapsSubtitle => 'Alternativas prácticas y de fácil preparación local:';
   @override String get aiPartialAnalysis => 'Análisis parcial';
   @override String get aiPartialTooltip => 'La respuesta se recuperó parcialmente de un corte de red.';
-  @override String get aiFallbackModelTooltip => 'Modelo de reserva ejecutado por corte de red';
+  @override String get aiFallbackModelTooltip => 'Se usó un modelo de reserva.';
   @override String get aiActiveModelTooltip => 'Modelo de inferencia activo';
   @override String aiEffortBadge(String base, String effort) => '$base · Esfuerzo: $effort';
   @override String aiFallbackLabel(String name) => 'Fallback: $name';

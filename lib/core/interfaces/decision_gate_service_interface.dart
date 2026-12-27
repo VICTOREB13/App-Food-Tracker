@@ -21,12 +21,12 @@ class DecisionGateResult {
     this.confidence,
   });
 
-  /// Deterministic fail-open constructor on network timeout (>5000ms), error, or missing BYOK key.
+  /// Deterministic fail-open constructor on network timeout (>8000ms), error, or missing BYOK key.
   factory DecisionGateResult.failOpen({String? reason}) => DecisionGateResult(
         isFood: true,
         imageQuality: 'high',
         dishComplexity: 'medium',
-        mealCategory: 'meal',
+        mealCategory: 'other',
         failOpen: true,
         reason: reason,
       );
@@ -36,7 +36,7 @@ class DecisionGateResult {
       isFood: _parseBool(json['is_food'] ?? json['isFood'] ?? true),
       imageQuality: _parseString(json['image_quality'] ?? json['imageQuality'], 'high'),
       dishComplexity: _parseString(json['dish_complexity'] ?? json['dishComplexity'], 'medium'),
-      mealCategory: _parseString(json['meal_category'] ?? json['mealCategory'], 'meal'),
+      mealCategory: _parseString(json['meal_category'] ?? json['mealCategory'], 'other'),
       failOpen: false,
     );
   }
@@ -55,6 +55,14 @@ class DecisionGateResult {
         final probability = raw.toDouble();
         isFood = probability >= 0.5;
         confidence = probability;
+      } else if (raw is String) {
+        final parsed = double.tryParse(raw.trim());
+        if (parsed != null) {
+          isFood = parsed >= 0.5;
+          confidence = parsed;
+        } else {
+          isFood = _parseBool(raw);
+        }
       } else if (raw != null) {
         isFood = _parseBool(raw);
       }
@@ -68,7 +76,7 @@ class DecisionGateResult {
       isFood: isFood,
       imageQuality: _extractChoice(answers['image_quality'], 'high'),
       dishComplexity: _extractChoice(answers['dish_complexity'], 'medium'),
-      mealCategory: _extractChoice(answers['meal_category'], 'meal'),
+      mealCategory: _extractChoice(answers['meal_category'], 'other'),
       failOpen: false,
       confidence: confidence,
     );

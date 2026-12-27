@@ -21,11 +21,9 @@ class FastingDao implements IFastingDao {
       );
     }
     return await db.transaction((txn) async {
-      await txn.update(
-        'fasting_logs',
-        {'is_active': 0},
-        where: 'is_active = 1 AND id != ?',
-        whereArgs: [log.id],
+      await txn.rawUpdate(
+        'UPDATE fasting_logs SET is_active = 0, end_time = COALESCE(end_time, ?) WHERE is_active = 1 AND id != ?',
+        [DateTime.now().toIso8601String(), log.id],
       );
       return await txn.insert(
         'fasting_logs',
@@ -55,11 +53,9 @@ class FastingDao implements IFastingDao {
         limit: 1,
       );
       if (exists.isEmpty) return 0;
-      await txn.update(
-        'fasting_logs',
-        {'is_active': 0},
-        where: 'is_active = 1 AND id != ?',
-        whereArgs: [log.id],
+      await txn.rawUpdate(
+        'UPDATE fasting_logs SET is_active = 0, end_time = COALESCE(end_time, ?) WHERE is_active = 1 AND id != ?',
+        [DateTime.now().toIso8601String(), log.id],
       );
       return await txn.update(
         'fasting_logs',

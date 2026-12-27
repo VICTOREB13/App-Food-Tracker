@@ -2,6 +2,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:food_tracker/features/food_entry/food_entry.dart';
+import 'package:food_tracker/features/biometrics_weight/biometrics_weight.controller.dart';
 import 'package:food_tracker/features/biometrics_weight/models/weight_log.dart';
 import 'package:food_tracker/core/database/database_service.dart';
 import 'package:food_tracker/features/biometrics_weight/services/metabolic_calculator.dart';
@@ -196,16 +197,19 @@ void main() {
       expect(controller.weightLogs.length, equals(3));
     });
 
-    test('loadWeightLogs maneja errores de BD limpiando estado sin propagar excepción a la UI', () async {
+    test('loadWeightLogs maneja errores de BD preservando estado previo y exponiendo errorMessage', () async {
       final controller = MealController.instance;
+      final previousIds = controller.weightLogs.map((l) => l.id).toList();
+      final previousLatestId = controller.latestWeightLog?.id;
 
       // Close the underlying database to induce an exception
       await db.close();
 
-      // Should not throw
+      // Should not throw and should preserve visible state while recording error
       await controller.loadWeightLogs();
-      expect(controller.weightLogs, isEmpty);
-      expect(controller.latestWeightLog, isNull);
+      expect(controller.weightLogs.map((l) => l.id).toList(), equals(previousIds));
+      expect(controller.latestWeightLog?.id, equals(previousLatestId));
+      expect(BiometricsWeightController.instance.errorMessage, isNotNull);
     });
 
     test('recordWeight y addWeightLog sincronizan automáticamente UserProfile y recalculan BMR/TDEE', () async {

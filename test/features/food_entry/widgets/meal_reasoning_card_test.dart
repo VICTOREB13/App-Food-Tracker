@@ -162,5 +162,29 @@ void main() {
       expect(find.textContaining('mimeType'), findsNothing);
       expect(find.textContaining('{'), findsNothing);
     });
+
+    testWidgets('renders localized fallback reason notice when fallbackReason is provided', (tester) async {
+      await tester.pumpWidget(wrapApp(
+        locale: const Locale('es'),
+        child: const MealReasoningCard(
+          fallbackReason: 'service_unavailable',
+          initiallyExpanded: true,
+        ),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.text('Se usó un modelo de reserva'), findsOneWidget);
+      expect(find.text('Modelo principal no disponible.'), findsOneWidget);
+
+      await tester.pumpWidget(wrapApp(
+        locale: const Locale('en'),
+        child: const MealReasoningCard(
+          fallbackReason: 'rate_limited',
+          initiallyExpanded: true,
+        ),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.text('Fallback model used'), findsOneWidget);
+      expect(find.text('Temporary request limit reached.'), findsOneWidget);
+    });
   });
 }
