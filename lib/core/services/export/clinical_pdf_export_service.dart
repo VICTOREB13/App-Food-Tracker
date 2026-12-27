@@ -25,6 +25,37 @@ class ClinicalPdfExportService implements IClinicalPdfExportService {
   ClinicalPdfExportService({IDatabaseService? databaseService})
       : _db = databaseService ?? DatabaseService.instance;
 
+  /// Sanitizes dynamic text for built-in Helvetica (Latin-1/WinAnsi) fonts so
+  /// emojis, smart punctuation, and control characters never produce missing glyphs.
+  static String sanitizePdfText(String input) {
+    if (input.isEmpty) return '';
+    final normalized = input
+        .replaceAll('\u201C', '"')
+        .replaceAll('\u201D', '"')
+        .replaceAll('\u201E', '"')
+        .replaceAll('\u2018', "'")
+        .replaceAll('\u2019', "'")
+        .replaceAll('\u201A', "'")
+        .replaceAll('\u2014', '-')
+        .replaceAll('\u2013', '-')
+        .replaceAll('\u2212', '-')
+        .replaceAll('\u2026', '...')
+        .replaceAll('\u2022', '*')
+        .replaceAll('\u00A0', ' ');
+
+    final buffer = StringBuffer();
+    for (final rune in normalized.runes) {
+      if (rune == 0x09 || rune == 0x0A || rune == 0x0D) {
+        buffer.write(' ');
+      } else if ((rune >= 0x20 && rune <= 0x7E) ||
+          (rune >= 0xA1 && rune <= 0xFF)) {
+        buffer.writeCharCode(rune);
+      }
+      // Drop control chars, bidi/zero-width formatters, and non-Latin-1 glyphs.
+    }
+    return buffer.toString().replaceAll(RegExp(r' {2,}'), ' ').trim();
+  }
+
   @override
   Future<Uint8List> generateClinicalPdf({required List<Meal> meals}) async {
     final doc = pw.Document();
@@ -191,8 +222,8 @@ class ClinicalPdfExportService implements IClinicalPdfExportService {
       return [
         dateFormat.format(m.date),
         timeFormat.format(m.date),
-        m.mealType,
-        m.name,
+        sanitizePdfText(m.mealType),
+        sanitizePdfText(m.name),
         m.calories.toStringAsFixed(0),
         m.protein.toStringAsFixed(1),
         m.carbs.toStringAsFixed(1),

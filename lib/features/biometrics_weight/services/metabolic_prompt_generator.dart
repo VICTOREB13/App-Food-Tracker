@@ -7,9 +7,10 @@ class MetabolicPromptGenerator {
   /// Synthesizes the Master Prompt in Markdown format for injection into Gemini Vision
   static String generate(UserProfile profile, {String language = 'es'}) {
     final isEn = language.toLowerCase().startsWith('en');
+    final isFemale = MetabolicCalculator.normalizeGender(profile.gender) == 'female';
     final genderDisplay = isEn
-        ? (profile.gender == 'female' ? 'Female' : 'Male')
-        : (profile.gender == 'female' ? 'Femenino' : 'Masculino');
+        ? (isFemale ? 'Female' : 'Male')
+        : (isFemale ? 'Femenino' : 'Masculino');
     final activityDisplay = _formatActivityDisplay(profile.activityLevel, isEn: isEn);
     final goalDisplay = _formatGoalDisplay(profile.bodyGoal, isEn: isEn);
 

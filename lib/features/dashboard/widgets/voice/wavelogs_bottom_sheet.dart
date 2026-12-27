@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:food_tracker/core/services/ai/gemini_vision_service.dart';
 import 'package:food_tracker/core/services/theme/app_typography.dart';
@@ -60,6 +61,7 @@ class _WavelogsBottomSheetState extends State<WavelogsBottomSheet> {
   late String _selectedMealType;
   final List<double> _samples = List<double>.filled(_barCount, 0.08, growable: true);
   Duration _elapsed = Duration.zero;
+  Uint8List? _recordedAudioBytes;
   bool _isRecording = false;
   bool _isProcessing = false;
 
@@ -105,21 +107,30 @@ class _WavelogsBottomSheetState extends State<WavelogsBottomSheet> {
   Future<void> _toggleRecording() async {
     if (_isProcessing) return;
     if (_recorder.isRecording) {
-      await _recorder.stop();
-      if (mounted) setState(() => _isRecording = _recorder.isRecording);
+      final bytes = await _recorder.stop();
+      if (mounted) {
+        setState(() {
+          _isRecording = _recorder.isRecording;
+          _recordedAudioBytes = (bytes != null && bytes.isNotEmpty) ? bytes : null;
+        });
+      }
       return;
     }
+    _recordedAudioBytes = null;
     final started = await _recorder.start();
     if (mounted) setState(() => _isRecording = started && _recorder.isRecording);
   }
 
   Future<void> _processAudioOrText() async {
     if (_recorder.isRecording) {
-      await _recorder.stop();
+      final bytes = await _recorder.stop();
+      if (bytes != null && bytes.isNotEmpty) _recordedAudioBytes = bytes;
       if (mounted) setState(() => _isRecording = _recorder.isRecording);
     }
     final text = _textCtrl.text.trim();
-    if (text.isEmpty || !mounted) return;
+    final audioBytes = _recordedAudioBytes;
+    final hasAudio = audioBytes != null && audioBytes.isNotEmpty;
+    if ((text.isEmpty && !hasAudio) || !mounted) return;
 
     final l10n = AppLocalizations.of(context);
     final effectiveLanguage =
@@ -134,9 +145,12 @@ class _WavelogsBottomSheetState extends State<WavelogsBottomSheet> {
         effectiveLanguage: effectiveLanguage,
         voiceDictationLabel: l10n.voiceDictation,
         missingApiKeyMessage: l10n.voiceApiKeyMissingError,
+        audioBytes: audioBytes,
+        audioMimeType: 'audio/m4a',
         visionService: widget.visionService,
         visionFactory: widget.visionFactory,
       );
+      _recordedAudioBytes = null;
       if (mounted) {
         Navigator.of(context).pop();
         ScaffoldMessenger.of(context).showSnackBar(

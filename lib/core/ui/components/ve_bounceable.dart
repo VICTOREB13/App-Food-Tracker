@@ -82,10 +82,12 @@ class _VeBounceableState extends State<VeBounceable>
     return Semantics(
       button: isInteractive,
       enabled: isInteractive,
+      onTap: isInteractive ? widget.onTap : null,
       child: MouseRegion(
         cursor: isInteractive ? SystemMouseCursors.click : MouseCursor.defer,
         child: GestureDetector(
           behavior: widget.behavior,
+          excludeFromSemantics: true,
           onTapDown: _onTapDown,
           onTapUp: _onTapUp,
           onTapCancel: _onTapCancel,

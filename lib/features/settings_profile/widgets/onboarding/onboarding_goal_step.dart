@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
+import 'package:food_tracker/features/biometrics_weight/services/metabolic_calculator.dart';
 import 'package:food_tracker/features/settings_profile/models/user_profile.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 import 'package:food_tracker/core/ui/components/ve_card.dart';
@@ -24,7 +25,9 @@ class OnboardingGoalStep extends StatelessWidget {
     ];
     final heightDisplay = (profile.height % 1 == 0) ? profile.height.toInt().toString() : profile.height.toString();
     final weightDisplay = (profile.weight % 1 == 0) ? profile.weight.toInt().toString() : profile.weight.toString();
-    final genderStr = profile.gender == 'female' ? l10n.genderFemale : l10n.genderMale;
+    final genderStr = MetabolicCalculator.normalizeGender(profile.gender) == 'female'
+        ? l10n.genderFemale
+        : l10n.genderMale;
     final biometricsPill = l10n.profileBioSummary(profile.age.toString(), heightDisplay, weightDisplay, genderStr);
 
     return SingleChildScrollView(

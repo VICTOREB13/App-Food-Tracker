@@ -22,6 +22,7 @@ class BodyGoalOptionTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final borderColor = isSelected ? AppColors.primary : AppColors.border(context);
     final bgColor = isSelected ? AppColors.primary.withValues(alpha: 0.10) : AppColors.surfaceSubtle(context);
+    final selectedFg = AppColors.textForAccent(context, AppColors.primary);
 
     return InkWell(
       onTap: onTap,
@@ -39,17 +40,19 @@ class BodyGoalOptionTile extends StatelessWidget {
             Icon(
               isSelected ? Icons.check_circle_rounded : Icons.circle_outlined,
               size: 18,
-              color: isSelected ? AppColors.primary : AppColors.textSecondary(context),
+              color: isSelected ? selectedFg : AppColors.textSecondary(context),
             ),
             const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      Text(title, style: AppTypography.display(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textPrimary(context))),
-                      const SizedBox(width: 8),
+                      Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTypography.display(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textPrimary(context))),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
@@ -58,7 +61,7 @@ class BodyGoalOptionTile extends StatelessWidget {
                         ),
                         child: Text(
                           delta,
-                          style: AppTypography.body(fontSize: 10, fontWeight: FontWeight.w600, color: isSelected ? AppColors.primary : AppColors.textSecondary(context)),
+                          style: AppTypography.body(fontSize: 10, fontWeight: FontWeight.w600, color: isSelected ? selectedFg : AppColors.textSecondary(context)),
                         ),
                       ),
                     ],

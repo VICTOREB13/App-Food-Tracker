@@ -82,6 +82,32 @@ void main() {
         await tempDir.delete(recursive: true);
       }
     });
+
+    test('sanitizePdfText strips emojis, control chars, and normalizes smart punctuation', () async {
+      expect(
+        ClinicalPdfExportService.sanitizePdfText('Pollo 🍗 con “arroz” — delicioso…\t\n• \u200BOK'),
+        equals('Pollo con "arroz" - delicioso... * OK'),
+      );
+      expect(
+        ClinicalPdfExportService.sanitizePdfText('Café con leche\u00A0‘tibia’ – 100%'),
+        equals("Café con leche 'tibia' - 100%"),
+      );
+      expect(ClinicalPdfExportService.sanitizePdfText(''), equals(''));
+
+      final emojiMeal = Meal(
+        id: 'm_emoji',
+        name: 'Tacos 🌮 “al pastor” — picantes…',
+        mealType: 'Cena 🌙',
+        date: DateTime(2026, 10, 8, 20, 0),
+        calories: 520,
+        protein: 32,
+        carbs: 48,
+        fat: 20,
+      );
+      final pdfBytes = await service.generateClinicalPdf(meals: [emojiMeal]);
+      expect(String.fromCharCodes(pdfBytes.sublist(0, 5)), equals('%PDF-'));
+      expect(pdfBytes.length, greaterThan(100));
+    });
   });
 
   group('ClinicalExcelExportService CSV Generation Tests', () {
@@ -106,6 +132,16 @@ void main() {
       expect(ClinicalExcelExportService.escapeCsvField('Arroz, frijoles'), '"Arroz, frijoles"');
       expect(ClinicalExcelExportService.escapeCsvField('Pollo "asado"'), '"Pollo ""asado"""');
       expect(ClinicalExcelExportService.escapeCsvField('Línea 1\nLínea 2'), '"Línea 1\nLínea 2"');
+    });
+
+    test('neutralizes CWE-1236 CSV formula injection payloads', () {
+      expect(ClinicalExcelExportService.escapeCsvField('=1+1'), "'=1+1");
+      expect(ClinicalExcelExportService.escapeCsvField('+cmd|calc'), "'+cmd|calc");
+      expect(ClinicalExcelExportService.escapeCsvField('-2+3'), "'-2+3");
+      expect(ClinicalExcelExportService.escapeCsvField('@SUM(1+1)'), "'@SUM(1+1)");
+      expect(ClinicalExcelExportService.escapeCsvField('\t=1+1'), "'\t=1+1");
+      expect(ClinicalExcelExportService.escapeCsvField('  =HYPERLINK("x")'), '"\'  =HYPERLINK(""x"")"');
+      expect(ClinicalExcelExportService.escapeCsvField('=cmd,"arg"'), '"\'=cmd,""arg"""');
     });
 
     test('formats clinical meal rows, items breakdown, and cumulative totals correctly', () {
@@ -205,6 +241,33 @@ void main() {
       final nonExistent = File('path/that/does/not/exist_test_123.csv');
       final result = await service.openFile(nonExistent);
       expect(result, isFalse);
+    });
+
+    test('launchWindowsFallback avoids cmd.exe and rejects control characters', () async {
+      String? capturedExe;
+      List<String>? capturedArgs;
+      service.setProcessRunnerForTesting((exe, args) async {
+        capturedExe = exe;
+        capturedArgs = args;
+        return ProcessResult(1, 0, '', '');
+      });
+      addTearDown(() => service.setProcessRunnerForTesting(null));
+
+      final injectedPath = r'C:\tmp\report & calc.exe.csv';
+      final ok = await service.launchWindowsFallback(injectedPath);
+      expect(ok, isTrue);
+      expect(capturedExe, equals('rundll32.exe'));
+      expect(capturedExe, isNot(equals('cmd')));
+      expect(capturedArgs, isNotNull);
+      expect(capturedArgs!.first, equals('url.dll,FileProtocolHandler'));
+      expect(capturedArgs!.length, equals(2));
+      expect(capturedArgs![1], contains('report & calc.exe.csv'));
+
+      capturedExe = null;
+      expect(await service.launchWindowsFallback('   '), isFalse);
+      expect(await service.launchWindowsFallback('report\r\ncalc.csv'), isFalse);
+      expect(await service.launchWindowsFallback('report\x00.csv'), isFalse);
+      expect(capturedExe, isNull);
     });
   });
 }

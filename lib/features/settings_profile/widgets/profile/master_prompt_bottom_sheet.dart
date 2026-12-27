@@ -108,7 +108,7 @@ class _MasterPromptBottomSheetState extends State<MasterPromptBottomSheet> with 
 
   Widget _buildBentoSummaryTab(BuildContext context) {
     final p = widget.profile;
-    final genderStr = p.gender.toLowerCase().startsWith('m') ? 'Hombre' : 'Mujer';
+    final genderStr = MetabolicCalculator.normalizeGender(p.gender) == 'female' ? 'Mujer' : 'Hombre';
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
@@ -141,7 +141,7 @@ class _MasterPromptBottomSheetState extends State<MasterPromptBottomSheet> with 
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('PROMPT MULTIMODAL ACTIVO', style: AppTypography.body(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.textSecondary(context), letterSpacing: 0.4)),
+              Expanded(child: Text('PROMPT MULTIMODAL ACTIVO', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTypography.body(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.textSecondary(context), letterSpacing: 0.4))),
               TextButton.icon(
                 style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 8)),
                 onPressed: () => _copyToClipboard(context),
@@ -166,6 +166,7 @@ class _MasterPromptBottomSheetState extends State<MasterPromptBottomSheet> with 
     required String title, required String primaryValue, required String subtitle, required Color accentColor,
   }) {
     final isDark = AppColors.isDark(context);
+    final fgAccent = AppColors.textForAccent(context, accentColor);
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -175,9 +176,9 @@ class _MasterPromptBottomSheetState extends State<MasterPromptBottomSheet> with 
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: AppTypography.body(fontSize: 10, fontWeight: FontWeight.w700, color: accentColor, letterSpacing: 0.4)),
+          Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTypography.body(fontSize: 10, fontWeight: FontWeight.w700, color: fgAccent, letterSpacing: 0.4)),
           const SizedBox(height: 4),
-          Text(primaryValue, style: AppTypography.display(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.textPrimary(context))),
+          FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(primaryValue, style: AppTypography.display(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.textPrimary(context)))),
           const SizedBox(height: 3),
           Text(subtitle, style: AppTypography.body(fontSize: 11, color: AppColors.textSecondary(context), height: 1.3)),
         ],
@@ -211,6 +212,7 @@ class _MasterPromptBottomSheetState extends State<MasterPromptBottomSheet> with 
   }
 
   Widget _buildMacroMiniChip(String label, String value, Color color, bool isDark) {
+    final fg = AppColors.textForAccent(context, color);
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
       decoration: BoxDecoration(
@@ -219,9 +221,9 @@ class _MasterPromptBottomSheetState extends State<MasterPromptBottomSheet> with 
       ),
       child: Column(
         children: [
-          FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: AppTypography.body(fontSize: 10, fontWeight: FontWeight.w600, color: color))),
+          FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: AppTypography.body(fontSize: 10, fontWeight: FontWeight.w600, color: fg))),
           const SizedBox(height: 2),
-          Text(value, style: AppTypography.display(fontSize: 15, fontWeight: FontWeight.w700, color: color)),
+          FittedBox(fit: BoxFit.scaleDown, child: Text(value, style: AppTypography.display(fontSize: 15, fontWeight: FontWeight.w700, color: fg))),
         ],
       ),
     );
@@ -263,7 +265,7 @@ class _MasterPromptBottomSheetState extends State<MasterPromptBottomSheet> with 
                 child: ElevatedButton.icon(
                   onPressed: _savePrompt,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary, foregroundColor: Colors.white,
+                    backgroundColor: const Color(0xFFB91C1C), foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)), padding: const EdgeInsets.symmetric(vertical: 10),
                   ),
                   icon: const Icon(Icons.save_outlined, size: 16),

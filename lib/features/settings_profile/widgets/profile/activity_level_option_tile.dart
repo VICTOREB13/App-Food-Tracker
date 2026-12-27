@@ -44,7 +44,7 @@ class ActivityLevelOptionTile extends StatelessWidget {
             Icon(
               isSelected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
               size: 18,
-              color: isSelected ? AppColors.protein : AppColors.textSecondary(context),
+              color: isSelected ? AppColors.textForAccent(context, AppColors.protein) : AppColors.textSecondary(context),
             ),
             const SizedBox(width: 10),
             Expanded(

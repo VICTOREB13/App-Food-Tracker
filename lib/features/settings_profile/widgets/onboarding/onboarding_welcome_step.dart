@@ -165,7 +165,7 @@ class _OnboardingWelcomeStepState extends State<OnboardingWelcomeStep> {
               color: AppColors.primary.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(8),
             ),
-            child: Icon(icon, size: 18, color: AppColors.primary),
+            child: Icon(icon, size: 18, color: AppColors.textForAccent(context, AppColors.primary)),
           ),
           const SizedBox(width: 12),
           Expanded(

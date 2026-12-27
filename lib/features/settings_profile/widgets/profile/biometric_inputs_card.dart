@@ -52,8 +52,8 @@ class _BiometricInputsCardState extends State<BiometricInputsCard> {
     if (oldWidget.initialGender != widget.initialGender && _selectedGender != widget.initialGender) {
       _selectedGender = widget.initialGender;
     }
-    if (oldWidget.initialName != widget.initialName && widget.initialName != null && !_nameFocus.hasFocus) {
-      _nameController.text = widget.initialName!;
+    if (oldWidget.initialName != widget.initialName && !_nameFocus.hasFocus) {
+      _nameController.text = widget.initialName ?? '';
     }
     if (oldWidget.initialAge != widget.initialAge && !_ageFocus.hasFocus) {
       _ageController.text = widget.initialAge > 0 ? widget.initialAge.toString() : '';
@@ -106,10 +106,12 @@ class _BiometricInputsCardState extends State<BiometricInputsCard> {
             children: [
               const Icon(Icons.fingerprint_rounded, size: 20, color: AppColors.primary),
               const SizedBox(width: 8),
-              Text(
+              Expanded(child: Text(
                 l10n.biometricDataHeader,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.0, color: AppColors.textSecondary(context)),
-              ),
+              )),
             ],
           ),
           const SizedBox(height: 16),
@@ -119,6 +121,7 @@ class _BiometricInputsCardState extends State<BiometricInputsCard> {
           const SizedBox(height: 6),
           TextField(
             controller: _nameController,
+            focusNode: _nameFocus,
             onChanged: (_) => _notifyChanges(),
             textCapitalization: TextCapitalization.words,
             style: AppTypography.body(fontSize: 14, color: AppColors.textPrimary(context)),
@@ -282,7 +285,7 @@ class _BiometricInputsCardState extends State<BiometricInputsCard> {
           children: [
             Icon(icon, size: 18, color: isSelected ? AppColors.primary : AppColors.textSecondary(context)),
             const SizedBox(width: 6),
-            Text(label, style: AppTypography.body(fontSize: 13, fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400, color: isSelected ? AppColors.textPrimary(context) : AppColors.textSecondary(context))),
+            Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTypography.body(fontSize: 13, fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400, color: isSelected ? AppColors.textPrimary(context) : AppColors.textSecondary(context)))),
           ],
         ),
       ),

@@ -4,6 +4,11 @@ import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:url_launcher/url_launcher.dart';
 
+typedef ShareProcessRunner = Future<ProcessResult> Function(
+  String executable,
+  List<String> arguments,
+);
+
 /// Service facilitating native share sheet intents and OS file previews.
 class ClinicalShareService {
   static final ClinicalShareService instance = ClinicalShareService._();
@@ -11,6 +16,40 @@ class ClinicalShareService {
 
   static const MethodChannel _channel =
       MethodChannel('com.victorengineer.foodtracker/app_installer');
+
+  ShareProcessRunner? _processRunnerOverride;
+
+  @visibleForTesting
+  void setProcessRunnerForTesting(ShareProcessRunner? runner) {
+    _processRunnerOverride = runner;
+  }
+
+  /// Normalizes a local Windows path and rejects empty or control-character input.
+  static String? sanitizeWindowsPath(String rawPath) {
+    if (rawPath.trim().isEmpty) return null;
+    if (rawPath.contains('\x00') || rawPath.contains('\r') || rawPath.contains('\n')) {
+      return null;
+    }
+    return p.normalize(File(rawPath).absolute.path);
+  }
+
+  /// Launches a local file on Windows directly via `rundll32.exe` (no `cmd.exe` shell).
+  @visibleForTesting
+  Future<bool> launchWindowsFallback(String rawPath) async {
+    final safePath = sanitizeWindowsPath(rawPath);
+    if (safePath == null) return false;
+    try {
+      final runner = _processRunnerOverride ?? (exe, args) => Process.run(exe, args);
+      final result = await runner(
+        'rundll32.exe',
+        ['url.dll,FileProtocolHandler', safePath],
+      );
+      return result.exitCode == 0;
+    } catch (e) {
+      debugPrint('ClinicalShareService: Windows launch error: $e');
+      return false;
+    }
+  }
 
   /// Resolves MIME type from standard file extension.
   String resolveMimeType(String filePath) {
@@ -88,12 +127,7 @@ class ClinicalShareService {
       return await launchUrl(uri);
     } catch (_) {
       if (!kIsWeb && Platform.isWindows) {
-        try {
-          final result = await Process.run('cmd', ['/c', 'start', '', file.path]);
-          return result.exitCode == 0;
-        } catch (e) {
-          debugPrint('ClinicalShareService: Windows launch error: $e');
-        }
+        return await launchWindowsFallback(file.path);
       }
       return false;
     }

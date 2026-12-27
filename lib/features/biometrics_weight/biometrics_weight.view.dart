@@ -64,32 +64,40 @@ class BiometricsWeightView extends StatelessWidget {
   }
 
   Widget _buildHeader(BuildContext context, AppLocalizations l10n) {
+    final primaryFg = AppColors.textForAccent(context, AppColors.primary);
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Row(
-          children: [
-            Container(
-              width: 32,
-              height: 32,
-              decoration: BoxDecoration(
-                color: AppColors.primary.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(8),
+        Expanded(
+          child: Row(
+            children: [
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(Icons.show_chart, color: primaryFg, size: 18),
               ),
-              child: const Icon(Icons.show_chart, color: AppColors.primary, size: 18),
-            ),
-            const SizedBox(width: 10),
-            Text(
-              l10n.weightTrendHeader,
-              style: AppTypography.body(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 1.0,
-                color: AppColors.textSecondary(context),
+              const SizedBox(width: 10),
+              Flexible(
+                child: Text(
+                  l10n.weightTrendHeader,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.body(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.0,
+                    color: AppColors.textSecondary(context),
+                  ),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
+        const SizedBox(width: 8),
         InkWell(
           onTap: () => onAddWeight != null
               ? onAddWeight!()
@@ -105,11 +113,11 @@ class BiometricsWeightView extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.add, size: 14, color: AppColors.primary),
+                Icon(Icons.add, size: 14, color: primaryFg),
                 const SizedBox(width: 4),
                 Text(
                   l10n.quickLogWeight,
-                  style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.primary),
+                  style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.w700, color: primaryFg),
                 ),
               ],
             ),
@@ -137,9 +145,9 @@ class BiometricsWeightView extends StatelessWidget {
                 fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                 color: isSelected ? Colors.white : AppColors.textSecondary(context),
               ),
-              selectedColor: AppColors.primary,
+              selectedColor: const Color(0xFFB91C1C),
               backgroundColor: AppColors.surfaceSubtle(context),
-              side: BorderSide(color: isSelected ? AppColors.primary : AppColors.border(context)),
+              side: BorderSide(color: isSelected ? const Color(0xFFB91C1C) : AppColors.border(context)),
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
             ),
           );
@@ -160,11 +168,18 @@ class BiometricsWeightView extends StatelessWidget {
         ? AppColors.textSecondary(context)
         : (delta < 0 ? AppColors.protein : AppColors.carbs);
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
+    final trendFg = delta == null || delta.abs() <= 0.05
+        ? AppColors.textSecondary(context)
+        : AppColors.textForAccent(context, trendColor);
+
+    return Wrap(
+      spacing: 12,
+      runSpacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.end,
       children: [
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
           children: [
             Text(
               l10n.currentWeightHeader,
@@ -172,6 +187,7 @@ class BiometricsWeightView extends StatelessWidget {
             ),
             const SizedBox(height: 2),
             Row(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.baseline,
               textBaseline: TextBaseline.alphabetic,
               children: [
@@ -185,18 +201,16 @@ class BiometricsWeightView extends StatelessWidget {
             ),
           ],
         ),
-        if (startWeight != null && state.logs.length >= 2) ...[
-          const SizedBox(width: 20),
+        if (startWeight != null && state.logs.length >= 2)
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
             children: [
               Text(l10n.startWeightHeader, style: AppTypography.body(fontSize: 10, fontWeight: FontWeight.w600, letterSpacing: 0.5, color: AppColors.textSecondary(context))),
               const SizedBox(height: 2),
               Text('${startWeight.toStringAsFixed(1)} kg', style: AppTypography.display(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.textSecondary(context))),
             ],
           ),
-        ],
-        const Spacer(),
         if (delta != null)
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -204,14 +218,13 @@ class BiometricsWeightView extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(trendIcon, size: 14, color: trendColor),
+                Icon(trendIcon, size: 14, color: trendFg),
                 const SizedBox(width: 3),
-                Text('${delta >= 0 ? '+' : ''}${delta.toStringAsFixed(1)} kg', style: AppTypography.display(fontSize: 12, fontWeight: FontWeight.w700, color: trendColor)),
+                Text('${delta >= 0 ? '+' : ''}${delta.toStringAsFixed(1)} kg', style: AppTypography.display(fontSize: 12, fontWeight: FontWeight.w700, color: trendFg)),
               ],
             ),
           ),
-        if (state.movingAverage7d > 0) ...[
-          const SizedBox(width: 8),
+        if (state.movingAverage7d > 0)
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(color: AppColors.surfaceSubtle(context), borderRadius: BorderRadius.circular(8), border: Border.all(color: AppColors.border(context))),
@@ -220,7 +233,6 @@ class BiometricsWeightView extends StatelessWidget {
               style: AppTypography.body(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.textSecondary(context)),
             ),
           ),
-        ],
       ],
     );
   }
