@@ -19,6 +19,7 @@ class FastingTrackerController extends ChangeNotifier {
   Timer? _ticker;
   bool _disposed = false;
   bool _stopping = false;
+  int _loadRequestId = 0;
 
   FastingTrackerController({
     IDatabasePort? databasePort,
@@ -61,11 +62,12 @@ class FastingTrackerController extends ChangeNotifier {
 
   Future<void> loadActiveFast() async {
     if (_disposed) return;
+    final requestId = ++_loadRequestId;
     _state = _state.copyWith(isLoading: true);
     notifyListeners();
     try {
       final active = await _dao.getActiveFastingLog();
-      if (_disposed) return;
+      if (_disposed || requestId != _loadRequestId) return;
       final protocol = active != null
           ? FastingProtocol.fromHours(active.targetHours)
           : _state.protocol;
@@ -76,12 +78,12 @@ class FastingTrackerController extends ChangeNotifier {
       _recalculateDurationsAndPhase();
       _manageTicker();
     } catch (e) {
-      if (_disposed) return;
+      if (_disposed || requestId != _loadRequestId) return;
       debugPrint('FastingTrackerController: Error loading active fast: $e');
       _state = _state.copyWith(activeFast: null);
       _recalculateDurationsAndPhase();
     } finally {
-      if (!_disposed) {
+      if (!_disposed && requestId == _loadRequestId) {
         _state = _state.copyWith(isLoading: false);
         notifyListeners();
         _syncWidgetFasting();

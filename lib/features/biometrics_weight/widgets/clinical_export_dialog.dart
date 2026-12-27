@@ -87,14 +87,16 @@ class _ClinicalExportDialogState extends State<_ClinicalExportDialog> {
           Expanded(
             child: Text(
               l10n.clinicalReportTitle,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
               style: AppTypography.display(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.textPrimary(context)),
             ),
           ),
         ],
       ),
       content: SingleChildScrollView(
-        child: SizedBox(
-          width: 320,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 320),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -155,12 +157,14 @@ class _ClinicalExportDialogState extends State<_ClinicalExportDialog> {
                     children: [
                       Row(
                         children: [
-                          const Icon(Icons.check_circle, size: 18, color: AppColors.success),
+                          Icon(Icons.check_circle, size: 18, color: AppColors.textForAccent(context, AppColors.success)),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
                               l10n.exportSuccessTitle,
-                              style: AppTypography.body(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.success),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.body(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.textForAccent(context, AppColors.success)),
                             ),
                           ),
                         ],
@@ -185,7 +189,7 @@ class _ClinicalExportDialogState extends State<_ClinicalExportDialog> {
                                 ClinicalShareService.instance.shareFile(_exportedFile!);
                               },
                               icon: const Icon(Icons.share_outlined, size: 16),
-                              label: Text(l10n.shareReportAction, style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w600)),
+                              label: FittedBox(fit: BoxFit.scaleDown, child: Text(l10n.shareReportAction, maxLines: 1, style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w600))),
                               style: OutlinedButton.styleFrom(
                                 foregroundColor: AppColors.textPrimary(context),
                                 side: BorderSide(color: AppColors.border(context)),
@@ -202,9 +206,9 @@ class _ClinicalExportDialogState extends State<_ClinicalExportDialog> {
                                 ClinicalShareService.instance.openFile(_exportedFile!);
                               },
                               icon: const Icon(Icons.open_in_new_rounded, size: 16),
-                              label: Text(l10n.openReportAction, style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w600)),
+                              label: FittedBox(fit: BoxFit.scaleDown, child: Text(l10n.openReportAction, maxLines: 1, style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w600))),
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: AppColors.success,
+                                backgroundColor: const Color(0xFF047857),
                                 foregroundColor: Colors.white,
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                                 padding: const EdgeInsets.symmetric(vertical: 8),
@@ -229,7 +233,7 @@ class _ClinicalExportDialogState extends State<_ClinicalExportDialog> {
         ElevatedButton(
           onPressed: _isExporting ? null : _export,
           style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.primary,
+            backgroundColor: const Color(0xFFB91C1C),
             foregroundColor: Colors.white,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
           ),
@@ -243,9 +247,10 @@ class _ClinicalExportDialogState extends State<_ClinicalExportDialog> {
 
   Widget _buildFormatChip(String format, String label) {
     final isSelected = _selectedFormat == format;
+    final selectedFg = AppColors.textForAccent(context, AppColors.primary);
     return ChoiceChip(
       showCheckmark: false,
-      label: Center(child: Text(label)),
+      label: Center(child: FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1))),
       selected: isSelected,
       onSelected: (selected) {
         if (selected) {
@@ -257,16 +262,17 @@ class _ClinicalExportDialogState extends State<_ClinicalExportDialog> {
       labelStyle: AppTypography.body(
         fontSize: 12,
         fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-        color: isSelected ? AppColors.primary : AppColors.textSecondary(context),
+        color: isSelected ? selectedFg : AppColors.textSecondary(context),
       ),
     );
   }
 
   Widget _buildRangeChip(int days, String label) {
     final isSelected = _selectedDays == days;
+    final selectedFg = AppColors.textForAccent(context, AppColors.primary);
     return ChoiceChip(
       showCheckmark: false,
-      label: Center(child: Text(label)),
+      label: Center(child: FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1))),
       selected: isSelected,
       onSelected: (selected) {
         if (selected) {
@@ -278,7 +284,7 @@ class _ClinicalExportDialogState extends State<_ClinicalExportDialog> {
       labelStyle: AppTypography.body(
         fontSize: 12,
         fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-        color: isSelected ? AppColors.primary : AppColors.textSecondary(context),
+        color: isSelected ? selectedFg : AppColors.textSecondary(context),
       ),
     );
   }

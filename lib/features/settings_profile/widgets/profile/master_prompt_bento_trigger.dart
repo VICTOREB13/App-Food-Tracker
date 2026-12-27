@@ -17,6 +17,7 @@ class MasterPromptBentoTrigger extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final accentFg = AppColors.textForAccent(context, AppColors.primary);
 
     return Material(
       color: Colors.transparent,
@@ -41,7 +42,7 @@ class MasterPromptBentoTrigger extends StatelessWidget {
                   color: AppColors.primaryLight.withValues(alpha: 0.15),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(Icons.psychology_rounded, size: 18, color: AppColors.primaryLight),
+                child: Icon(Icons.psychology_rounded, size: 18, color: accentFg),
               );
 
               final textColumn = Column(
@@ -49,10 +50,12 @@ class MasterPromptBentoTrigger extends StatelessWidget {
                 children: [
                   Text(
                     l10n.multimodalMasterPrompt,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: AppTypography.body(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.primaryLight,
+                      color: accentFg,
                     ),
                   ),
                   Text(
@@ -69,7 +72,7 @@ class MasterPromptBentoTrigger extends StatelessWidget {
 
               final copyButton = IconButton(
                 key: const Key('master_prompt_quick_copy_button'),
-                icon: const Icon(Icons.copy_rounded, size: 18, color: AppColors.primaryLight),
+                icon: Icon(Icons.copy_rounded, size: 18, color: accentFg),
                 tooltip: l10n.copyPromptAction,
                 padding: const EdgeInsets.all(6),
                 constraints: const BoxConstraints(),
@@ -81,7 +84,7 @@ class MasterPromptBentoTrigger extends StatelessWidget {
                 onPressed: onTap,
                 style: FilledButton.styleFrom(
                   backgroundColor: AppColors.primaryLight.withValues(alpha: 0.20),
-                  foregroundColor: AppColors.primaryLight,
+                  foregroundColor: accentFg,
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   visualDensity: VisualDensity.compact,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -89,6 +92,8 @@ class MasterPromptBentoTrigger extends StatelessWidget {
                 icon: const Icon(Icons.edit_note_rounded, size: 16),
                 label: Text(
                   l10n.viewEditPromptAction,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.w700),
                 ),
               );
@@ -110,7 +115,7 @@ class MasterPromptBentoTrigger extends StatelessWidget {
                       children: [
                         copyButton,
                         const SizedBox(width: 6),
-                        openButton,
+                        Flexible(child: openButton),
                       ],
                     ),
                   ],

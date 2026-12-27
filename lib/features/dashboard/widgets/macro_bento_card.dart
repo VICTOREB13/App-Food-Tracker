@@ -50,7 +50,7 @@ class MacroBentoCard extends StatelessWidget {
                   style: AppTypography.numeric(
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
-                    color: color,
+                    color: AppColors.textForAccent(context, color),
                   ),
                 ),
               ),
@@ -71,12 +71,16 @@ class MacroBentoCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 2),
-          Text(
-            '${current.toStringAsFixed(0)}/${goal.toStringAsFixed(0)}g',
-            style: AppTypography.numeric(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary(context),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              '${current.toStringAsFixed(0)}/${goal.toStringAsFixed(0)}g',
+              style: AppTypography.numeric(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary(context),
+              ),
             ),
           ),
           const SizedBox(height: 6),

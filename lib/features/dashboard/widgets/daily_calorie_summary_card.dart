@@ -40,15 +40,20 @@ class DailyCalorieSummaryCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                l10n.dailySummary.toUpperCase(),
-                style: AppTypography.body(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1.0,
-                  color: AppColors.textSecondary(context),
+              Expanded(
+                child: Text(
+                  l10n.dailySummary.toUpperCase(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.body(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.0,
+                    color: AppColors.textSecondary(context),
+                  ),
                 ),
               ),
+              const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
@@ -60,7 +65,7 @@ class DailyCalorieSummaryCard extends StatelessWidget {
                   style: AppTypography.numeric(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.primary,
+                    color: AppColors.textForAccent(context, AppColors.primary),
                   ),
                 ),
               ),
@@ -84,13 +89,19 @@ class DailyCalorieSummaryCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.baseline,
                       textBaseline: TextBaseline.alphabetic,
                       children: [
-                        Text(
-                          currentCalories.toStringAsFixed(0),
-                          style: AppTypography.numeric(
-                            fontSize: 34,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.textPrimary(context),
-                            letterSpacing: -0.5,
+                        Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              currentCalories.toStringAsFixed(0),
+                              style: AppTypography.numeric(
+                                fontSize: 34,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.textPrimary(context),
+                                letterSpacing: -0.5,
+                              ),
+                            ),
                           ),
                         ),
                         const SizedBox(width: 6),
@@ -115,7 +126,10 @@ class DailyCalorieSummaryCard extends StatelessWidget {
                       style: AppTypography.body(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        color: remaining >= 0 ? AppColors.protein : AppColors.primary,
+                        color: AppColors.textForAccent(
+                          context,
+                          remaining >= 0 ? AppColors.protein : AppColors.primary,
+                        ),
                       ),
                     ),
                     const SizedBox(height: 8),

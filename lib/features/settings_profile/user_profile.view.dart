@@ -33,6 +33,7 @@ class _UserProfileViewState extends State<UserProfileView> {
   late final SettingsProfileController _controller;
   bool _isLoading = true;
   bool _isSaving = false;
+  bool _isDirty = false;
 
   String? _name;
   int _age = 0;
@@ -61,7 +62,14 @@ class _UserProfileViewState extends State<UserProfileView> {
   void _onMealControllerChanged() {
     final currentWeight = BiometricsWeightController.instance.currentWeight;
     if (currentWeight != null && currentWeight > 0 && currentWeight != _weight && mounted) {
-      _loadProfile();
+      if (_isDirty) {
+        setState(() {
+          _weight = currentWeight;
+          _recalculate();
+        });
+      } else {
+        _loadProfile();
+      }
     }
   }
 
@@ -120,6 +128,7 @@ class _UserProfileViewState extends State<UserProfileView> {
     double? weight,
   }) {
     setState(() {
+      _isDirty = true;
       if (name != null) _name = name;
       if (age != null) _age = age;
       if (gender != null) _gender = gender;
@@ -135,6 +144,7 @@ class _UserProfileViewState extends State<UserProfileView> {
     int? estimatedSteps,
   }) {
     setState(() {
+      _isDirty = true;
       if (activityLevel != null) _activityLevel = activityLevel;
       if (bodyGoal != null) _bodyGoal = bodyGoal;
       if (estimatedSteps != null) _estimatedSteps = estimatedSteps;
@@ -159,6 +169,7 @@ class _UserProfileViewState extends State<UserProfileView> {
     setState(() => _isSaving = true);
     try {
       await MetabolicCalculator.saveAndSynchronizeProfile(_calculatedProfile!);
+      _isDirty = false;
       _controller.notifyProfileUpdated();
 
       if (!mounted) return;
@@ -237,7 +248,7 @@ class _UserProfileViewState extends State<UserProfileView> {
                   child: ElevatedButton(
                     onPressed: _isSaving ? null : _saveProfile,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
+                      backgroundColor: const Color(0xFFB91C1C),
                       foregroundColor: Colors.white,
                       elevation: 0,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -250,9 +261,13 @@ class _UserProfileViewState extends State<UserProfileView> {
                             children: [
                               const Icon(Icons.sync_rounded, size: 20),
                               const SizedBox(width: 8),
-                              Text(
-                                widget.isOnboarding ? l10n.completeOnboardingAndSave : l10n.saveProfileAndSyncGoals,
-                                style: AppTypography.display(fontSize: 15, fontWeight: FontWeight.w700),
+                              Flexible(
+                                child: Text(
+                                  widget.isOnboarding ? l10n.completeOnboardingAndSave : l10n.saveProfileAndSyncGoals,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTypography.display(fontSize: 15, fontWeight: FontWeight.w700),
+                                ),
                               ),
                             ],
                           ),

@@ -63,16 +63,18 @@ class DataBackupView extends StatelessWidget {
           ),
           title: Row(
             children: [
-              const Icon(Icons.check_circle_outline, color: AppColors.protein, size: 24),
+              Icon(Icons.check_circle_outline, color: AppColors.textForAccent(dialogCtx, AppColors.protein), size: 24),
               const SizedBox(width: 8),
-              Text(
+              Expanded(child: Text(
                 l10n.jsonFileCreatedTitle,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
                 style: AppTypography.display(
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
                   color: AppColors.textPrimary(dialogCtx),
                 ),
-              ),
+              )),
             ],
           ),
           content: Column(
@@ -103,7 +105,7 @@ class DataBackupView extends StatelessWidget {
                       style: AppTypography.body(
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
-                        color: AppColors.protein,
+                        color: AppColors.textForAccent(dialogCtx, AppColors.protein),
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -136,13 +138,13 @@ class DataBackupView extends StatelessWidget {
               },
               child: Text(
                 l10n.copyPathAction,
-                style: AppTypography.body(fontWeight: FontWeight.w600, color: AppColors.protein),
+                style: AppTypography.body(fontWeight: FontWeight.w600, color: AppColors.textForAccent(dialogCtx, AppColors.protein)),
               ),
             ),
             ElevatedButton(
               onPressed: () => Navigator.of(dialogCtx).pop(),
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.protein,
+                backgroundColor: const Color(0xFF047857),
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
               ),
@@ -190,7 +192,7 @@ class DataBackupView extends StatelessWidget {
               (result['imported_pantry'] ?? 0).toString(),
             ),
           ),
-          backgroundColor: AppColors.protein,
+          backgroundColor: const Color(0xFF047857),
         ),
       );
     }
@@ -204,7 +206,7 @@ class DataBackupView extends StatelessWidget {
       children: [
           Row(
             children: [
-              const Icon(Icons.sync_alt_outlined, size: 20, color: AppColors.protein),
+              Icon(Icons.sync_alt_outlined, size: 20, color: AppColors.textForAccent(context, AppColors.protein)),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(

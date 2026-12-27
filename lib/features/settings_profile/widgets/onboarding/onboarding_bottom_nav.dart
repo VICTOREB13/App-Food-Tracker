@@ -66,7 +66,7 @@ class OnboardingBottomNav extends StatelessWidget {
                       ? onFinish
                       : (isValid ? onNext : onInvalidTap)),
               style: ElevatedButton.styleFrom(
-                backgroundColor: isActive ? AppColors.primary : inactiveBg,
+                backgroundColor: isActive ? const Color(0xFFB91C1C) : inactiveBg,
                 foregroundColor: isActive ? Colors.white : inactiveFg,
                 disabledBackgroundColor: inactiveBg,
                 disabledForegroundColor: inactiveFg,

@@ -95,13 +95,13 @@ class _MetabolicSummaryBentoCardState extends State<MetabolicSummaryBentoCard> {
           if (!mounted) return;
           final l10n = AppLocalizations.of(context);
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(l10n.customPromptSavedSuccess), backgroundColor: AppColors.protein),
+            SnackBar(content: Text(l10n.customPromptSavedSuccess), backgroundColor: const Color(0xFF047857)),
           );
         } catch (_) {
           if (!mounted) return;
           final l10n = AppLocalizations.of(context);
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(l10n.promptSaveError), backgroundColor: AppColors.primary),
+            SnackBar(content: Text(l10n.promptSaveError), backgroundColor: const Color(0xFFB91C1C)),
           );
         }
       },
@@ -128,7 +128,11 @@ class _MetabolicSummaryBentoCardState extends State<MetabolicSummaryBentoCard> {
     final protRatio = totalMacroCals > 0 ? (protCals / totalMacroCals).clamp(0.0, 1.0) : 0.3;
     final carbRatio = totalMacroCals > 0 ? (carbCals / totalMacroCals).clamp(0.0, 1.0) : 0.4;
     final fatRatio = totalMacroCals > 0 ? (fatCals / totalMacroCals).clamp(0.0, 1.0) : 0.3;
-    final genderText = profile.gender == 'female' ? l10n.genderFemale : l10n.genderMale;
+    final genderText = MetabolicCalculator.normalizeGender(profile.gender) == 'female'
+        ? l10n.genderFemale
+        : l10n.genderMale;
+    final primaryText = AppColors.textForAccent(context, AppColors.primary);
+    final carbsText = AppColors.textForAccent(context, AppColors.carbs);
     final hStr = (profile.height % 1 == 0) ? profile.height.toInt().toString() : profile.height.toString();
     final wStr = (profile.weight % 1 == 0) ? profile.weight.toInt().toString() : profile.weight.toString();
     final bioSummary = l10n.profileBioSummary(profile.age.toString(), hStr, wStr, genderText);
@@ -138,19 +142,21 @@ class _MetabolicSummaryBentoCardState extends State<MetabolicSummaryBentoCard> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  const Icon(Icons.bolt_rounded, size: 20, color: AppColors.carbs),
-                  const SizedBox(width: 8),
-                  Text(l10n.metabolicSummaryHeader, style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.0, color: AppColors.textSecondary(context))),
-                ],
+              Expanded(
+                child: Row(
+                  children: [
+                    Icon(Icons.bolt_rounded, size: 20, color: carbsText),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(l10n.metabolicSummaryHeader, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.0, color: AppColors.textSecondary(context)))),
+                  ],
+                ),
               ),
+              const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(color: AppColors.carbs.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.carbs.withValues(alpha: 0.3))),
-                child: Text('Mifflin-St Jeor', style: AppTypography.body(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.carbs)),
+                child: Text('Mifflin-St Jeor', style: AppTypography.body(fontSize: 10, fontWeight: FontWeight.w700, color: carbsText)),
               ),
             ],
           ),
@@ -162,9 +168,9 @@ class _MetabolicSummaryBentoCardState extends State<MetabolicSummaryBentoCard> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.fingerprint_rounded, size: 14, color: AppColors.primary),
+                Icon(Icons.fingerprint_rounded, size: 14, color: primaryText),
                 const SizedBox(width: 6),
-                Text(bioSummary, style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.textSecondary(context))),
+                Flexible(child: Text(bioSummary, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.textSecondary(context)))),
               ],
             ),
           ),
@@ -181,26 +187,33 @@ class _MetabolicSummaryBentoCardState extends State<MetabolicSummaryBentoCard> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(l10n.dailyTargetBudget, style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: AppColors.primary)),
-                    const SizedBox(height: 4),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
-                      children: [
-                        Text(profile.targetCalories.toStringAsFixed(0), style: AppTypography.display(fontSize: 32, fontWeight: FontWeight.w800, letterSpacing: -1.0, color: AppColors.textPrimary(context))),
-                        const SizedBox(width: 4),
-                        Text(l10n.kcalPerDay, style: AppTypography.body(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textSecondary(context))),
-                      ],
-                    ),
-                  ],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(l10n.dailyTargetBudget, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: primaryText)),
+                      const SizedBox(height: 4),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.baseline,
+                          textBaseline: TextBaseline.alphabetic,
+                          children: [
+                            Text(profile.targetCalories.toStringAsFixed(0), style: AppTypography.display(fontSize: 32, fontWeight: FontWeight.w800, letterSpacing: -1.0, color: AppColors.textPrimary(context))),
+                            const SizedBox(width: 4),
+                            Text(l10n.kcalPerDay, style: AppTypography.body(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textSecondary(context))),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
+                const SizedBox(width: 8),
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(color: AppColors.primary.withValues(alpha: 0.20), shape: BoxShape.circle),
-                  child: const Icon(Icons.local_fire_department_rounded, color: AppColors.primary, size: 28),
+                  child: Icon(Icons.local_fire_department_rounded, color: primaryText, size: 28),
                 ),
               ],
             ),

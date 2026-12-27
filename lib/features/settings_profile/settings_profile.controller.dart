@@ -29,6 +29,8 @@ class SettingsProfileController extends ChangeNotifier with AiProviderSettingsMi
   final OpenAiCompatibleModelService _openAiModelService;
   final ThemeManager _themeManager;
   SettingsProfileState _state = SettingsProfileState.initial;
+  int _requestSeq = 0;
+  int _modelsRequestSeq = 0;
 
   SettingsProfileController({
     ISecureStoragePort? secureStoragePort,
@@ -71,17 +73,26 @@ class SettingsProfileController extends ChangeNotifier with AiProviderSettingsMi
   ThemeMode get themeMode => _state.themeMode;
 
   Future<void> init() async {
+    final seq = ++_requestSeq;
     _state = _state.copyWith(isLoading: true);
     notifyListeners();
     try {
       await loadLocale();
+      if (seq != _requestSeq) return;
       final mode = await _secureStorage.getStorageMode();
       final gemKey = await _secureStorage.getGeminiApiKey();
       final model = await _secureStorage.getSelectedGeminiModel();
       final usdaKey = await _secureStorage.getUsdaApiKey();
       final goals = await _secureStorage.getDailyGoals();
-      final userProf = await _userProfileDao.getUserProfile();
+      UserProfile? userProf;
+      try {
+        userProf = await _userProfileDao.getUserProfile();
+      } catch (e) {
+        debugPrint('SettingsProfileController: failed to load profile in init: $e');
+        userProf = null;
+      }
       final stats = await (_dbPort?.getDatabaseStats() ?? DatabaseService.instance.getDatabaseStats());
+      if (seq != _requestSeq) return;
       _state = _state.copyWith(
         storageMode: mode, geminiApiKey: gemKey, selectedGeminiModel: model,
         usdaApiKey: usdaKey, dailyGoals: goals, profile: userProf,
@@ -96,29 +107,38 @@ class SettingsProfileController extends ChangeNotifier with AiProviderSettingsMi
           selectedGeminiModel: model ?? GeminiModelService.fallbackModels.first.name,
         );
       }
+      if (seq != _requestSeq) return;
       await initProviderSettings();
     } finally {
-      _state = _state.copyWith(isLoading: false);
-      notifyListeners();
+      if (seq == _requestSeq) {
+        _state = _state.copyWith(isLoading: false);
+        notifyListeners();
+      }
     }
   }
 
   Future<void> loadProfile() async {
+    final seq = ++_requestSeq;
     try {
-      _state = _state.copyWith(profile: await _userProfileDao.getUserProfile());
+      final userProf = await _userProfileDao.getUserProfile();
+      if (seq != _requestSeq) return;
+      _state = _state.copyWith(profile: userProf);
       notifyListeners();
     } catch (_) {}
   }
 
   Future<void> saveProfile(UserProfile userProfile) async {
+    final seq = ++_requestSeq;
     _state = _state.copyWith(isSaving: true);
     notifyListeners();
     try {
       await _userProfileDao.saveUserProfile(userProfile);
-      _state = _state.copyWith(profile: userProfile);
+      if (seq == _requestSeq) _state = _state.copyWith(profile: userProfile);
     } finally {
-      _state = _state.copyWith(isSaving: false);
-      notifyListeners();
+      if (seq == _requestSeq) {
+        _state = _state.copyWith(isSaving: false);
+        notifyListeners();
+      }
     }
   }
 
@@ -188,6 +208,7 @@ class SettingsProfileController extends ChangeNotifier with AiProviderSettingsMi
   }
 
   Future<void> loadAvailableGeminiModels({bool forceRefresh = false}) async {
+    final seq = ++_modelsRequestSeq;
     final key = _state.geminiApiKey?.trim();
     if (key == null || key.isEmpty) {
       _state = _state.copyWith(
@@ -201,14 +222,18 @@ class SettingsProfileController extends ChangeNotifier with AiProviderSettingsMi
     notifyListeners();
     try {
       final models = await _geminiModelService.fetchAvailableModels(key);
+      if (seq != _modelsRequestSeq) return;
       _state = _state.copyWith(availableGeminiModels: models.isNotEmpty ? models : GeminiModelService.fallbackModels, isOnlineModels: models.isNotEmpty);
     } catch (_) {
+      if (seq != _modelsRequestSeq) return;
       _state = _state.copyWith(availableGeminiModels: GeminiModelService.fallbackModels, isOnlineModels: false);
     } finally {
-      final eff = GeminiModelService.resolveEffectiveModel(availableModels: _state.availableGeminiModels, savedSelection: _state.selectedGeminiModel);
-      final sel = (_state.selectedGeminiModel != null && _state.availableGeminiModels.any((m) => m.name == _state.selectedGeminiModel)) ? _state.selectedGeminiModel : eff;
-      _state = _state.copyWith(isLoadingModels: false, selectedGeminiModel: sel);
-      notifyListeners();
+      if (seq == _modelsRequestSeq) {
+        final eff = GeminiModelService.resolveEffectiveModel(availableModels: _state.availableGeminiModels, savedSelection: _state.selectedGeminiModel);
+        final sel = (_state.selectedGeminiModel != null && _state.availableGeminiModels.any((m) => m.name == _state.selectedGeminiModel)) ? _state.selectedGeminiModel : eff;
+        _state = _state.copyWith(isLoadingModels: false, selectedGeminiModel: sel);
+        notifyListeners();
+      }
     }
   }
 
@@ -218,8 +243,9 @@ class SettingsProfileController extends ChangeNotifier with AiProviderSettingsMi
   }
 
   Future<void> saveDailyGoals(DailyGoals goals) async {
+    final seq = ++_requestSeq;
     await _secureStorage.setDailyGoals(goals);
-    _state = _state.copyWith(dailyGoals: goals);
+    if (seq == _requestSeq) _state = _state.copyWith(dailyGoals: goals);
     try {
       final prof = (await _userProfileDao.getUserProfile()) ?? MetabolicCalculator.calculateProfile(
         age: 25, gender: 'male', height: 175, weight: 70, activityLevel: 'moderate', bodyGoal: 'maintenance',
@@ -229,9 +255,9 @@ class SettingsProfileController extends ChangeNotifier with AiProviderSettingsMi
       final finalProfile = updated.copyWith(masterPrompt: newPrompt);
       await _userProfileDao.saveUserProfile(finalProfile);
       await _secureStorage.setMasterPrompt(newPrompt);
-      _state = _state.copyWith(profile: finalProfile);
+      if (seq == _requestSeq) _state = _state.copyWith(profile: finalProfile);
     } catch (_) {}
-    notifyListeners();
+    if (seq == _requestSeq) notifyListeners();
   }
 
   Future<void> setThemeMode(ThemeMode mode) async { _state = _state.copyWith(themeMode: mode); notifyListeners(); await _themeManager.setThemeMode(mode); }

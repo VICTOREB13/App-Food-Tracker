@@ -64,7 +64,7 @@ class UserProfile {
   static String _sanitizeGender(String? raw) {
     if (raw == null) return 'male';
     final lower = raw.trim().toLowerCase();
-    if (lower == 'female' || lower == 'femenino' || lower == 'mujer') return 'female';
+    if (lower == 'female' || lower == 'femenino' || lower == 'mujer' || lower == 'f') return 'female';
     return 'male';
   }
 

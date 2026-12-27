@@ -32,6 +32,7 @@ class PlatformChannelVoiceRecorder implements IVoiceAudioRecorder {
   bool _isRecording = false;
   bool _supportsNativeCapture = false;
   bool _nativeSessionActive = false;
+  bool _nativeStartPending = false;
   bool _pollingAmplitude = false;
   bool _disposed = false;
 
@@ -48,14 +49,22 @@ class PlatformChannelVoiceRecorder implements IVoiceAudioRecorder {
     if (_disposed) return false;
     if (_isRecording) return true;
     bool nativeStarted = false;
+    _nativeStartPending = true;
     try {
       nativeStarted = (await _channel.invokeMethod<bool>('start')) ?? false;
     } on MissingPluginException {
       nativeStarted = false;
     } on PlatformException {
       nativeStarted = false;
+    } finally {
+      _nativeStartPending = false;
     }
-    if (_disposed) return false;
+    if (_disposed) {
+      if (nativeStarted) {
+        unawaited(_cancelNativeQuietly());
+      }
+      return false;
+    }
 
     _supportsNativeCapture = nativeStarted;
     _nativeSessionActive = nativeStarted;
@@ -105,9 +114,23 @@ class PlatformChannelVoiceRecorder implements IVoiceAudioRecorder {
   void dispose() {
     if (_disposed) return;
     _disposed = true;
+    final shouldCancelNative = _nativeSessionActive || _nativeStartPending;
     _stopTimerAndResetState(resetElapsed: true);
+    if (shouldCancelNative) {
+      unawaited(_cancelNativeQuietly());
+    }
     _amplitudeController.close();
     _elapsedController.close();
+  }
+
+  Future<void> _cancelNativeQuietly() async {
+    try {
+      await _channel.invokeMethod<void>('cancel');
+    } on MissingPluginException {
+      _supportsNativeCapture = false;
+    } on PlatformException {
+      // Teardown best-effort; ignore host errors.
+    }
   }
 
   void _onTick(Timer timer) {

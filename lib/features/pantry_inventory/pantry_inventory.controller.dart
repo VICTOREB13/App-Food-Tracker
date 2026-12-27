@@ -14,6 +14,7 @@ class PantryInventoryController extends ChangeNotifier {
 
   final IPantryDao _dao;
   PantryInventoryState _state = PantryInventoryState.initial;
+  int _loadRequestId = 0;
 
   PantryInventoryController({
     IDatabasePort? databasePort,
@@ -56,16 +57,19 @@ class PantryInventoryController extends ChangeNotifier {
   }
 
   Future<void> loadItems() async {
+    final requestId = ++_loadRequestId;
     _state = _state.copyWith(isLoading: true, errorMessage: null);
     notifyListeners();
     try {
       final list = await _dao.getPantryItems();
+      if (requestId != _loadRequestId) return;
       _state = _state.copyWith(items: list, isLoading: false);
     } catch (e) {
+      if (requestId != _loadRequestId) return;
       debugPrint('PantryInventoryController: Error loading items: $e');
       _state = _state.copyWith(isLoading: false, errorMessage: e.toString());
     } finally {
-      notifyListeners();
+      if (requestId == _loadRequestId) notifyListeners();
     }
   }
 

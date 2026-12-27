@@ -3,12 +3,49 @@ import 'package:flutter/foundation.dart' show Uint8List;
 import 'package:flutter/services.dart' show MethodChannel, MissingPluginException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:food_tracker/core/database/daos/database_schema.dart';
+import 'package:food_tracker/core/database/database_service.dart';
+import 'package:food_tracker/core/services/ai/gemini_vision_service.dart';
+import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 import 'package:food_tracker/features/dashboard/services/voice_audio_recorder_service.dart';
 import 'package:food_tracker/features/dashboard/widgets/voice/waveform_painter.dart';
 import 'package:food_tracker/features/dashboard/widgets/voice/wavelogs_bottom_sheet.dart';
 import 'package:food_tracker/features/dashboard/widgets/voice_meal_recording_dialog.dart';
+import 'package:food_tracker/features/food_entry/meal_controller.dart';
+import 'package:food_tracker/features/food_entry/models/food_item.dart';
+import 'package:food_tracker/features/food_entry/models/meal.dart';
+import 'package:food_tracker/features/food_entry/models/meal_analysis_result.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
+import '../../../support/fake_secure_storage.dart';
+
+class _FakeAudioVision extends Fake implements GeminiVisionService {
+  Uint8List? receivedAudio;
+  String? receivedMime;
+
+  @override
+  Future<MealAnalysisResult> analyzeSpeechMeal({
+    required Uint8List audioBytes, String mimeType = 'audio/mp3',
+    String? userNotes, String? overrideModel, String? pantryContext,
+    String? thinkingLevel, int? maxOutputTokens, String language = 'es',
+  }) async {
+    receivedAudio = audioBytes;
+    receivedMime = mimeType;
+    return MealAnalysisResult(
+      dishName: 'Pollo asado',
+      items: [FoodItem(name: 'Pollo', estimatedGrams: 150, calories: 250, protein: 40, carbs: 0, fat: 9)],
+      totalCalories: 250, totalProtein: 40, totalCarbs: 0, totalFat: 9, rawJson: '{}',
+    );
+  }
+}
+
+class _FakeSheetMealController extends Fake implements MealController {
+  Meal? saved;
+  @override DateTime get selectedDate => DateTime(2026, 12, 27);
+  @override Future<void> addMeal(Meal meal) async => saved = meal;
+}
 
 class _FakeVoiceRecorder implements IVoiceAudioRecorder {
   final StreamController<double> amplitudeController =
@@ -17,14 +54,16 @@ class _FakeVoiceRecorder implements IVoiceAudioRecorder {
       StreamController<Duration>.broadcast();
 
   final bool _supportsNative;
+  final Uint8List? _stopBytes;
   bool _recording = false;
   int startCount = 0;
   int stopCount = 0;
   int cancelCount = 0;
   int disposeCount = 0;
 
-  _FakeVoiceRecorder({bool supportsNative = true})
-      : _supportsNative = supportsNative;
+  _FakeVoiceRecorder({bool supportsNative = true, Uint8List? stopBytes})
+      : _supportsNative = supportsNative,
+        _stopBytes = stopBytes;
 
   @override
   Stream<double> get amplitudeStream => amplitudeController.stream;
@@ -49,7 +88,7 @@ class _FakeVoiceRecorder implements IVoiceAudioRecorder {
   Future<Uint8List?> stop() async {
     stopCount += 1;
     _recording = false;
-    return null;
+    return _stopBytes;
   }
 
   @override
@@ -265,6 +304,101 @@ void main() {
       await recorder.cancel();
       recorder.dispose();
       recorder.dispose();
+    });
+
+    test('PlatformChannelVoiceRecorder cancels native mic on dispose while active or pending', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      const channel = MethodChannel('test.foodtracker/voice_leak');
+      final invokedMethods = <String>[];
+      final startCompleter = Completer<bool>();
+      var deferStart = false;
+
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+        invokedMethods.add(call.method);
+        if (call.method == 'start') {
+          return deferStart ? startCompleter.future : true;
+        }
+        return null;
+      });
+      addTearDown(() {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null);
+      });
+
+      final activeRecorder = PlatformChannelVoiceRecorder(channel: channel);
+      expect(await activeRecorder.start(), isTrue);
+      activeRecorder.dispose();
+      await pumpEventQueue();
+      expect(invokedMethods, containsAllInOrder(['start', 'cancel']));
+
+      invokedMethods.clear();
+      deferStart = true;
+      final pendingRecorder = PlatformChannelVoiceRecorder(channel: channel);
+      final startFuture = pendingRecorder.start();
+      pendingRecorder.dispose();
+      startCompleter.complete(true);
+      expect(await startFuture, isFalse);
+      await pumpEventQueue();
+      expect(invokedMethods, containsAllInOrder(['start', 'cancel']));
+    });
+
+    testWidgets('WavelogsBottomSheet retains recorded audio bytes and submits them to AI', (tester) async {
+      sqfliteFfiInit();
+      databaseFactory = databaseFactoryFfiNoIsolate;
+      SharedPreferences.setMockInitialValues({});
+      final db = await databaseFactoryFfiNoIsolate.openDatabase(
+        inMemoryDatabasePath,
+        options: OpenDatabaseOptions(
+          version: 1,
+          onCreate: (d, _) => DatabaseSchema.createPantryTable(d),
+        ),
+      );
+      DatabaseService.instance.setDatabaseForTesting(db);
+      final store = FakeSecureStorage()..data['gemini_api_key'] = 'gem-test-key';
+      SecureStorageService.setMockInstance(SecureStorageService.withStorage(store));
+      final mealCtrl = _FakeSheetMealController();
+      MealController.setMockInstance(mealCtrl);
+      addTearDown(() async {
+        await DatabaseService.instance.closeForTesting();
+        SecureStorageService.resetInstance();
+        MealController.resetInstance();
+      });
+
+      final audioPayload = Uint8List.fromList([10, 20, 30, 40]);
+      final recorder = _FakeVoiceRecorder(supportsNative: true, stopBytes: audioPayload);
+      final vision = _FakeAudioVision();
+
+      await tester.pumpWidget(
+        wrapApp(
+          theme: AppTheme.lightTheme,
+          child: Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () => showWavelogsBottomSheet(
+                context,
+                recorder: recorder,
+                visionService: vision,
+              ),
+              child: const Text('Open Voice'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open Voice'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('wavelogs_record_toggle_button')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('wavelogs_record_toggle_button')));
+      await tester.pump();
+      expect(recorder.stopCount, equals(1));
+
+      await tester.tap(find.text('Analizar con IA'));
+      await tester.pumpAndSettle();
+
+      expect(vision.receivedAudio, equals(audioPayload));
+      expect(vision.receivedMime, equals('audio/m4a'));
+      expect(mealCtrl.saved?.name, equals('Pollo asado'));
     });
   });
 }

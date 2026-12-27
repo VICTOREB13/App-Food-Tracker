@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:food_tracker/core/models/ai_inference_provider.dart';
@@ -21,6 +22,34 @@ class _FakeSecureStore extends Fake implements FlutterSecureStorage {
 
 class _FakeTextVision extends Fake implements GeminiVisionService {
   String? lastPrompt;
+  Uint8List? lastAudioBytes;
+  String? lastAudioMimeType;
+  String? lastUserNotes;
+
+  @override
+  Future<MealAnalysisResult> analyzeSpeechMeal({
+    required Uint8List audioBytes,
+    String mimeType = 'audio/mp3',
+    String? userNotes,
+    String? overrideModel,
+    String? pantryContext,
+    String? thinkingLevel,
+    int? maxOutputTokens,
+    String language = 'es',
+  }) async {
+    lastAudioBytes = audioBytes;
+    lastAudioMimeType = mimeType;
+    lastUserNotes = userNotes;
+    return MealAnalysisResult(
+      dishName: 'Avena con plátano',
+      items: [FoodItem(name: 'Avena', estimatedGrams: 80, calories: 300, protein: 10, carbs: 54, fat: 5)],
+      totalCalories: 300,
+      totalProtein: 10,
+      totalCarbs: 54,
+      totalFat: 5,
+      rawJson: '{}',
+    );
+  }
 
   @override
   Future<MealAnalysisResult> analyzeMealText({
@@ -97,6 +126,58 @@ void main() {
       expect(vision.lastPrompt, equals('Dos huevos'));
       expect(saved.name, equals('Huevos revueltos'));
       expect(mealCtrl.savedMeal?.name, equals('Huevos revueltos'));
+    });
+
+    test('routes recorded audio bytes to analyzeSpeechMeal with audio/m4a mime type', () async {
+      final store = _FakeSecureStore()
+        ..values['ai_inference_provider'] = AiInferenceProvider.gemini.storageValue
+        ..values['gemini_api_key'] = 'gem-key-123';
+      SecureStorageService.setMockInstance(SecureStorageService.withStorage(store));
+      final mealCtrl = _FakeMealController();
+      MealController.setMockInstance(mealCtrl);
+      final vision = _FakeTextVision();
+      final bytes = Uint8List.fromList([0, 1, 2, 3, 4]);
+
+      final saved = await VoiceMealAnalyzer.analyzeAndSave(
+        text: '',
+        mealType: 'Desayuno',
+        effectiveLanguage: 'es',
+        voiceDictationLabel: 'Voz',
+        missingApiKeyMessage: 'Gemini missing',
+        audioBytes: bytes,
+        visionService: vision,
+      );
+
+      expect(vision.lastAudioBytes, equals(bytes));
+      expect(vision.lastAudioMimeType, equals('audio/m4a'));
+      expect(vision.lastUserNotes, isNull);
+      expect(vision.lastPrompt, isNull);
+      expect(saved.name, equals('Avena con plátano'));
+      expect(saved.notes, equals('Voz'));
+    });
+
+    test('empty audio bytes edge case falls back to text analysis', () async {
+      final store = _FakeSecureStore()
+        ..values['ai_inference_provider'] = AiInferenceProvider.gemini.storageValue
+        ..values['gemini_api_key'] = 'gem-key-123';
+      SecureStorageService.setMockInstance(SecureStorageService.withStorage(store));
+      final mealCtrl = _FakeMealController();
+      MealController.setMockInstance(mealCtrl);
+      final vision = _FakeTextVision();
+
+      final saved = await VoiceMealAnalyzer.analyzeAndSave(
+        text: 'Tostada integral',
+        mealType: 'Desayuno',
+        effectiveLanguage: 'es',
+        voiceDictationLabel: 'Voz',
+        missingApiKeyMessage: 'Gemini missing',
+        audioBytes: Uint8List(0),
+        visionService: vision,
+      );
+
+      expect(vision.lastAudioBytes, isNull);
+      expect(vision.lastPrompt, equals('Tostada integral'));
+      expect(saved.name, equals('Huevos revueltos'));
     });
   });
 }

@@ -149,19 +149,19 @@ void main() {
       expect(find.text('2000'), findsOneWidget);
     });
 
-    testWidgets('VeBounceable fires onTap and exposes button semantics', (
+    testWidgets('VeBounceable fires onTap once for pointer and semantics tap', (
       tester,
     ) async {
       final handle = tester.ensureSemantics();
       try {
-        var tapped = false;
+        var tapCount = 0;
         await tester.pumpWidget(
           MaterialApp(
             home: MediaQuery(
               data: const MediaQueryData(disableAnimations: true),
               child: Scaffold(
                 body: VeBounceable(
-                  onTap: () => tapped = true,
+                  onTap: () => tapCount += 1,
                   child: const Text('Save'),
                 ),
               ),
@@ -179,13 +179,23 @@ void main() {
         );
         expect(semantics.properties.button, isTrue);
         expect(semantics.properties.enabled, isTrue);
+        expect(semantics.properties.onTap, isNotNull);
 
         await tester.tap(find.text('Save'));
         await tester.pump();
-        expect(tapped, isTrue);
+        expect(tapCount, equals(1));
+
+        semantics.properties.onTap!();
+        await tester.pump();
+        expect(tapCount, equals(2));
       } finally {
         handle.dispose();
       }
+    });
+
+    test('filled AA action button backgrounds pass 4.5:1 with white text', () {
+      expect(_contrastRatio(Colors.white, const Color(0xFFB91C1C)), greaterThanOrEqualTo(4.5));
+      expect(_contrastRatio(Colors.white, const Color(0xFF047857)), greaterThanOrEqualTo(4.5));
     });
   });
 }

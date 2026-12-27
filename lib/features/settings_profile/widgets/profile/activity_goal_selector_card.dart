@@ -105,12 +105,14 @@ class _ActivityGoalSelectorCardState extends State<ActivityGoalSelectorCard> {
         children: [
           Row(
             children: [
-              const Icon(Icons.fitness_center_rounded, size: 20, color: AppColors.protein),
+              Icon(Icons.fitness_center_rounded, size: 20, color: AppColors.textForAccent(context, AppColors.protein)),
               const SizedBox(width: 8),
-              Text(
+              Expanded(child: Text(
                 l10n.activityAndGoalHeader,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.0, color: AppColors.textSecondary(context)),
-              ),
+              )),
             ],
           ),
           const SizedBox(height: 16),

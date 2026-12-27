@@ -139,7 +139,7 @@ class _OnboardingViewState extends State<OnboardingView> {
       if (widget.onCompleted != null) {
         widget.onCompleted!();
       } else {
-        Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const DashboardView()));
+        Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const AppShellView()));
       }
     } catch (e) {
       if (!mounted) return;

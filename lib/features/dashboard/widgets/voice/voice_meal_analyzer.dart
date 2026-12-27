@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:food_tracker/core/database/database_service.dart';
 import 'package:food_tracker/core/models/ai_inference_provider.dart';
 import 'package:food_tracker/core/services/ai/gemini_vision_service.dart';
@@ -13,7 +14,7 @@ typedef VoiceVisionFactory = GeminiVisionService Function({
   String? masterPrompt,
 });
 
-/// Coordinates BYOK config lookup, provider-aware text analysis, and meal persistence
+/// Coordinates BYOK config lookup, provider-aware audio/text analysis, and meal persistence
 /// for the Wavelogs dictation bottom sheet.
 class VoiceMealAnalyzer {
   VoiceMealAnalyzer._();
@@ -24,9 +25,12 @@ class VoiceMealAnalyzer {
     required String effectiveLanguage,
     required String voiceDictationLabel,
     required String missingApiKeyMessage,
+    Uint8List? audioBytes,
+    String audioMimeType = 'audio/m4a',
     GeminiVisionService? visionService,
     VoiceVisionFactory? visionFactory,
   }) async {
+    final trimmedText = text.trim();
     final storage = SecureStorageService.instance;
     final activeProvider = await storage.getAiInferenceProvider();
     final apiKey = await storage.getApiKeyForProvider(activeProvider);
@@ -50,9 +54,68 @@ class VoiceMealAnalyzer {
     } catch (_) {}
 
     final MealAnalysisResult analysis;
-    if (visionService != null) {
+    if (audioBytes != null && audioBytes.isNotEmpty) {
+      final notes = trimmedText.isNotEmpty ? trimmedText : null;
+      if (visionService != null) {
+        analysis = await visionService.analyzeSpeechMeal(
+          audioBytes: audioBytes,
+          mimeType: audioMimeType,
+          userNotes: notes,
+          pantryContext: pantryCtx,
+          thinkingLevel: config.thinkingLevel,
+          maxOutputTokens: config.maxOutputTokens,
+          language: effectiveLanguage,
+        );
+      } else if (visionFactory != null) {
+        final service = visionFactory(
+          apiKey: config.apiKey,
+          modelName: config.effectiveModel,
+          masterPrompt: config.masterPrompt,
+        );
+        analysis = await service.analyzeSpeechMeal(
+          audioBytes: audioBytes,
+          mimeType: audioMimeType,
+          userNotes: notes,
+          pantryContext: pantryCtx,
+          thinkingLevel: config.thinkingLevel,
+          maxOutputTokens: config.maxOutputTokens,
+          language: effectiveLanguage,
+        );
+      } else if (config.provider.isOpenAiCompatible) {
+        final provider = OpenAiCompatibleVisionService(
+          provider: config.provider,
+          apiKey: config.apiKey,
+          modelName: config.effectiveModel,
+          masterPrompt: config.masterPrompt,
+        );
+        analysis = await provider.analyzeSpeechMeal(
+          audioBytes: audioBytes,
+          mimeType: audioMimeType,
+          userNotes: notes,
+          pantryContext: pantryCtx,
+          thinkingLevel: config.thinkingLevel,
+          maxOutputTokens: config.maxOutputTokens,
+          language: effectiveLanguage,
+        );
+      } else {
+        final service = GeminiVisionService(
+          apiKey: config.apiKey,
+          modelName: config.effectiveModel,
+          masterPrompt: config.masterPrompt,
+        );
+        analysis = await service.analyzeSpeechMeal(
+          audioBytes: audioBytes,
+          mimeType: audioMimeType,
+          userNotes: notes,
+          pantryContext: pantryCtx,
+          thinkingLevel: config.thinkingLevel,
+          maxOutputTokens: config.maxOutputTokens,
+          language: effectiveLanguage,
+        );
+      }
+    } else if (visionService != null) {
       analysis = await visionService.analyzeMealText(
-        textPrompt: text,
+        textPrompt: trimmedText,
         pantryContext: pantryCtx,
         thinkingLevel: config.thinkingLevel,
         maxOutputTokens: config.maxOutputTokens,
@@ -65,7 +128,7 @@ class VoiceMealAnalyzer {
         masterPrompt: config.masterPrompt,
       );
       analysis = await service.analyzeMealText(
-        textPrompt: text,
+        textPrompt: trimmedText,
         pantryContext: pantryCtx,
         thinkingLevel: config.thinkingLevel,
         maxOutputTokens: config.maxOutputTokens,
@@ -79,7 +142,7 @@ class VoiceMealAnalyzer {
         masterPrompt: config.masterPrompt,
       );
       analysis = await provider.analyzeMealText(
-        textPrompt: text,
+        textPrompt: trimmedText,
         pantryContext: pantryCtx,
         thinkingLevel: config.thinkingLevel,
         maxOutputTokens: config.maxOutputTokens,
@@ -92,7 +155,7 @@ class VoiceMealAnalyzer {
         masterPrompt: config.masterPrompt,
       );
       analysis = await service.analyzeMealText(
-        textPrompt: text,
+        textPrompt: trimmedText,
         pantryContext: pantryCtx,
         thinkingLevel: config.thinkingLevel,
         maxOutputTokens: config.maxOutputTokens,
@@ -101,6 +164,9 @@ class VoiceMealAnalyzer {
     }
 
     final mealDate = MealController.instance.selectedDate;
+    final mealNotes = trimmedText.isNotEmpty
+        ? '$voiceDictationLabel: "$trimmedText"'
+        : voiceDictationLabel;
     final baseMeal = Meal(
       name: analysis.dishName,
       mealType: mealType,
@@ -109,7 +175,7 @@ class VoiceMealAnalyzer {
       protein: analysis.totalProtein,
       carbs: analysis.totalCarbs,
       fat: analysis.totalFat,
-      notes: '$voiceDictationLabel: "$text"',
+      notes: mealNotes,
       items: analysis.items,
       aiBreakdownJson: json.encode(analysis.toMap()),
     );

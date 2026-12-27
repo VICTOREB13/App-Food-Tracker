@@ -241,9 +241,9 @@ class OnboardingActivityStep extends StatelessWidget {
                       ),
                       selected: isSelected,
                       onSelected: (_) => onChanged(estimatedSteps: steps),
-                      selectedColor: AppColors.primary,
+                      selectedColor: const Color(0xFFB91C1C),
                       backgroundColor: AppColors.surfaceSubtle(context),
-                      side: BorderSide(color: isSelected ? AppColors.primary : AppColors.border(context)),
+                      side: BorderSide(color: isSelected ? const Color(0xFFB91C1C) : AppColors.border(context)),
                       labelStyle: AppTypography.numeric(
                         fontSize: 12,
                         fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,

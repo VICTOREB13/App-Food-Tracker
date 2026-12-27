@@ -17,6 +17,7 @@ class BiometricsWeightController extends ChangeNotifier {
   final IWeightLogDao _weightDao;
   final IUserProfileDao? _profileDao;
   BiometricsWeightState _state = BiometricsWeightState.initial;
+  int _loadRequestId = 0;
 
   BiometricsWeightController({
     IDatabasePort? databasePort,
@@ -69,6 +70,7 @@ class BiometricsWeightController extends ChangeNotifier {
   }
 
   Future<void> loadWeightLogs({int? days}) async {
+    final requestId = ++_loadRequestId;
     final range = days != null ? WeightFilterRange.fromDays(days) : _state.filterRange;
     _state = _state.copyWith(isLoading: true, filterRange: range, errorMessage: null);
     notifyListeners();
@@ -77,7 +79,9 @@ class BiometricsWeightController extends ChangeNotifier {
       final logs = range.days <= 0
           ? await _weightDao.getAllWeightLogs()
           : await _weightDao.getWeightLogsLastDays(range.days);
+      if (requestId != _loadRequestId) return;
       final latest = await _weightDao.getLatestWeightLog();
+      if (requestId != _loadRequestId) return;
 
       final sorted = List<WeightLog>.from(logs)..sort((a, b) => a.date.compareTo(b.date));
       final effectiveLatest = latest ?? (sorted.isNotEmpty ? sorted.last : null);
@@ -89,13 +93,16 @@ class BiometricsWeightController extends ChangeNotifier {
         movingAverage7d: ma7,
       );
 
-      await _recalculateBiometricsFromProfile();
+      await _recalculateBiometricsFromProfile(requestId: requestId);
     } catch (e) {
+      if (requestId != _loadRequestId) return;
       debugPrint('BiometricsWeightController: Error loading logs: $e');
       _state = _state.copyWith(errorMessage: e.toString());
     } finally {
-      _state = _state.copyWith(isLoading: false);
-      notifyListeners();
+      if (requestId == _loadRequestId) {
+        _state = _state.copyWith(isLoading: false);
+        notifyListeners();
+      }
     }
   }
 
@@ -118,17 +125,18 @@ class BiometricsWeightController extends ChangeNotifier {
     await loadWeightLogs(days: range.days);
   }
 
-  Future<void> _recalculateBiometricsFromProfile() async {
+  Future<void> _recalculateBiometricsFromProfile({int? requestId}) async {
     try {
       final profileDao = _profileDao;
       if (profileDao == null) return;
       final profile = await profileDao.getUserProfile();
+      if (requestId != null && requestId != _loadRequestId) return;
       if (profile == null) return;
 
       final weightKg = _state.currentWeight ?? _state.latestLog?.weight ?? profile.weight;
       final heightCm = profile.height;
       if (weightKg <= 0.0 || heightCm <= 0.0) return;
-      final isFemale = profile.gender.toLowerCase() == 'female';
+      final isFemale = MetabolicCalculator.normalizeGender(profile.gender) == 'female';
 
       final bmr = BiometricsCalculator.calculateBmr(
         weightKg: weightKg,
@@ -165,7 +173,7 @@ class BiometricsWeightController extends ChangeNotifier {
       final profile = await profileDao.getUserProfile();
       if (profile == null) return;
 
-      final isFemale = profile.gender.toLowerCase() == 'female';
+      final isFemale = MetabolicCalculator.normalizeGender(profile.gender) == 'female';
       final newBmr = BiometricsCalculator.calculateBmr(
         weightKg: weight,
         heightCm: profile.height,

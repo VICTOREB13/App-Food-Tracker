@@ -48,7 +48,7 @@ class WeeklyDigestMetricTile extends StatelessWidget {
               style: AppTypography.numeric(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
-                color: color,
+                color: AppColors.textForAccent(context, color),
               ),
             ),
           ),

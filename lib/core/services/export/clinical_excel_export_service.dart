@@ -23,12 +23,32 @@ class ClinicalExcelExportService implements IClinicalExcelExportService {
   ClinicalExcelExportService({IDatabaseService? databaseService})
       : _db = databaseService ?? DatabaseService.instance;
 
-  static String escapeCsvField(String value) {
-    if (value.contains(',') || value.contains('"') || value.contains('\n') || value.contains('\r')) {
-      final escaped = value.replaceAll('"', '""');
-      return '"$escaped"';
+  static final RegExp _formulaLeadingPattern = RegExp(r'^[\s]*[=+\-@\t\r]');
+
+  /// Neutralizes CWE-1236 spreadsheet formula injection by prefixing risky
+  /// cells with a single quote so Excel, LibreOffice, and Sheets treat them as text.
+  static String neutralizeCsvFormula(String value) {
+    if (value.isEmpty) return value;
+    final first = value.codeUnitAt(0);
+    if (first == 0x3D || // =
+        first == 0x2B || // +
+        first == 0x2D || // -
+        first == 0x40 || // @
+        first == 0x09 || // \t
+        first == 0x0D || // \r
+        _formulaLeadingPattern.hasMatch(value)) {
+      return "'$value";
     }
     return value;
+  }
+
+  static String escapeCsvField(String value) {
+    final safeValue = neutralizeCsvFormula(value);
+    if (safeValue.contains(',') || safeValue.contains('"') || safeValue.contains('\n') || safeValue.contains('\r')) {
+      final escaped = safeValue.replaceAll('"', '""');
+      return '"$escaped"';
+    }
+    return safeValue;
   }
 
   @override

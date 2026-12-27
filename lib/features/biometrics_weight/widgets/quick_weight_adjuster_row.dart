@@ -33,12 +33,16 @@ class QuickWeightAdjusterRow extends StatelessWidget {
                   border: Border.all(color: AppColors.border(context)),
                 ),
                 alignment: Alignment.center,
-                child: Text(
-                  label,
-                  style: AppTypography.body(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary(context),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    style: AppTypography.body(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary(context),
+                    ),
                   ),
                 ),
               ),
