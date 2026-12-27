@@ -2,7 +2,7 @@
 title: "Gemini REST API y Decision Gate"
 tipo: api_spec
 estado: activo
-fecha: 2026-12-23
+fecha: 2026-12-27
 tags: [api_spec, gemini, decision-gate, vision, streaming, cache, prompts]
 ---
 
@@ -23,7 +23,7 @@ Documentos relacionados: [Índice de API](../api_spec.md) · [Arquitectura](../a
 
 ### Niveles de pensamiento
 
-`validThinkingLevels = {AUTO, OFF, MINIMAL, LOW, MEDIUM, HIGH, XHIGH}`. `resolveEffectiveThinkingLevel` omite `thinkingConfig` cuando el nivel es `OFF`; en modelos Lite solo admite niveles explícitos distintos de `AUTO` y limita `XHIGH` a `HIGH`; los modelos de razonamiento (`gemini-3`, `gemini-4`, `pro`, `thinking`) usan `MEDIUM` por defecto; `XHIGH` solo se envía en la familia `gemini-4` y en el resto se rebaja a `HIGH`; `MINIMAL` se limita a `LOW` en modelos 3.8 y `pro`. `GeminiPayloadCodec.buildGenerationConfig` (reexpuesto por `GeminiRestClient.buildGenerationConfig`) produce `temperature` (`1.0` por defecto en flujos de visión, asesor y OCR), `maxOutputTokens` (`16384` por defecto en visión), `responseMimeType`, `responseSchema` opcional, `mediaResolution` opcional (emitido únicamente en familias `gemini-3` y `gemini-4`: `MEDIA_RESOLUTION_MEDIUM` para foto/video/sustitución y `MEDIA_RESOLUTION_HIGH` para OCR de etiquetas) y `thinkingConfig: { thinkingLevel }`.
+- **Niveles de pensamiento:** `validThinkingLevels = {AUTO, OFF, MINIMAL, LOW, MEDIUM, HIGH, XHIGH}`. En modelos `lite`, `resolveEffectiveThinkingLevel` devuelve siempre `null` (omite `thinkingConfig`). `GeminiModelService` envía la clave en cabecera `x-goog-api-key`. `GeminiVisionService` ejecuta `generateContent` unario (`maxAttempts: 2`, `onFallback`) sin doble fallback ni tormentas de reintentos.
 
 ### Preguntas del Decision Gate
 
@@ -54,9 +54,9 @@ Cualquier fallo (clave ausente, timeout > 6000 ms, bloqueo de seguridad, error H
 `mealAnalysisSchema` en `GeminiResilienceHelper` (`lib/core/services/ai/gemini_resilience_helper.dart`) define:
 
 - Raíz (objeto): requeridos `razonamiento_volumetrico`, `plato`, `items`; opcionales enteros `porcentaje_certeza` y `margen_error_kcal`.
-- Elementos de `items`: requeridos `alimento`, `gramos_estimados`, `calorias`, `proteinas_g`, `carbohidratos_g`, `grasas_g`; opcionales `fibra_g`, `sodio_mg`, `azucar_g` y `justificacion_visual`.
+- Elementos de `items`: requeridos `alimento`, `gramos_estimados`, `calorias`, `proteinas_g`, `carbohidratos_g`, `grasas_g`; opcionales `fibra_g`, `sodio_mg`, `azucar_g` (sin `justificacion_visual`).
 
-El prompt de sistema base (`baseSystemInstruction`) aplica razonamiento volumétrico causal en ES/EN antes de estimar la masa: referencias de puño, palma, pulgar y dos manos; factores de cocción para arroz/pasta (x2.5–3), merma de carnes (−20 a −25 %) y grasas ocultas (+5 a +10 g). `buildSystemPrompt({masterPrompt, pantryContext, language})` inyecta el prompt maestro y el contexto de despensa; `buildUserPrompt({userContext, dishwareDiameterCm, dishDepthCm, dishShape, language})` añade contexto del usuario, diámetro, profundidad y forma de la vajilla calibrada. `MealAnalysisResult.fromJsonString` tolera claves heredadas en español y JSON truncado.
+`MealVisionPrompts` (`lib/core/services/ai/meal_vision_prompts.dart`, reexportado por `GeminiResilienceHelper`) aplica razonamiento volumétrico estrictamente objetivo en ES/EN con grasa oculta condicional (vapor != aceite, sin doble conteo de salsas ni cubiertos manchados, respeto a notas `"sin aceite"`), sin `masterPrompt` ni comentarios de déficit. `AnalysisQueueContextHelper` añade una referencia física opcional basada únicamente en `UserProfile.height` (palma/puño, sin metas). `DietAdvisorService` + `DietAdvisorPromptBuilder` reciben `masterPrompt` e historial longitudinal completo en ES/EN. `AiErrorMapper` y `AiFallbackReason` clasifican y persisten motivos de fallback y alertas dedicadas de cuota/tokens agotados.
 
 **Contexto de despensa (`PantryDao.getPantryPromptContext` y `getRelevantPantryPromptContext`):** consulta `pantry_items` con límite 40, ordenada de forma determinista por `is_verified_by_user DESC, is_favorite DESC, name COLLATE NOCASE ASC, id ASC` (preservando estabilidad de prefijo para caché). Cuando `AnalysisQueueService` o `MealDetailActions` pasan `contextHint`, `getRelevantPantryPromptContext` promueve al frente los ítems cuyos tokens normalizados (`TextNormalizer`) coinciden con la nota, nombre o contexto de la comida, construyendo `Despensa del usuario: ...` con formato `Marca Nombre (kcal/porción, P: ..g, C: ..g, F: ..g, Fib: ..g, Na: ..mg, Az: ..g | keywords)` separado por `; `.
 

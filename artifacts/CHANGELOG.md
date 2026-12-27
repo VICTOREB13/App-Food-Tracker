@@ -2,7 +2,7 @@
 title: Changelog
 tipo: changelog
 estado: activo
-fecha: 2026-12-23
+fecha: 2026-12-27
 tags: [changelog, releases, trazabilidad, food-tracker, flutter]
 ---
 
@@ -15,6 +15,28 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 ## [Unreleased]
 
 - Sin cambios pendientes.
+
+## [1.9.0] - 2026-12-27
+
+### Added
+- **Supervivencia en pantalla apagada en Android (#49, PR #55):** servicio nativo `AnalysisForegroundService.kt` (`foregroundServiceType="dataSync"`, `compileSdk = 34`, `PARTIAL_WAKE_LOCK`, `WifiManager.WifiLock`, canal silencioso y tope de seguridad de 4 min), canal `com.victorengineer.foodtracker/background_analysis` (`BackgroundAnalysisHandler.kt`) y wrapper Dart `BackgroundAnalysisService` cableado con `try/finally` en `AnalysisQueueService`.
+- **Integración nativa Android `MediaStore` y caché de modo de almacenamiento (#46, PR #54):** `MediaStoreHandler.kt` (`com.victorengineer.foodtracker/media_store`: `saveImageToPublicGallery`, `deletePublicImage`, `scanFile`) y respaldo de `storage_mode` en `SharedPreferences` (`storage_mode_cache`) frente a timeouts de Keystore.
+- **Alertas dedicadas de agotamiento de cuota/tokens (#45, PR #51):** nuevo módulo `AiFallbackReason`, clasificación `AiErrorKind` (`quotaExhausted`, `rateLimited`, `maxTokens`, `safetyBlocked`, `emptyResponse`, `auth`, `timeout`, `network`), título dedicado en `NotificationService.showMealAnalysisFailed` y persistencia/renderizado de `fallback_reason` en `MealAnalysisResult`, `MealBreakdownCodec`, `MealReasoningNotice` y `MealAiValidationChips`.
+- **Prompts modulares y asesor enriquecido (#48, PR #56):** extracción de `MealVisionPrompts` y `DietAdvisorPromptBuilder`; `DietAdvisorService` ahora inyecta `masterPrompt`, historial por tipo de comida, semana/fin de semana, top 8 platos frecuentes y top 5 altos en grasa/sodio con paridad ES/EN completa y hash en caché.
+- **Referencia anatómica opcional solo de estatura y omisión automática de gate en red medida (#48, PR #56):** `AnalysisQueueContextHelper` añade una línea opcional de escala física derivada de `UserProfile.height` (sin calorías ni déficit) y `AnalysisQueueService` omite Decision Gate automáticamente cuando `isMeteredNetwork()` es `true`.
+- **APK Universal + variantes `--split-per-abi` (#48, PR #56):** `.github/workflows/release.yml` compila, firma y publica el APK universal junto a `arm64-v8a`, `armeabi-v7a` y `x86_64` con aviso destacado para usar el universal si se desconoce la arquitectura; `GitHubReleaseModel.fromJson` prioriza siempre el APK universal.
+
+### Changed
+- **Eficiencia de datos móviles y cola persistente (#45, #46, #47, #48, PRs #51, #53, #54, #56):** JPEG `q85 -> q74` (incl. `IImageProcessingService`), Decision Gate `512px` q70 / `resolution: 'low'` / `8s`, `OpenFoodFactsService` con `?fields=`, búsqueda de código de barras SQLite-first, `AppUpdateService` con timeout `10s`, caché `24h` y timeout de descarga `30s`, `PantryDao` acotado a `10` ítems sin `contextHint`, recuperación persistente `AnalysisQueuePersistenceHelper` y auto-reintento `onAppResumed()` desde `WidgetsBindingObserver`.
+- **Separación de `masterPrompt` y calibración de visión con 6 muestras reales (#48, PR #56):** eliminado `justificacion_visual` del esquema y prompts de visión, retirado `masterPrompt` de visión/`GeminiCacheService`/`AiResponseCache.buildMealKey`, regla condicional de grasa oculta (vapor != aceite, prohibición por cubiertos manchados, respeto estricto a notas `"sin aceite"`) y `MasterPromptBottomSheet` localizado ES/EN y sincronizado con SQLite.
+- **Fin de tormenta de reintentos y seguridad de API key (#45, PR #51):** `GeminiVisionService` pasa a `generateContent` unario (`maxAttempts: 2`, `onFallback`), `thinkingConfig` deshabilitado en modelos `lite`, `4xx` no caen en fallback silencioso y `GeminiModelService` envía la clave por cabecera `x-goog-api-key`.
+- **Versión:** actualizado a `1.9.0` en `pubspec.yaml`, `package.json` local y `AppConstants.appVersion` (`1030/1030 PASS` en CI).
+
+### Fixed
+- **Regresión crítica de fotos públicas del 16 de noviembre (#46, PR #54):** restaurada la prioridad de `/storage/emulated/0/Pictures/FoodTracker/images` sobre `getApplicationDocumentsDirectory()` en `StorageMode.public` (las fotos privadas previas conservan compatibilidad de solo lectura), recuperación de cámara `recoverLostCameraImageBytes()` y limpieza sincrónica de temporales segura ante FakeAsync.
+- **SQLite v7, DST, DAOs honestos y backups (#44, PR #52):** esquema v7 para `analysis_queue`, rangos `[startOfDay, nextDayStart)` en `MealDao`/`WeightLogDao`/`FastingDao`, propagación real de excepciones en DAOs, clamp de `stockQuantity`, leak de `Timer` en `FastingTrackerController` y saneamiento en `BackupSnapshotHelper`.
+- **Seguridad de exportación, Wavelogs, navegación, género/BMR y UI 320dp/WCAG (#50, PR #57):** neutralización CSV Formula Injection (`CWE-1236`), reemplazo de `cmd /c start` por `rundll32.exe url.dll,FileProtocolHandler`, sanitización PDF, cancelación de micrófono y envío de bytes `.m4a` en Wavelogs, `AppShellView` post-onboarding, normalización `MetabolicCalculator.normalizeGender(...) == 'female'` (~166 kcal BMR), `FocusNode` en `BiometricInputsCard`, guard `_isDirty` en `UserProfileView`, guards anti-carrera, `Semantics(onTap)` en `VeBounceable`, contraste WCAG AA y ajuste responsive a 320dp (`QuickWeightAdjusterRow`, `MasterPromptBentoTrigger`).
+- **Paridad BYOK y doble envoltura de errores (#45, #47, PRs #51, #53):** `AiErrorMapper` idempotente con `language` localizado; `reanalyzeMealWithAi` y `voice_meal_analyzer` enrutan al proveedor BYOK activo con rollback de imágenes ante fallo en `upsertMeal`.
 
 ## [1.8.2] - 2026-12-23
 

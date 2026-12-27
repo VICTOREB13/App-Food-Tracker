@@ -3,13 +3,13 @@ title: "Victor Engineer - Food Tracker: Arquitectura"
 tipo: arquitectura
 stack_pack: stack-mobile
 estado: activo
-fecha: 2026-12-23
+fecha: 2026-12-27
 tags: [proyecto, arquitectura, local-first, hexagonal, vsa, micro-mvc, sqlite-wal, gemini, adr]
 ---
 
 # Arquitectura
 
-**Victor Engineer - Food Tracker** es un monolito modular local-first en Flutter. Su código se organiza en tres raíces: `lib/core/` (infraestructura, contratos y adaptadores), `lib/features/` (siete rebanadas verticales con Micro-MVC) y `lib/l10n/` (localización bilingüe ES/EN). Versión vigente: **v1.8.2**.
+**Victor Engineer - Food Tracker** es un monolito modular local-first en Flutter. Su código se organiza en tres raíces: `lib/core/` (infraestructura, contratos y adaptadores), `lib/features/` (siete rebanadas verticales con Micro-MVC) y `lib/l10n/` (localización bilingüe ES/EN). Versión vigente: **v1.9.0**.
 
 ## Topología
 
@@ -76,7 +76,7 @@ flowchart TB
 - **`lib/core/`**: `di/service_locator.dart`, `ports/`, `adapters/`, `database/` con `daos/`, `services/` (`ai/`, `nutrition/`, `platform/`, `storage/`, `export/`, `theme/`), `models/`, `errors/`, `interfaces/`, `ui/components/`, `utils/` y `constants/app_constants.dart`.
 - **`lib/features/`**: `biometrics_weight/`, `dashboard/`, `data_backup/`, `fasting_tracker/`, `food_entry/`, `pantry_inventory/` y `settings_profile/`. Cada slice contiene su fachada `<slice>.dart`, su vista `<slice>.view.dart`, su controlador `<slice>.controller.dart`, su modelo `<slice>.model.dart`, su suite `<slice>_test.dart` y, cuando aplica, `models/`, `services/` y `widgets/` propios.
 - **`lib/l10n/`**: fachada `app_localizations.dart`, contratos por dominio en `domains/`, implementaciones concretas en `es/` y `en/`.
-- **Fuera de `lib/`**: `android/app/src/main/kotlin/com/victorengineer/foodtracker/` aloja `MainActivity.kt` y los cinco `AppWidgetProvider`; `lib/assets/android_widgets/` mantiene la copia espejo de layouts, recursos y proveedores nativos.
+- **Fuera de `lib/`**: `android/app/src/main/kotlin/com/victorengineer/foodtracker/` aloja `MainActivity.kt`, `VoiceRecorderHandler.kt`, `MediaStoreHandler.kt`, `AnalysisForegroundService.kt`, `BackgroundAnalysisHandler.kt` y los cinco `AppWidgetProvider`; `lib/assets/android_widgets/` mantiene la copia espejo de layouts, recursos y proveedores nativos.
 
 ### Stack tecnológico
 

@@ -44,7 +44,7 @@ A diferencia de las aplicaciones comerciales tradicionales que cobran suscripcio
 ### 🔬 2. Motor Clínico Mifflin-St Jeor y Master Prompt Dinámico
 - **Cálculo Metabólico Exacto:** Obtén tu Tasa Metabólica Basal (**BMR**) y Gasto Energético Total Diario (**TDEE**) según tu género biológico, peso, estatura, edad, nivel de actividad física y pasos diarios estimados.
 - **Metas Adaptadas a tu Objetivo:** Ajuste calórico automático para *Pérdida de Grasa* (déficit de -500 kcal), *Mantenimiento Normocalórico* o *Ganancia Muscular* (superávit de +300 kcal).
-- **Master Prompt Personalizado:** La app genera y envía un resumen de tu perfil biológico a Gemini en cada foto para que las estimaciones se adapten a tu contexto individual.
+- **Master Prompt Personalizado:** La app genera un resumen de tu perfil biológico para el asesor nutricional (**¿Qué debería comer?**) sin sesgar la estimación volumétrica objetiva de las fotos de comida.
 - **Sincronización Bidireccional Total:** Cambiar tus metas en Ajustes actualiza tu Resumen Metabólico al instante, y actualizar tu peso o biometría recalcula tus metas automáticamente en toda la app.
 
 ### 🚀 3. Flujo de Inicio y Onboarding de Primer Uso
@@ -55,7 +55,7 @@ A diferencia de las aplicaciones comerciales tradicionales que cobran suscripcio
 - ¿Quieres ver los detalles de una comida pasada? Accede al **Visor Full-Screen** interactivo con soporte táctil de zoom y desplazamiento (*pan & pinch-to-zoom* de 0.5x a 5.0x).
 
 ### 🏷️ 5. Nomenclatura Dinámica y Organización de Galería
-- Las fotos se guardan en el directorio público `Pictures/FoodTrackerMeals` con la nomenclatura estandarizada:
+- Las fotos en modo público se guardan en el directorio `Pictures/FoodTracker/images` mediante Android `MediaStore` con la nomenclatura estandarizada:
   ```text
   YYYY_MM_DD_{TIPO}_{INDICE}.jpg
   (Ejemplo: 2026_09_10_B_01.jpg para Breakfast / Desayuno)
@@ -200,6 +200,8 @@ lib/
 Puedes descargar la versión lista para usar desde la sección de lanzamientos:
 👉 **[Descargar Último Release Oficial en GitHub Releases](https://github.com/VICTOREB13/App-Food-Tracker/releases)**
 
+> **¿Qué APK elegir?** Si desconoces la arquitectura de tu teléfono, descarga **ÚNICAMENTE** el archivo universal **`Victor-Engineer-Food-Tracker-Android.apk`**. Los APKs por arquitectura (`arm64-v8a`, `armeabi-v7a`, `x86_64`) son opcionales para ahorrar espacio y datos móviles si conoces la CPU de tu dispositivo.
+
 ### Opción 2: Compilación Local desde el Código Fuente
 
 Si deseas compilar la aplicación por tu cuenta:
@@ -212,7 +214,7 @@ cd App-Food-Tracker
 # 2. Instalar dependencias de Flutter
 flutter pub get
 
-# 3. Ejecutar la suite completa de pruebas (307 pruebas)
+# 3. Ejecutar la suite completa de pruebas (+1030 pruebas)
 flutter test
 
 # 4. Compilar o ejecutar en tu dispositivo Android

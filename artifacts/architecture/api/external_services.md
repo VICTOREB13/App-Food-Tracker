@@ -2,7 +2,7 @@
 title: "Servicios Externos y Canales Nativos"
 tipo: api_spec
 estado: activo
-fecha: 2026-12-23
+fecha: 2026-12-27
 tags: [api_spec, usda, open-food-facts, github-releases, method-channel, widgets, notificaciones, exportacion]
 ---
 
@@ -64,7 +64,7 @@ Servicio: `AppUpdateService` (`lib/core/services/platform/app_update_service.dar
 
 | Método y ruta | Contrato |
 | --- | --- |
-| `GET https://api.github.com/repos/VICTOREB13/App-Food-Tracker/releases/latest` | Cabeceras `Accept: application/vnd.github.v3+json` y `User-Agent: VictorEngineer-FoodTracker`. Respuesta 200: `GitHubReleaseModel.fromJson`; 404: `null`; otro código: `HttpException('Error al consultar actualizaciones en GitHub (HTTP <code>)')`. |
+| `GET https://api.github.com/repos/VICTOREB13/App-Food-Tracker/releases/latest` | Cabeceras `Accept: application/vnd.github.v3+json` y `User-Agent: VictorEngineer-FoodTracker`. Caché local 24h (`forceRefresh`), timeout `10s`, descarga por chunk `30s`; `GitHubReleaseModel.fromJson` prioriza el APK universal sobre variantes `--split-per-abi`. |
 
 - `isUpdateAvailable` compara versiones semánticas tras eliminar prefijos `v`/`V` y sufijos `+build`/`-prerelease`.
 - `downloadApk({downloadUrl, versionTag, onProgress, client, destinationDirectory})` guarda en `<temp>/updates/update_v<tagSaneado>.apk` con archivo parcial `.part`:
@@ -97,3 +97,21 @@ Canal `com.victorengineer.foodtracker/voice_recorder` (`VoiceRecorderHandler.kt`
 | `getAmplitude` | ninguno | `double` (`0.0–1.0`) | `PlatformChannelVoiceRecorder` |
 | `stop` | ninguno | `Uint8List?` (`MPEG_4`/AAC, máx. `180 s` / `2 MB`) | `PlatformChannelVoiceRecorder` |
 | `cancel` | ninguno | `void` (cancela permiso pendiente y borra `.m4a`) | `PlatformChannelVoiceRecorder` |
+
+Canal `com.victorengineer.foodtracker/media_store` (`MediaStoreHandler.kt`):
+
+| Método | Parámetros | Retorno | Consumidor |
+| --- | --- | --- | --- |
+| `saveImageToPublicGallery` | `{bytes, relativePath, displayName, mimeType}` | `String?` (ruta pública) | `MealImageStorageResolver` |
+| `deletePublicImage` | `{filePath}` | `bool` | `MealImageStorageResolver` |
+| `scanFile` | `{filePath}` | `bool` | `MealImageStorageResolver` |
+
+Canal `com.victorengineer.foodtracker/background_analysis` (`BackgroundAnalysisHandler.kt` + `AnalysisForegroundService.kt`, `dataSync`):
+
+| Método | Parámetros | Retorno | Consumidor |
+| --- | --- | --- | --- |
+| `start` | `{title, text}` | `bool` | `BackgroundAnalysisService` |
+| `update` | `{title, text}` | `bool` | `BackgroundAnalysisService` |
+| `stop` | ninguno | `bool` | `BackgroundAnalysisService` |
+| `isMeteredNetwork` | ninguno | `bool` | `BackgroundAnalysisService` |
+| `isOnline` | ninguno | `bool` | `BackgroundAnalysisService` |

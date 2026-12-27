@@ -2,7 +2,7 @@
 title: "Especificación de Contratos de API y Datos"
 tipo: api_spec
 estado: activo
-fecha: 2026-12-23
+fecha: 2026-12-27
 tags: [api_spec, contratos, local-first, sqlite, puertos, gemini, nutricion, canales-nativos]
 ---
 
@@ -16,15 +16,15 @@ Documentos relacionados: [Arquitectura](./architecture.md) · [Sistema de Diseñ
 
 ## Índice
 
-- [Persistencia Local SQLite v6 y Puertos](./api/sqlite_persistence.md)
+- [Persistencia Local SQLite v7 y Puertos](./api/sqlite_persistence.md)
 - [Gemini REST API y Decision Gate](./api/gemini_ai.md)
 - [Servicios Externos y Canales Nativos](./api/external_services.md)
 
 ## Dominios
 
-### Persistencia Local SQLite v6 y Puertos
+### Persistencia Local SQLite v7 y Puertos
 
-- [Persistencia Local SQLite v6 y Puertos](./api/sqlite_persistence.md): esquema relacional SQLite versión 6 con 10 tablas (`meal_images` y `analysis_queue` integradas), 21 índices (incluyendo `idx_pantry_search_text` y 2 índices únicos parciales), `date_key`, `search_text`, `PRAGMA busy_timeout = 5000`, `DailyMacroAggregate`, mantenimiento WAL (`DatabaseMaintenanceHelper`), Backup v3 de 8 tablas y pragmas `journal_mode = WAL`, `synchronous = NORMAL` y `foreign_keys = ON`.
+- [Persistencia Local SQLite v7 y Puertos](./api/sqlite_persistence.md): esquema relacional SQLite versión 7 con 10 tablas (`meal_images` y `analysis_queue` v7 con metadatos persistentes de recuperación), rangos DST-safe `[startOfDay, nextDayStart)`, propagación real de errores en DAOs, `PRAGMA busy_timeout = 5000`, `DailyMacroAggregate`, mantenimiento WAL y Backup v3 de 8 tablas.
 - Migraciones incrementales (`oldVersion < 2` hasta `< 6`), modelos de dominio inmutables (`MealImage`, `DailyMacroAggregate`, `BackupMetadata` v3) y los 5 puertos hexagonales (`highDetail` en `IAiVisionPort`).
 - Contratos internos de claves seguras, respaldo JSON v3 y localización.
 
