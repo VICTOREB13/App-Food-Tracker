@@ -17,6 +17,8 @@ open class MainActivity: FlutterActivity() {
     private var voiceRecorderHandler: VoiceRecorderHandler? = null
     private var mediaStoreChannel: MethodChannel? = null
     private var mediaStoreHandler: MediaStoreHandler? = null
+    private var backgroundAnalysisChannel: MethodChannel? = null
+    private var backgroundAnalysisHandler: BackgroundAnalysisHandler? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -40,6 +42,16 @@ open class MainActivity: FlutterActivity() {
             MediaStoreHandler.CHANNEL_NAME
         ).also { channel ->
             channel.setMethodCallHandler(storeHandler)
+        }
+
+        releaseBackgroundAnalysisHandler()
+        val bgHandler = BackgroundAnalysisHandler(this)
+        backgroundAnalysisHandler = bgHandler
+        backgroundAnalysisChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            BackgroundAnalysisHandler.CHANNEL_NAME
+        ).also { channel ->
+            channel.setMethodCallHandler(bgHandler)
         }
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, installerChannelName)
@@ -182,6 +194,7 @@ open class MainActivity: FlutterActivity() {
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         releaseMediaStoreHandler()
+        releaseBackgroundAnalysisHandler()
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
@@ -191,6 +204,7 @@ open class MainActivity: FlutterActivity() {
         voiceRecorderHandler?.dispose()
         voiceRecorderHandler = null
         releaseMediaStoreHandler()
+        releaseBackgroundAnalysisHandler()
         super.onDestroy()
     }
 
@@ -199,5 +213,12 @@ open class MainActivity: FlutterActivity() {
         mediaStoreChannel = null
         mediaStoreHandler?.dispose()
         mediaStoreHandler = null
+    }
+
+    private fun releaseBackgroundAnalysisHandler() {
+        backgroundAnalysisChannel?.setMethodCallHandler(null)
+        backgroundAnalysisChannel = null
+        backgroundAnalysisHandler?.dispose()
+        backgroundAnalysisHandler = null
     }
 }
