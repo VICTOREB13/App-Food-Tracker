@@ -8,6 +8,9 @@ import 'package:food_tracker/features/pantry_inventory/models/pantry_item.dart';
 
 /// Data Access Object for pantry catalog and favorites.
 class PantryDao implements IPantryDao {
+  static const int defaultPromptLimit = 10;
+  static const int hintPromptLimit = 40;
+
   final Future<Database> Function() _getDatabase;
 
   PantryDao(this._getDatabase);
@@ -124,13 +127,14 @@ class PantryDao implements IPantryDao {
     final rows = await db.query(
       'pantry_items',
       orderBy: _buildPromptOrderBy(cols),
-      limit: 40,
+      limit: defaultPromptLimit,
     );
     if (rows.isEmpty) return '';
     return _formatPantryPromptContext(rows.map(PantryItem.fromSqliteMap).toList());
   }
 
   /// Ranks pantry items by token overlap with [contextHint] before taking top 40.
+  /// Falls back to the compact top [defaultPromptLimit] list when [contextHint] is empty.
   Future<String> getRelevantPantryPromptContext({String? contextHint}) async {
     final tokens = TextNormalizer.tokenize(contextHint);
     if (tokens.isEmpty) return getPantryPromptContext();
@@ -165,7 +169,7 @@ class PantryDao implements IPantryDao {
       return cmp != 0 ? cmp : a.$2.compareTo(b.$2);
     });
 
-    return _formatPantryPromptContext(scored.take(40).map((e) => e.$1).toList());
+    return _formatPantryPromptContext(scored.take(hintPromptLimit).map((e) => e.$1).toList());
   }
 
   String _formatPantryPromptContext(List<PantryItem> items) {

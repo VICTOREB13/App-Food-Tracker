@@ -211,7 +211,10 @@ class _UserProfileViewState extends State<UserProfileView> {
           : ListView(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
               children: [
-                MetabolicSummaryBentoCard(profile: _calculatedProfile),
+                MetabolicSummaryBentoCard(
+                  profile: _calculatedProfile,
+                  onProfileUpdated: (updated) => setState(() => _calculatedProfile = updated),
+                ),
                 const SizedBox(height: 16),
                 BiometricInputsCard(
                   initialName: _name,

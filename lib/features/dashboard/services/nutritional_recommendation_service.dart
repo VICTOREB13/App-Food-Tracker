@@ -238,10 +238,12 @@ class NutritionalRecommendationService implements INutritionalRecommendationServ
   Future<DietPatternInsight> getDietPatternInsights({
     int days = 7,
     bool forceRefresh = false,
+    String? language,
   }) {
     return _dietAdvisor.getDietPatternInsights(
       days: days,
       forceRefresh: forceRefresh,
+      language: language,
     );
   }
 

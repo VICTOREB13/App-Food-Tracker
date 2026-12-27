@@ -281,7 +281,7 @@ void main() {
       expect(prompt, contains('## 2. Nivel de Actividad y Gasto Energético'));
       expect(prompt, contains('## 3. Metas Metabólicas y Objetivos'));
       expect(prompt, contains('## 4. Distribución de Macronutrientes Objetivo'));
-      expect(prompt, contains('## 5. Instrucciones Clínicas para la Estimación Visual (Gemini Vision)'));
+      expect(prompt, contains('## 5. Directrices para el Asesor Nutricional (Diet Advisor)'));
 
       // Marcadores
       expect(prompt, contains('Ana García'));
@@ -293,9 +293,11 @@ void main() {
 
       // Directivas clínicas
       expect(prompt, contains('Prioridad Proteica'));
-      expect(prompt, contains('Densidad Calórica y Grasa Oculta'));
-      expect(prompt, contains('Volumetría de Carbohidratos'));
+      expect(prompt, contains('Equilibrio de Grasas y Sodio'));
+      expect(prompt, contains('Fibra y Carbohidratos'));
       expect(prompt, contains('Alineación con el Objetivo'));
+      expect(prompt, isNot(contains('Gemini Vision')));
+      expect(prompt, isNot(contains('grasa oculta')));
     });
   });
 }

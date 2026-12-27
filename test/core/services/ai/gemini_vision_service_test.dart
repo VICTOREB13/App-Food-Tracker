@@ -175,22 +175,15 @@ void main() {
       expect(emptyInstruction, equals(GeminiVisionService.baseSystemInstruction));
     });
 
-    test('buildSystemInstruction inyecta Master Prompt del usuario manteniendo reglas volumétricas', () {
-      const masterPrompt = '''
-      Usuario: Victor, 30 años, 80kg, 180cm
-      Objetivo: Déficit calórico (-500 kcal)
-      Meta diaria: 1950 kcal, 160g proteína
-      ''';
-
+    test('buildSystemInstruction ignora Master Prompt para evitar sesgo dietético en visión', () {
+      const masterPrompt = 'Usuario: Victor, déficit calórico 1573 kcal/día';
       final prompt = GeminiVisionService.buildSystemInstruction(masterPrompt);
 
+      expect(prompt, equals(GeminiVisionService.baseSystemInstruction));
       expect(prompt, contains('Puño cerrado'));
-      expect(prompt, contains('Palma de la mano'));
-      expect(prompt, contains('Pulgar'));
-      expect(prompt, contains('Grasa Oculta'));
-      expect(prompt, contains('--- CONTEXTO BIOLÓGICO Y METAS DEL COMENSAL (MASTER PROMPT) ---'));
-      expect(prompt, contains('Victor, 30 años, 80kg'));
-      expect(prompt, contains('Déficit calórico (-500 kcal)'));
+      expect(prompt, contains('Grasa oculta condicional'));
+      expect(prompt, isNot(contains('CONTEXTO BIOLÓGICO Y METAS DEL COMENSAL')));
+      expect(prompt, isNot(contains('1573 kcal')));
     });
 
     test('System instruction preserves clinical volumetric rules and causal pipeline', () {
@@ -200,8 +193,9 @@ void main() {
       expect(prompt, contains('Palma de la mano'));
       expect(prompt, contains('Pulgar'));
       expect(prompt, contains('Conversión cocido vs crudo'));
-      expect(prompt, contains('Grasa Oculta'));
-      expect(prompt, contains('5g y 10g adicionales de grasa'));
+      expect(prompt, contains('Grasa oculta condicional'));
+      expect(prompt, contains('Prohibición por utensilios manchados'));
+      expect(prompt, isNot(contains('5g y 10g adicionales de grasa')));
       expect(prompt, contains('Porciones compartidas'));
       expect(prompt, contains('PIPELINE CAUSAL ESTRICTO'));
       expect(prompt, contains('Desglose obligatorio de ingredientes en \'items\''));
@@ -305,6 +299,8 @@ void main() {
       final parts = (lastRequestBody?['contents'] as List<dynamic>).first['parts'] as List<dynamic>;
       expect(parts.first['text'], isA<String>());
       expect(parts.last['inlineData'], isA<Map<String, dynamic>>());
+      final sysParts = (lastRequestBody?['systemInstruction'] as Map)['parts'] as List;
+      expect(sysParts.first['text'].toString(), isNot(contains('CONTEXTO BIOLÓGICO')));
     });
 
     test('AUTO mode propagates failOpen telemetry without polluting cache, and upgrades complex dishes to 1024px HIGH', () async {

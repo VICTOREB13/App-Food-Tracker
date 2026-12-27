@@ -128,4 +128,17 @@ abstract class AppLocalizationsEnProfile extends AppLocalizationsEnMetrics {
   @override String get wheelPickerHeightTitle => 'Select height';
   @override String get wheelPickerWeightTitle => 'Select weight';
   @override String get wheelPickerOpenHint => 'Open wheel';
+  @override String get masterPromptTitle => 'Master Prompt';
+  @override String get promptTabSummary => 'Bento Summary';
+  @override String get promptTabEditor => 'Prompt Editor';
+  @override String get promptCardBiometrics => 'BIOMETRICS';
+  @override String promptBiometricsSubtitle(String age, String gender, String height, String bmr) => '$age yrs · $gender · $height cm\nBMR: $bmr kcal';
+  @override String get promptCardTdee => 'TDEE EXPENDITURE';
+  @override String promptTdeeSubtitle(String level, String steps) => 'Level: $level\nSteps: ~$steps';
+  @override String get promptCardCalorieBudget => 'CALORIE BUDGET';
+  @override String promptGoalSubtitle(String goal) => 'Goal: $goal';
+  @override String get promptActiveHeader => 'ACTIVE ADVISOR PROMPT';
+  @override String get promptCopyShort => 'Copy prompt';
+  @override String get promptCarbsShort => 'Carbs';
+  @override String get promptSaveError => 'Could not save prompt to local profile.';
 }

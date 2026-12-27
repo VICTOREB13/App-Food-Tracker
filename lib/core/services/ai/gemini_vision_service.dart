@@ -80,7 +80,7 @@ class GeminiVisionService implements IVisionModelProvider {
         ],
       ];
   Future<MealAnalysisResult> _dispatch({
-    required String operation, required String? overrideModel, required String? effectiveMasterPrompt,
+    required String operation, required String? overrideModel,
     required String? pantryContext, required String language, required List<Map<String, dynamic>> parts,
     required String thinkingLevel, int? maxOutputTokens, String? mediaResolution,
     bool decisionGateFailOpen = false, String? decisionGateReason, String? cacheKey,
@@ -97,9 +97,9 @@ class GeminiVisionService implements IVisionModelProvider {
     final isEn = language.toLowerCase().startsWith('en');
     final cachedName = await _cacheService.getOrCreateCachedContext(
       model: initialModel, systemInstruction: isEn ? GeminiResilienceHelper.baseSystemInstructionEn : GeminiResilienceHelper.baseSystemInstruction,
-      masterPrompt: effectiveMasterPrompt ?? '', pantryContext: pantryContext, language: language,
+      masterPrompt: '', pantryContext: pantryContext, language: language,
     );
-    final fullInstruction = buildSystemInstruction(effectiveMasterPrompt, pantryContext, language);
+    final fullInstruction = buildSystemInstruction(null, pantryContext, language);
     final result = await _executeGenerativeContent(
       operation: operation, parts: parts, systemInstruction: fullInstruction, initialModel: initialModel,
       thinkingLevel: thinkingLevel, maxOutputTokens: await _resolveMaxOutputTokens(maxOutputTokens),
@@ -122,7 +122,6 @@ class GeminiVisionService implements IVisionModelProvider {
       ...rawFrames.skip(1).map((b) => _prepareImageBytes(b)),
     ]);
     final initialModel = _effectiveModel(overrideModel);
-    final effectivePrompt = overrideMasterPrompt ?? masterPrompt;
     final manualThinking = await _readManualThinking(thinkingLevel);
     DecisionGateResult? decision;
     if (manualThinking == null) {
@@ -136,12 +135,12 @@ class GeminiVisionService implements IVisionModelProvider {
     final mediaResolution = useHighDetail ? 'MEDIA_RESOLUTION_HIGH' : 'MEDIA_RESOLUTION_MEDIUM';
     final cacheKey = AiResponseCache.buildMealKey(
       operation: operation, model: initialModel, language: language, thinkingLevel: thinking,
-      masterPrompt: effectivePrompt, pantryContext: pantryContext, userContext: userNotes,
+      pantryContext: pantryContext, userContext: userNotes,
       dishwareDiameterCm: dishwareDiameterCm, dishDepthCm: dishDepthCm, dishShape: dishShape,
       mediaPayloads: frames, extraKey: mediaResolution,
     );
     return _dispatch(
-      operation: operation, overrideModel: overrideModel, effectiveMasterPrompt: effectivePrompt,
+      operation: operation, overrideModel: overrideModel,
       pantryContext: pantryContext, language: language,
       parts: _buildMediaParts(prompt, frames, 'image/jpeg', labelAngles: operation == 'video_frames', language: language),
       thinkingLevel: thinking, maxOutputTokens: maxOutputTokens, mediaResolution: mediaResolution,
@@ -186,7 +185,7 @@ class GeminiVisionService implements IVisionModelProvider {
         dishShape: dishShape, language: language,
       );
       return await _dispatch(
-        operation: 'ingredient_substitution', overrideModel: overrideModel, effectiveMasterPrompt: masterPrompt,
+        operation: 'ingredient_substitution', overrideModel: overrideModel,
         pantryContext: pantryContext, language: language, parts: _buildMediaParts(prompt, [image], 'image/jpeg'),
         thinkingLevel: await _readManualThinking(thinkingLevel) ?? 'MEDIUM',
         maxOutputTokens: maxOutputTokens, mediaResolution: 'MEDIA_RESOLUTION_MEDIUM',
@@ -203,7 +202,7 @@ class GeminiVisionService implements IVisionModelProvider {
     try {
       final prompt = GeminiResilienceHelper.buildSpeechUserPrompt(userNotes: userNotes, language: language);
       return await _dispatch(
-        operation: 'speech_meal', overrideModel: overrideModel, effectiveMasterPrompt: masterPrompt,
+        operation: 'speech_meal', overrideModel: overrideModel,
         pantryContext: pantryContext, language: language, parts: _buildMediaParts(prompt, [audioBytes], mimeType),
         thinkingLevel: await _readManualThinking(thinkingLevel) ?? 'MEDIUM', maxOutputTokens: maxOutputTokens,
       );
@@ -221,10 +220,10 @@ class GeminiVisionService implements IVisionModelProvider {
       final prompt = GeminiResilienceHelper.buildSpeechUserPrompt(userNotes: textPrompt, language: language);
       final cacheKey = AiResponseCache.buildMealKey(
         operation: 'meal_text', model: initialModel, language: language, thinkingLevel: thinking,
-        masterPrompt: masterPrompt, pantryContext: pantryContext, userContext: textPrompt,
+        pantryContext: pantryContext, userContext: textPrompt,
       );
       return await _dispatch(
-        operation: 'meal_text', overrideModel: overrideModel, effectiveMasterPrompt: masterPrompt,
+        operation: 'meal_text', overrideModel: overrideModel,
         pantryContext: pantryContext, language: language, parts: [{'text': prompt}],
         thinkingLevel: thinking, maxOutputTokens: maxOutputTokens, cacheKey: cacheKey,
       );
