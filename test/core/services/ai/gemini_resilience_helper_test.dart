@@ -114,56 +114,83 @@ void main() {
       expect(promptWithoutScale.contains('Escala métrica de referencia'), isFalse);
     });
 
-    test('mealAnalysisSchema and baseSystemInstruction enforce decoupled reasoning', () {
+    test('mealAnalysisSchema and baseSystemInstruction enforce decoupled objective reasoning', () {
       final schema = GeminiResilienceHelper.mealAnalysisSchema;
       expect(schema, isNotNull);
 
-      // System instruction mandates the decoupled pipeline
+      final itemProps = ((schema.properties?['items'] as MealVisionSchema).items?.properties)!;
+      expect(itemProps.containsKey('justificacion_visual'), isFalse);
+      expect(itemProps.containsKey('alimento'), isTrue);
+      expect(itemProps.containsKey('fibra_g'), isTrue);
+      expect(schema.properties?.containsKey('porcentaje_certeza'), isTrue);
+      expect(schema.properties?.containsKey('margen_error_kcal'), isTrue);
+
       final instruction = GeminiResilienceHelper.baseSystemInstruction;
       expect(instruction, contains('PIPELINE DE RAZONAMIENTO DESACOPLADO'));
       expect(instruction, contains('razonamiento_volumetrico'));
       expect(instruction, contains('plato'));
       expect(instruction, contains('items'));
       expect(instruction, contains('totales'));
-      expect(schema.properties?.containsKey('porcentaje_certeza'), isTrue);
-      expect(schema.properties?.containsKey('margen_error_kcal'), isTrue);
+      expect(instruction, contains('PROHIBIDO emitir consejos dietéticos'));
+      expect(instruction, isNot(contains('justificacion_visual')));
+      expect(instruction, isNot(contains('5g y 10g adicionales')));
 
       final instructionEn = GeminiResilienceHelper.baseSystemInstructionEn;
       expect(instructionEn, contains('DECOUPLED REASONING PIPELINE'));
       expect(instructionEn, contains('razonamiento_volumetrico'));
       expect(instructionEn, contains('items'));
+      expect(instructionEn, contains('FORBIDDEN to give dietary advice'));
+      expect(instructionEn, isNot(contains('justificacion_visual')));
+      expect(instructionEn, isNot(contains('+5g to 10g extra fat')));
 
-      final systemEn = GeminiResilienceHelper.buildSystemPrompt(language: 'en', masterPrompt: 'Low Carb');
-      expect(systemEn, contains('DINER BIOLOGICAL CONTEXT'));
+      // masterPrompt is intentionally excluded from meal vision system prompts
+      final systemEn = GeminiResilienceHelper.buildSystemPrompt(
+        language: 'en',
+        masterPrompt: 'Deficit 1573 kcal/day',
+        pantryContext: 'Pantry: Oats',
+      );
+      expect(systemEn, isNot(contains('DINER BIOLOGICAL CONTEXT')));
+      expect(systemEn, isNot(contains('1573 kcal')));
+      expect(systemEn, contains('DINER PANTRY & PERSONAL BRANDS'));
 
       final userPromptEn = GeminiResilienceHelper.buildUserPrompt(language: 'en', userContext: 'Dinner');
       expect(userPromptEn, contains('Thoroughly analyze'));
-      expect(userPromptEn, contains('justificacion_visual'));
+      expect(userPromptEn, isNot(contains('justificacion_visual')));
       expect(userPromptEn, contains('Dinner'));
     });
 
-    test('baseSystemInstruction and baseSystemInstructionEn achieve full semantic parity', () {
+    test('baseSystemInstruction and baseSystemInstructionEn achieve full conditional fat parity', () {
       const es = GeminiResilienceHelper.baseSystemInstruction;
       const en = GeminiResilienceHelper.baseSystemInstructionEn;
 
-      expect(es, contains('justificacion_visual'));
+      expect(es, contains('Grasa oculta condicional'));
+      expect(es, contains('barnizado de huevo/mantequilla'));
+      expect(es, contains('hoja de plátano'));
+      expect(es, contains('Prohibición por utensilios manchados'));
+      expect(es, contains('sin aceite'));
+      expect(es, contains('Sin doble conteo de salsas'));
       expect(es, contains('Oclusión o desenfoque'));
       expect(es, contains('porcentaje_certeza'));
       expect(es, contains('margen_error_kcal'));
+      expect(es, isNot(contains('justificacion_visual')));
 
       expect(en, contains('Closed fist'));
       expect(en, contains('Palm of the hand'));
       expect(en, contains('Thumb / distal phalanx'));
       expect(en, contains('Two cupped hands'));
       expect(en, contains('Cooked vs raw conversion'));
-      expect(en, contains('Hidden Fat Rule in Home-Cooked Food'));
-      expect(en, contains('+5g to 10g extra fat'));
+      expect(en, contains('Conditional Hidden Fat Rule'));
+      expect(en, contains('egg wash or butter glaze'));
+      expect(en, contains('banana-leaf-wrapped'));
+      expect(en, contains('Cutlery smear ban'));
+      expect(en, contains('Honor diner notes'));
+      expect(en, contains('No double-counting sauces'));
       expect(en, contains('Shared portions'));
       expect(en, contains('generic 200g'));
       expect(en, contains('High occlusion or blur'));
       expect(en, contains('porcentaje_certeza'));
       expect(en, contains('margen_error_kcal'));
-      expect(en, contains('justificacion_visual'));
+      expect(en, isNot(contains('justificacion_visual')));
       expect(en, contains('fibra_g, sodio_mg, azucar_g'));
     });
 

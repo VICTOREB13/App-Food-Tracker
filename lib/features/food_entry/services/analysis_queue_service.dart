@@ -140,7 +140,8 @@ class AnalysisQueueService extends ChangeNotifier {
       final extras = await AnalysisQueueContextHelper.loadExtraFrames(extraImagePaths: task.extraImagePaths, inMemoryExtras: task.extraFrameBytes);
       final extraBytes = extras.bytes;
       if (extras.paths.length != task.extraImagePaths.length) task.extraImagePaths = extras.paths;
-      if (config.shouldRunDecisionGate && !task.forceAnalyze && task.decisionResult == null) {
+      final isMetered = await BackgroundAnalysisService.instance.isMeteredNetwork();
+      if (config.shouldRunDecisionGate && !isMetered && !task.forceAnalyze && task.decisionResult == null) {
         await _updateProgress(task, 0.40, l10n.queueEvaluatingImage);
         final gate = await (decisionGateOverride ?? DecisionGateService.instance).evaluatePhoto(photoBytes: bytes, userNotes: task.userContext);
         task.decisionResult = gate;

@@ -6,5 +6,6 @@ abstract interface class IDietAdvisorService {
   Future<DietPatternInsight> getDietPatternInsights({
     int days = 7,
     bool forceRefresh = false,
+    String? language,
   });
 }

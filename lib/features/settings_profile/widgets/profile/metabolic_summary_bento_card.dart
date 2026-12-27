@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:food_tracker/core/database/database_service.dart';
 import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/features/settings_profile/models/user_profile.dart';
+import 'package:food_tracker/features/settings_profile/settings_profile.controller.dart';
 import 'package:food_tracker/features/biometrics_weight/services/metabolic_calculator.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
@@ -14,19 +16,45 @@ import 'metabolic_stat_tile.dart';
 class MetabolicSummaryBentoCard extends StatefulWidget {
   final UserProfile? profile;
   final bool isCalculating;
+  final ValueChanged<UserProfile>? onProfileUpdated;
+  final Future<int> Function(UserProfile profile)? profileSaver;
 
-  const MetabolicSummaryBentoCard({super.key, required this.profile, this.isCalculating = false});
+  const MetabolicSummaryBentoCard({
+    super.key,
+    required this.profile,
+    this.isCalculating = false,
+    this.onProfileUpdated,
+    this.profileSaver,
+  });
 
   @override
   State<MetabolicSummaryBentoCard> createState() => _MetabolicSummaryBentoCardState();
 }
 
 class _MetabolicSummaryBentoCardState extends State<MetabolicSummaryBentoCard> {
+  UserProfile? _currentProfile;
+
+  @override
+  void initState() {
+    super.initState();
+    _currentProfile = widget.profile;
+  }
+
+  @override
+  void didUpdateWidget(covariant MetabolicSummaryBentoCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.profile != oldWidget.profile) {
+      _currentProfile = widget.profile;
+    }
+  }
+
   void _copyPrompt() {
     HapticFeedback.selectionClick();
-    if (widget.profile == null) return;
-    final prompt = widget.profile!.masterPrompt ??
-        MetabolicCalculator.generateMasterPrompt(widget.profile!);
+    final active = _currentProfile;
+    if (active == null) return;
+    final lang = Localizations.maybeLocaleOf(context)?.languageCode ?? 'es';
+    final prompt = active.masterPrompt ??
+        MetabolicCalculator.generateMasterPrompt(active, language: lang);
     Clipboard.setData(ClipboardData(text: prompt));
     final l10n = AppLocalizations.of(context);
     ScaffoldMessenger.of(context).showSnackBar(
@@ -40,17 +68,42 @@ class _MetabolicSummaryBentoCardState extends State<MetabolicSummaryBentoCard> {
 
   void _openPromptBottomSheet() {
     HapticFeedback.selectionClick();
-    if (widget.profile == null) return;
+    final active = _currentProfile;
+    if (active == null) return;
     MasterPromptBottomSheet.show(
       context,
-      profile: widget.profile!,
+      profile: active,
       onSaved: (newPrompt) async {
-        await SecureStorageService.instance.setMasterPrompt(newPrompt);
-        if (!mounted) return;
-        final l10n = AppLocalizations.of(context);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.customPromptSavedSuccess), backgroundColor: AppColors.protein),
+        final normalized = newPrompt.trim();
+        final updated = active.copyWith(
+          masterPrompt: normalized.isEmpty ? null : normalized,
+          updatedAt: DateTime.now(),
         );
+        try {
+          if (normalized.isEmpty) {
+            await SecureStorageService.instance.deleteMasterPrompt();
+          } else {
+            await SecureStorageService.instance.setMasterPrompt(normalized);
+          }
+          await (widget.profileSaver?.call(updated) ??
+              DatabaseService.instance.saveUserProfile(updated));
+          if (mounted) setState(() => _currentProfile = updated);
+          widget.onProfileUpdated?.call(updated);
+          if (widget.profileSaver == null) {
+            SettingsProfileController.instance.notifyProfileUpdated();
+          }
+          if (!mounted) return;
+          final l10n = AppLocalizations.of(context);
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(l10n.customPromptSavedSuccess), backgroundColor: AppColors.protein),
+          );
+        } catch (_) {
+          if (!mounted) return;
+          final l10n = AppLocalizations.of(context);
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(l10n.promptSaveError), backgroundColor: AppColors.primary),
+          );
+        }
       },
     );
   }
@@ -58,7 +111,7 @@ class _MetabolicSummaryBentoCardState extends State<MetabolicSummaryBentoCard> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final profile = widget.profile;
+    final profile = _currentProfile;
     if (profile == null) {
       return VeCard(
         child: Padding(

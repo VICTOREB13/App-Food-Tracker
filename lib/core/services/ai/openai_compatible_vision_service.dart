@@ -85,9 +85,8 @@ class OpenAiCompatibleVisionService implements IVisionModelProvider {
     return 'm4a';
   }
 
-  String _systemPrompt(String? effectiveMasterPrompt, String? pantryContext, String language) =>
+  String _systemPrompt(String? pantryContext, String language) =>
       GeminiResilienceHelper.buildSystemPrompt(
-        masterPrompt: effectiveMasterPrompt,
         pantryContext: pantryContext,
         language: language,
       );
@@ -148,20 +147,19 @@ class OpenAiCompatibleVisionService implements IVisionModelProvider {
   }) async {
     try {
       final image = await _prepareImageBytes(rawImageBytes, highDetail: highDetail);
-      final effectivePrompt = overrideMasterPrompt ?? masterPrompt;
       final prompt = GeminiResilienceHelper.buildUserPrompt(
         userContext: userContext, dishwareDiameterCm: dishwareDiameterCm,
         dishDepthCm: dishDepthCm, dishShape: dishShape, language: language,
       );
       final cacheKey = AiResponseCache.buildMealKey(
         operation: '${provider.storageValue}_meal_photo', model: _effectiveModel(overrideModel),
-        language: language, masterPrompt: effectivePrompt, pantryContext: pantryContext,
+        language: language, pantryContext: pantryContext,
         userContext: userContext, dishwareDiameterCm: dishwareDiameterCm,
         dishDepthCm: dishDepthCm, dishShape: dishShape, mediaPayloads: [image],
       );
       return await _dispatch(
         operation: 'meal_photo', overrideModel: overrideModel,
-        messages: _buildImageMessages(_systemPrompt(effectivePrompt, pantryContext, language), prompt, [image]),
+        messages: _buildImageMessages(_systemPrompt(pantryContext, language), prompt, [image]),
         maxOutputTokens: maxOutputTokens, cacheKey: cacheKey,
       );
     } catch (e) {
@@ -186,7 +184,7 @@ class OpenAiCompatibleVisionService implements IVisionModelProvider {
       );
       return await _dispatch(
         operation: 'ingredient_substitution', overrideModel: overrideModel,
-        messages: _buildImageMessages(_systemPrompt(masterPrompt, pantryContext, language), prompt, [image]),
+        messages: _buildImageMessages(_systemPrompt(pantryContext, language), prompt, [image]),
         maxOutputTokens: maxOutputTokens,
       );
     } catch (e) {
@@ -203,7 +201,7 @@ class OpenAiCompatibleVisionService implements IVisionModelProvider {
     try {
       final prompt = GeminiResilienceHelper.buildSpeechUserPrompt(userNotes: userNotes, language: language);
       final messages = <Map<String, dynamic>>[
-        {'role': 'system', 'content': _systemPrompt(masterPrompt, pantryContext, language)},
+        {'role': 'system', 'content': _systemPrompt(pantryContext, language)},
         {
           'role': 'user',
           'content': [
@@ -233,12 +231,12 @@ class OpenAiCompatibleVisionService implements IVisionModelProvider {
       final prompt = GeminiResilienceHelper.buildSpeechUserPrompt(userNotes: textPrompt, language: language);
       final cacheKey = AiResponseCache.buildMealKey(
         operation: '${provider.storageValue}_meal_text', model: _effectiveModel(overrideModel),
-        language: language, masterPrompt: masterPrompt, pantryContext: pantryContext, userContext: textPrompt,
+        language: language, pantryContext: pantryContext, userContext: textPrompt,
       );
       return await _dispatch(
         operation: 'meal_text', overrideModel: overrideModel,
         messages: [
-          {'role': 'system', 'content': _systemPrompt(masterPrompt, pantryContext, language)},
+          {'role': 'system', 'content': _systemPrompt(pantryContext, language)},
           {'role': 'user', 'content': prompt},
         ],
         maxOutputTokens: maxOutputTokens, cacheKey: cacheKey,
@@ -268,14 +266,14 @@ class OpenAiCompatibleVisionService implements IVisionModelProvider {
       );
       final cacheKey = AiResponseCache.buildMealKey(
         operation: '${provider.storageValue}_video_frames', model: _effectiveModel(overrideModel),
-        language: language, masterPrompt: masterPrompt, pantryContext: pantryContext,
+        language: language, pantryContext: pantryContext,
         userContext: userNotes, dishwareDiameterCm: dishwareDiameterCm,
         dishDepthCm: dishDepthCm, dishShape: dishShape, mediaPayloads: frames,
       );
       return await _dispatch(
         operation: 'video_frames', overrideModel: overrideModel,
         messages: _buildImageMessages(
-          _systemPrompt(masterPrompt, pantryContext, language),
+          _systemPrompt(pantryContext, language),
           prompt,
           frames,
           labelAngles: true,

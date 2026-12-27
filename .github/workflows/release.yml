@@ -55,7 +55,7 @@ jobs:
     name: Compilar APK Android
     needs: [quality_gate]
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
 
     steps:
       - name: Descargar Código
@@ -403,33 +403,44 @@ jobs:
           echo "VERSION=$VERSION" >> $GITHUB_OUTPUT
           echo "Versión detectada para APK: $VERSION"
 
-      - name: Compilar APK (Fat APK)
+      - name: Compilar APK Universal (Fat APK)
         run: flutter build apk --release --build-name=${{ steps.app_version.outputs.VERSION }} --build-number=${{ github.run_number }} --dart-define=APP_VERSION=${{ steps.app_version.outputs.VERSION }}
 
-      - name: Verificar Firma Criptográfica del APK Compilado
+      - name: Compilar APKs por Arquitectura (--split-per-abi)
+        run: flutter build apk --release --split-per-abi --build-name=${{ steps.app_version.outputs.VERSION }} --build-number=${{ github.run_number }} --dart-define=APP_VERSION=${{ steps.app_version.outputs.VERSION }}
+
+      - name: Verificar Firma Criptográfica de los APKs Compilados
         run: |
           BUILD_TOOLS_DIR=$(find /usr/local/lib/android/sdk/build-tools -maxdepth 1 -mindepth 1 2>/dev/null | sort -V | tail -n 1)
           if [ -z "$BUILD_TOOLS_DIR" ] && [ -n "$ANDROID_SDK_ROOT" ]; then
             BUILD_TOOLS_DIR=$(find "$ANDROID_SDK_ROOT/build-tools" -maxdepth 1 -mindepth 1 2>/dev/null | sort -V | tail -n 1)
           fi
-          if [ -f "$BUILD_TOOLS_DIR/apksigner" ]; then
-            echo "🔍 Verificando certificados del APK con apksigner ($BUILD_TOOLS_DIR/apksigner)..."
-            "$BUILD_TOOLS_DIR/apksigner" verify --print-certs build/app/outputs/flutter-apk/app-release.apk
-          else
-            echo "⚠️ apksigner no localizado, validando existencia del APK"
-            ls -lh build/app/outputs/flutter-apk/app-release.apk
-          fi
+          APKS="app-release.apk app-arm64-v8a-release.apk app-armeabi-v7a-release.apk app-x86_64-release.apk"
+          for apk in $APKS; do
+            full="build/app/outputs/flutter-apk/$apk"
+            test -f "$full"
+            if [ -f "$BUILD_TOOLS_DIR/apksigner" ]; then
+              echo "🔍 Verificando firma de $apk..."
+              "$BUILD_TOOLS_DIR/apksigner" verify --print-certs "$full"
+            else
+              ls -lh "$full"
+            fi
+          done
 
-      - name: Renombrar APK para Release
+      - name: Renombrar APKs para Release
         run: |
           mkdir -p dist
           cp build/app/outputs/flutter-apk/app-release.apk dist/Victor-Engineer-Food-Tracker-Android.apk
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk dist/Victor-Engineer-Food-Tracker-Android-arm64-v8a.apk
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk dist/Victor-Engineer-Food-Tracker-Android-armeabi-v7a.apk
+          cp build/app/outputs/flutter-apk/app-x86_64-release.apk dist/Victor-Engineer-Food-Tracker-Android-x86_64.apk
+          ls -lh dist/*.apk
 
-      - name: Subir Artifact Temporal de Android
+      - name: Subir Artifacts Temporales de Android
         uses: actions/upload-artifact@v4
         with:
-          name: Victor-Engineer-Food-Tracker-Android-APK
-          path: dist/Victor-Engineer-Food-Tracker-Android.apk
+          name: Victor-Engineer-Food-Tracker-Android-APKs
+          path: dist/*.apk
 
   publish_release:
     name: Publicar GitHub Release
@@ -470,30 +481,45 @@ jobs:
           match = re.search(pattern, content)
           body = match.group(1).strip() if match else f"Notas oficiales de la versión {tag}."
 
-          apk = Path("dist/Victor-Engineer-Food-Tracker-Android.apk")
-          sha256 = "N/A"
-          size_mb = "N/A"
-          if apk.exists():
-              h = hashlib.sha256()
-              with open(apk, "rb") as f:
-                  for chunk in iter(lambda: f.read(65536), b""):
-                      h.update(chunk)
-              sha256 = h.hexdigest()
-              size_mb = f"{apk.stat().st_size / (1024 * 1024):.1f} MB"
+          apk_specs = [
+              ("Victor-Engineer-Food-Tracker-Android.apk", "Universal (Recomendado — todos los dispositivos)"),
+              ("Victor-Engineer-Food-Tracker-Android-arm64-v8a.apk", "Solo ARM64 (teléfonos modernos, menor tamaño)"),
+              ("Victor-Engineer-Food-Tracker-Android-armeabi-v7a.apk", "Solo ARMv7 (dispositivos antiguos 32-bit)"),
+              ("Victor-Engineer-Food-Tracker-Android-x86_64.apk", "Solo x86_64 (emuladores / tablets x86)"),
+          ]
+
+          rows = []
+          for fname, desc in apk_specs:
+              apk = Path("dist") / fname
+              sha256 = "N/A"
+              size_mb = "N/A"
+              if apk.exists():
+                  h = hashlib.sha256()
+                  with open(apk, "rb") as f:
+                      for chunk in iter(lambda: f.read(65536), b""):
+                          h.update(chunk)
+                  sha256 = h.hexdigest()
+                  size_mb = f"{apk.stat().st_size / (1024 * 1024):.1f} MB"
+              rows.append(f"| `{fname}` | {desc} | {size_mb} | `{sha256}` |")
+          table_rows = "\n".join(rows)
 
           notes = f"""# {tag}
+
+          > [!IMPORTANT]
+          > **¿Qué APK descargar?** Si **desconoces la arquitectura de tu teléfono**, descarga **ÚNICAMENTE** el archivo universal **`Victor-Engineer-Food-Tracker-Android.apk`**.
+          > Los archivos por arquitectura (`arm64-v8a`, `armeabi-v7a`, `x86_64`) son opcionales para ahorrar espacio y datos móviles si conoces tu CPU.
 
           {body}
 
           <details>
           <summary>Detalles técnicos y verificación SHA-256</summary>
 
-          | Archivo | Tamaño | SHA-256 Checksum |
-          |---|---|---|
-          | `Victor-Engineer-Food-Tracker-Android.apk` | {size_mb} | `{sha256}` |
+          | Archivo | Variante | Tamaño | SHA-256 Checksum |
+          |---|---|---|---|
+          {table_rows}
 
-          > *Para verificar la autenticidad del binario:*
-          > `certutil -hashfile Victor-Engineer-Food-Tracker-Android.apk SHA256` *(Windows)* o `sha256sum Victor-Engineer-Food-Tracker-Android.apk` *(Linux/macOS)*
+          > *Para verificar la autenticidad de cualquier binario:*
+          > `certutil -hashfile <archivo.apk> SHA256` *(Windows)* o `sha256sum <archivo.apk>` *(Linux/macOS)*
 
           </details>
           """

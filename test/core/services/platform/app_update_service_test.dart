@@ -58,6 +58,24 @@ void main() {
       expect(release.apkSizeBytes, isNull);
     });
 
+    test('prefers universal APK over split-ABI APKs when all assets are present', () {
+      final release = GitHubReleaseModel.fromJson(const {
+        'tag_name': 'v1.9.0',
+        'name': 'v1.9.0',
+        'body': 'Split ABI test',
+        'html_url': 'https://github.com/releases/v1.9.0',
+        'published_at': '2026-12-27T12:00:00Z',
+        'assets': [
+          {'name': 'Victor-Engineer-Food-Tracker-Android-arm64-v8a.apk', 'browser_download_url': 'https://example.com/arm64.apk', 'size': 30000000},
+          {'name': 'Victor-Engineer-Food-Tracker-Android-armeabi-v7a.apk', 'browser_download_url': 'https://example.com/armv7.apk', 'size': 28000000},
+          {'name': 'Victor-Engineer-Food-Tracker-Android-x86_64.apk', 'browser_download_url': 'https://example.com/x86_64.apk', 'size': 32000000},
+          {'name': 'Victor-Engineer-Food-Tracker-Android.apk', 'browser_download_url': 'https://example.com/universal.apk', 'size': 82000000},
+        ],
+      });
+      expect(release.apkDownloadUrl, equals('https://example.com/universal.apk'));
+      expect(release.apkSizeBytes, equals(82000000));
+    });
+
     test('serializes to JSON cleanly', () {
       final model = GitHubReleaseModel(
         tagName: 'v1.3.0', title: 'Release 1.3.0', releaseNotes: 'Notas',
