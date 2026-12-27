@@ -1,9 +1,20 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:food_tracker/core/database/daos/database_schema.dart';
+import 'package:food_tracker/core/interfaces/database_service_interface.dart';
 import 'package:food_tracker/features/pantry_inventory/models/pantry_item.dart';
 import 'package:food_tracker/features/food_entry/services/barcode_lookup_service.dart';
 import 'package:food_tracker/core/services/nutrition/open_food_facts_service.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
 import 'package:food_tracker/core/services/nutrition/usda_food_data_service.dart';
+
+class _FakeDatabaseService extends Fake implements IDatabaseService {
+  final Database db;
+  _FakeDatabaseService(this.db);
+
+  @override
+  Future<Database> get database async => db;
+}
 
 class MockSecureStorageService extends Fake implements SecureStorageService {
   String? usdaKey;
@@ -171,6 +182,43 @@ void main() {
 
       expect(result, isNull);
       expect(mockOff.callCount, equals(1));
+    });
+
+    test('Returns local SQLite pantry item without calling USDA or Open Food Facts', () async {
+      sqfliteFfiInit();
+      final db = await databaseFactoryFfiNoIsolate.openDatabase(
+        inMemoryDatabasePath,
+        options: OpenDatabaseOptions(
+          version: 1,
+          singleInstance: false,
+          onCreate: (d, _) => DatabaseSchema.createPantryTable(d),
+        ),
+      );
+      addTearDown(db.close);
+      await db.insert('pantry_items', {
+        'id': 'local-1',
+        'name': 'Leche Almendras Local',
+        'barcode': '7501000123456',
+        'calories': 30.0,
+        'protein': 1.0,
+        'carbs': 2.0,
+        'fat': 2.5,
+      });
+
+      final localService = BarcodeLookupService.custom(
+        secureStorage: mockStorage,
+        usdaService: mockUsda,
+        offService: mockOff,
+        databaseService: _FakeDatabaseService(db),
+      );
+      mockStorage.usdaKey = 'VALID_KEY';
+
+      final result = await localService.lookupBarcodeDetailed('750-1000-123456');
+
+      expect(result?.source, equals(BarcodeSource.local));
+      expect(result?.item.name, equals('Leche Almendras Local'));
+      expect(mockUsda.callCount, equals(0));
+      expect(mockOff.callCount, equals(0));
     });
   });
 }

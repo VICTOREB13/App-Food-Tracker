@@ -6,7 +6,11 @@ import 'package:food_tracker/core/models/usda_food_item.dart';
 import 'package:food_tracker/core/ports/ai_vision_port.dart';
 import 'package:food_tracker/core/ports/database_port.dart';
 import 'package:food_tracker/core/ports/nutrition_catalog_port.dart';
+import 'package:food_tracker/core/ports/secure_storage_port.dart';
 import 'package:food_tracker/core/services/platform/home_widget_service.dart';
+import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
+import 'package:food_tracker/core/utils/streak_calculator.dart';
+import 'package:food_tracker/features/food_entry/services/image_processing_service.dart';
 import 'food_entry.model.dart';
 
 /// State management controller for the Food Entry vertical slice (< 300 LoC budget).
@@ -16,16 +20,19 @@ class FoodEntryController extends ChangeNotifier {
   final IDatabasePort? _dbPort;
   final IAiVisionPort? _aiVision;
   final INutritionCatalogPort? _nutrition;
+  final ISecureStoragePort? _secureStorage;
   final IMealDao _mealDao;
   final IDishwareDao _dishwareDao;
   final IMealTemplateDao _templateDao;
 
   FoodEntryState _state = FoodEntryState.initial;
+  int _mealsRequestId = 0;
 
   FoodEntryController({
     IDatabasePort? databasePort,
     IAiVisionPort? aiVisionPort,
     INutritionCatalogPort? nutritionCatalogPort,
+    ISecureStoragePort? secureStoragePort,
     IMealDao? mealDao,
     IDishwareDao? dishwareDao,
     IMealTemplateDao? mealTemplateDao,
@@ -33,6 +40,7 @@ class FoodEntryController extends ChangeNotifier {
         _aiVision = aiVisionPort ?? (getIt.isRegistered<IAiVisionPort>() ? getIt<IAiVisionPort>() : null),
         _nutrition = nutritionCatalogPort ??
             (getIt.isRegistered<INutritionCatalogPort>() ? getIt<INutritionCatalogPort>() : null),
+        _secureStorage = secureStoragePort,
         _mealDao = mealDao ??
             (databasePort?.mealDao ??
                 (getIt.isRegistered<IMealDao>() ? getIt<IMealDao>() : DatabaseService.instance.mealDao)),
@@ -83,22 +91,31 @@ class FoodEntryController extends ChangeNotifier {
     await loadMeals();
   }
 
-  Future<void> goToPreviousDay() => setSelectedDate(_state.selectedDate.subtract(const Duration(days: 1)));
-  Future<void> goToNextDay() => setSelectedDate(_state.selectedDate.add(const Duration(days: 1)));
+  Future<void> goToPreviousDay() => setSelectedDate(
+        DateTime(_state.selectedDate.year, _state.selectedDate.month, _state.selectedDate.day - 1),
+      );
+  Future<void> goToNextDay() => setSelectedDate(
+        DateTime(_state.selectedDate.year, _state.selectedDate.month, _state.selectedDate.day + 1),
+      );
   Future<void> goToToday() => setSelectedDate(DateTime.now());
 
   Future<void> loadMeals({DateTime? date}) async {
+    final requestId = ++_mealsRequestId;
     final targetDate = date ?? _state.selectedDate;
     _state = _state.copyWith(status: FoodEntryStatus.loading);
     notifyListeners();
     try {
       final loaded = await _mealDao.getMealsForDay(targetDate);
+      if (requestId != _mealsRequestId) return;
       _state = _state.copyWith(status: FoodEntryStatus.idle, meals: loaded, errorMessage: null);
     } catch (e) {
+      if (requestId != _mealsRequestId) return;
       _state = _state.copyWith(status: FoodEntryStatus.error, meals: const [], errorMessage: e.toString());
     } finally {
-      notifyListeners();
-      await syncNativeWidgets();
+      if (requestId == _mealsRequestId) {
+        notifyListeners();
+        await syncNativeWidgets();
+      }
     }
   }
 
@@ -106,7 +123,13 @@ class FoodEntryController extends ChangeNotifier {
   Future<void> addMeal(Meal meal) => saveMeal(meal);
   Future<void> upsertMeal(Meal meal) async { await _mealDao.upsertMeal(meal); await loadMeals(); }
   Future<void> updateMeal(Meal meal) async { await _mealDao.updateMeal(meal); await loadMeals(); }
-  Future<void> deleteMeal(Meal meal) async { await _mealDao.deleteMeal(meal.id); await loadMeals(); }
+  Future<void> deleteMeal(Meal meal) async {
+    await _mealDao.deleteMeal(meal.id);
+    for (final path in meal.allImagePaths) {
+      await ImageProcessingService.instance.deleteMealImage(path);
+    }
+    await loadMeals();
+  }
 
   Future<MealAnalysisResult?> analyzeMealPhoto(
     Uint8List imageBytes, {
@@ -224,12 +247,22 @@ class FoodEntryController extends ChangeNotifier {
       final todayMeals = isToday ? _state.meals : await _mealDao.getMealsForDay(now);
       double cal = 0, p = 0, c = 0, f = 0;
       for (final m in todayMeals) { cal += m.calories; p += m.protein; c += m.carbs; f += m.fat; }
+      final storagePort = _secureStorage ??
+          (getIt.isRegistered<ISecureStoragePort>() ? getIt<ISecureStoragePort>() : null);
+      final goals = storagePort != null
+          ? await storagePort.getDailyGoals()
+          : await SecureStorageService.instance.getDailyGoals();
+      int streak = 0;
+      try {
+        final dates = await _mealDao.getDistinctMealDates();
+        streak = StreakCalculator.calculateStreakFromDates(dates);
+      } catch (_) {}
       await HomeWidgetService.instance.updateFromDailyTotals(
-        consumedCalories: cal, targetCalories: 2000.0,
-        consumedProtein: p, targetProtein: 150.0,
-        consumedCarbs: c, targetCarbs: 200.0,
-        consumedFat: f, targetFat: 65.0,
-        streakCount: 0,
+        consumedCalories: cal, targetCalories: goals.calories,
+        consumedProtein: p, targetProtein: goals.protein,
+        consumedCarbs: c, targetCarbs: goals.carbs,
+        consumedFat: f, targetFat: goals.fat,
+        streakCount: streak,
       );
     } catch (_) {}
   }

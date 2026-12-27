@@ -117,22 +117,20 @@ class _MealDetailViewState extends State<MealDetailView> {
     );
     if (savedPath != null && mounted) {
       setState(() => _imagePath = savedPath);
-      final apiKey = await SecureStorageService.instance.getGeminiApiKey();
-      if (apiKey != null && apiKey.trim().isNotEmpty && mounted) {
-        await _reanalyzeWithAi();
-      }
+      final storage = SecureStorageService.instance;
+      final provider = await storage.getAiInferenceProvider();
+      final apiKey = await storage.getApiKeyForProvider(provider);
+      if (apiKey != null && apiKey.trim().isNotEmpty && mounted) await _reanalyzeWithAi();
     }
   }
 
   Future<void> _reanalyzeWithAi({bool highDetail = false}) async {
-    if (_isSaving || _imagePath == null) {
-      return;
-    }
+    if (_isSaving || _imagePath == null) return;
     setState(() => _isReanalyzing = true);
     _startAnalysisProgress();
     try {
       final analysis = await reanalyzeMealWithAi(
-        context: context, imagePath: _imagePath,
+        context: context, imagePath: _imagePath, extraImagePaths: _extraImagePaths,
         currentDishName: _nameController.text.trim(),
         currentNotes: _notesController.text.trim(), currentItems: _items,
         highDetail: highDetail,
@@ -142,9 +140,7 @@ class _MealDetailViewState extends State<MealDetailView> {
         final l10n = AppLocalizations.of(context);
         setState(() { _analysisProgress = 1.0; _analysisStage = l10n.analysisStageComplete; });
         await Future.delayed(const Duration(milliseconds: 350));
-        if (!mounted) {
-          return;
-        }
+        if (!mounted) return;
         setState(() {
           if (_nameController.text.trim().isEmpty && analysis.dishName.isNotEmpty) {
             _nameController.text = analysis.dishName;
@@ -164,44 +160,29 @@ class _MealDetailViewState extends State<MealDetailView> {
           _reasoning = analysis.reasoning; _decisionGateFailOpen = analysis.decisionGateFailOpen;
           _decisionGateReason = analysis.decisionGateReason;
         });
-        if (_items.isNotEmpty) {
-          _recalculateTotals();
-        }
+        if (_items.isNotEmpty) _recalculateTotals();
       }
     } finally {
       _progressTimer?.cancel();
-      if (mounted) {
-        setState(() {
-          _isReanalyzing = false;
-          _analysisStage = null;
-          _analysisProgress = null;
-        });
-      }
+      if (mounted) setState(() { _isReanalyzing = false; _analysisStage = null; _analysisProgress = null; });
     }
   }
 
   Future<void> _saveMeal() async {
-    if (_isSaving || _isReanalyzing) {
-      return;
-    }
+    if (_isSaving || _isReanalyzing) return;
     final notes = _notesController.text.trim();
     setState(() => _isSaving = true);
     final saved = await saveMealEntry(
       context: context, initialMeal: widget.initialMeal,
       name: _nameController.text.trim(), mealType: _mealType, date: _date,
-      imagePath: _imagePath, calories: _calories, protein: _protein,
-      carbs: _carbs, fat: _fat, notes: notes.isNotEmpty ? notes : null,
-      items: _items, aiBreakdownJson: _aiBreakdownJson,
+      imagePath: _imagePath, extraImagePaths: _extraImagePaths,
+      calories: _calories, protein: _protein, carbs: _carbs, fat: _fat,
+      fiber: _fiber, sodium: _sodium, sugar: _sugar,
+      notes: notes.isNotEmpty ? notes : null, items: _items, aiBreakdownJson: _aiBreakdownJson,
     );
-    if (mounted) {
-      setState(() => _isSaving = false);
-    }
-    if (saved) {
-      unawaited(_flushPendingCorrections());
-    }
-    if (saved && mounted) {
-      Navigator.of(context).pop();
-    }
+    if (mounted) setState(() => _isSaving = false);
+    if (saved) unawaited(_flushPendingCorrections());
+    if (saved && mounted) Navigator.of(context).pop();
   }
 
   Future<void> _deleteMeal() async {
@@ -219,7 +200,7 @@ class _MealDetailViewState extends State<MealDetailView> {
     }
   }
 
-  final List<({String name, double original, double updated})> _pendingCorrections = [];
+  final Map<String, ({String name, double original, double updated})> _pendingCorrections = {};
 
   Future<void> _editItem(FoodItem item) async {
     final edited = await showFoodItemEditorDialog(context, initialItem: item);
@@ -227,15 +208,20 @@ class _MealDetailViewState extends State<MealDetailView> {
       final idx = _items.indexWhere((e) => e.id == item.id);
       if (idx != -1) {
         final original = _items[idx];
+        final prior = _pendingCorrections[item.id];
         setState(() => _items[idx] = edited);
         _recalculateTotals();
-        _pendingCorrections.add((name: edited.name, original: original.estimatedGrams, updated: edited.estimatedGrams));
+        _pendingCorrections[item.id] = (
+          name: edited.name,
+          original: prior?.original ?? original.estimatedGrams,
+          updated: edited.estimatedGrams,
+        );
       }
     }
   }
 
   Future<void> _flushPendingCorrections() async {
-    final pending = List.of(_pendingCorrections);
+    final pending = _pendingCorrections.values.toList();
     _pendingCorrections.clear();
     for (final c in pending) {
       try { await CorrectionMemoryService.instance.recordCorrection(c.name, c.original, c.updated); } catch (_) {}

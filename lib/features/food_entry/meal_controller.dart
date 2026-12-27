@@ -114,8 +114,12 @@ class MealController extends ChangeNotifier {
     _syncNativeWidgets();
   }
 
-  Future<void> goToPreviousDay() => setSelectedDate(selectedDate.subtract(const Duration(days: 1)));
-  Future<void> goToNextDay() => setSelectedDate(selectedDate.add(const Duration(days: 1)));
+  Future<void> goToPreviousDay() => setSelectedDate(
+        DateTime(selectedDate.year, selectedDate.month, selectedDate.day - 1),
+      );
+  Future<void> goToNextDay() => setSelectedDate(
+        DateTime(selectedDate.year, selectedDate.month, selectedDate.day + 1),
+      );
   Future<void> goToToday() => setSelectedDate(DateTime.now());
 
   Future<void> loadMeals() async {
@@ -189,5 +193,12 @@ class MealController extends ChangeNotifier {
         streakCount: _currentStreak,
       );
     } catch (_) {}
+  }
+
+  @override
+  void dispose() {
+    _foodEntry.removeListener(notifyListeners);
+    _biometrics.removeListener(notifyListeners);
+    super.dispose();
   }
 }

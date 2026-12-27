@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:food_tracker/core/adapters/encrypted_storage_adapter.dart';
 import 'package:food_tracker/core/adapters/home_widget_sync_adapter.dart';
@@ -14,6 +15,7 @@ import 'package:food_tracker/core/utils/streak_calculator.dart';
 import 'package:food_tracker/features/biometrics_weight/biometrics_weight.dart';
 import 'package:food_tracker/features/fasting_tracker/fasting_tracker.dart';
 import 'package:food_tracker/features/food_entry/models/meal.dart';
+import 'package:food_tracker/features/food_entry/services/image_processing_service.dart';
 import 'dashboard.model.dart';
 
 /// State management controller for the primary Dashboard view.
@@ -36,6 +38,8 @@ class DashboardController extends ChangeNotifier {
   final FastingTrackerController _fasting;
 
   DashboardState _state;
+  int _mealsRequestId = 0;
+  String? _errorMessage;
 
   DashboardController({
     IDatabaseService? databaseService,
@@ -71,6 +75,8 @@ class DashboardController extends ChangeNotifier {
   int get currentStreak => _state.streakDays;
   double? get currentWeight => _state.currentWeight;
   bool get isLoading => _state.isLoading;
+  String? get errorMessage => _errorMessage;
+  bool get hasError => _errorMessage != null;
   DailyGoals get dailyGoals => _state.goals;
   double get totalCalories => _state.budget.consumedCalories;
   IDatabasePort? get dbPort => _dbPort;
@@ -110,6 +116,7 @@ class DashboardController extends ChangeNotifier {
       _recalculateNutrition();
     } catch (_) {
       _state = _state.copyWith(goals: const DailyGoals());
+      _recalculateNutrition();
     }
     notifyListeners();
     await _syncNativeWidgets();
@@ -123,28 +130,37 @@ class DashboardController extends ChangeNotifier {
     await loadMeals();
   }
 
-  Future<void> goToPreviousDay() =>
-      setSelectedDate(_state.selectedDate.subtract(const Duration(days: 1)));
+  Future<void> goToPreviousDay() => setSelectedDate(
+        DateTime(_state.selectedDate.year, _state.selectedDate.month, _state.selectedDate.day - 1),
+      );
 
-  Future<void> goToNextDay() =>
-      setSelectedDate(_state.selectedDate.add(const Duration(days: 1)));
+  Future<void> goToNextDay() => setSelectedDate(
+        DateTime(_state.selectedDate.year, _state.selectedDate.month, _state.selectedDate.day + 1),
+      );
 
   Future<void> goToToday() => setSelectedDate(DateTime.now());
 
   Future<void> loadMeals() async {
+    final requestId = ++_mealsRequestId;
     _state = _state.copyWith(isLoading: true);
     notifyListeners();
     try {
       final fetchedMeals = await _db.getMealsForDay(_state.selectedDate);
+      if (requestId != _mealsRequestId) return;
+      _errorMessage = null;
       _state = _state.copyWith(meals: fetchedMeals);
       _recalculateNutrition();
       await refreshStreak();
-    } catch (_) {
-      _state = _state.copyWith(meals: const []);
+    } catch (e) {
+      if (requestId != _mealsRequestId) return;
+      _errorMessage = e.toString();
+      debugPrint('DashboardController: error loading meals ($e)');
     } finally {
-      _state = _state.copyWith(isLoading: false);
-      notifyListeners();
-      await _syncNativeWidgets();
+      if (requestId == _mealsRequestId) {
+        _state = _state.copyWith(isLoading: false);
+        notifyListeners();
+        await _syncNativeWidgets();
+      }
     }
   }
 
@@ -201,6 +217,9 @@ class DashboardController extends ChangeNotifier {
 
   Future<void> deleteMeal(Meal meal) async {
     await _db.deleteMeal(meal.id);
+    for (final path in meal.allImagePaths) {
+      await ImageProcessingService.instance.deleteMealImage(path);
+    }
     await loadMeals();
   }
 
@@ -233,16 +252,19 @@ class DashboardController extends ChangeNotifier {
         c += m.carbs;
         f += m.fat;
       }
+      try {
+        await _widgetSync.saveLocaleStrings();
+      } catch (_) {}
       await _widgetSync.saveSummaryData(
         caloriesConsumed: cal.round(),
         caloriesTarget: _state.goals.calories.round(),
-        caloriesLeft: (_state.goals.calories - cal).round(),
+        caloriesLeft: math.max(0, (_state.goals.calories - cal).round()),
         proteinConsumed: p.round(),
-        proteinLeft: (_state.goals.protein - p).round(),
+        proteinLeft: math.max(0, (_state.goals.protein - p).round()),
         carbsConsumed: c.round(),
-        carbsLeft: (_state.goals.carbs - c).round(),
+        carbsLeft: math.max(0, (_state.goals.carbs - c).round()),
         fatConsumed: f.round(),
-        fatLeft: (_state.goals.fat - f).round(),
+        fatLeft: math.max(0, (_state.goals.fat - f).round()),
         streakCount: _state.streakDays,
       );
       await _widgetSync.updateWidgets();

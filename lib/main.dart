@@ -110,15 +110,29 @@ class NutriTrackerApp extends StatefulWidget {
   State<NutriTrackerApp> createState() => _NutriTrackerAppState();
 }
 
-class _NutriTrackerAppState extends State<NutriTrackerApp> {
+class _NutriTrackerAppState extends State<NutriTrackerApp> with WidgetsBindingObserver {
   late bool _hasCompletedOnboarding;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _hasCompletedOnboarding = widget.hasCompletedOnboarding ?? true;
     if (widget.hasCompletedOnboarding == null) {
       _checkOnboardingInBackground();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(AnalysisQueueService.instance.onAppResumed());
     }
   }
 

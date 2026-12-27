@@ -1,20 +1,31 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:food_tracker/core/models/model_sanitizer.dart';
 import 'package:food_tracker/features/pantry_inventory/models/pantry_item.dart';
 
 class OpenFoodFactsService {
   static final OpenFoodFactsService instance = OpenFoodFactsService._();
-  OpenFoodFactsService._();
+  OpenFoodFactsService._() : _client = http.Client();
 
-  final http.Client _client = http.Client();
+  @visibleForTesting
+  OpenFoodFactsService.withClient(http.Client client) : _client = client;
+
+  final http.Client _client;
+
+  static const String _productFieldsParam =
+      'fields=product_name_es,product_name,generic_name_es,generic_name,'
+      'brands,categories,nutriments';
+  static const String _searchFieldsParam =
+      'fields=code,product_name_es,product_name,generic_name_es,generic_name,'
+      'brands,categories,nutriments';
 
   Future<PantryItem?> fetchProductByBarcode(String barcode) async {
     final sanitizedBarcode = barcode.trim();
     if (sanitizedBarcode.isEmpty) return null;
 
     final uri = Uri.parse(
-      'https://world.openfoodfacts.org/api/v2/product/$sanitizedBarcode.json',
+      'https://world.openfoodfacts.org/api/v2/product/$sanitizedBarcode.json?$_productFieldsParam',
     );
 
     try {
@@ -91,7 +102,7 @@ class OpenFoodFactsService {
     if (sanitizedQuery.isEmpty) return const [];
 
     final uri = Uri.parse(
-      'https://world.openfoodfacts.org/cgi/search.pl?search_terms=${Uri.encodeComponent(sanitizedQuery)}&search_simple=1&action=process&json=1&page_size=$pageSize',
+      'https://world.openfoodfacts.org/cgi/search.pl?search_terms=${Uri.encodeComponent(sanitizedQuery)}&search_simple=1&action=process&json=1&page_size=$pageSize&$_searchFieldsParam',
     );
 
     try {
