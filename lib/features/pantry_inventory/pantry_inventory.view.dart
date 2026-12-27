@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -8,7 +9,6 @@ import 'package:food_tracker/core/services/theme/theme_manager.dart';
 import 'package:food_tracker/core/ui/components/confirmation_dialog.dart';
 import 'package:food_tracker/core/ui/components/ve_app_bar.dart';
 import 'package:food_tracker/core/ui/components/ve_card.dart';
-import 'package:food_tracker/features/food_entry/services/image_processing_service.dart';
 import 'package:food_tracker/features/pantry_inventory/widgets/pantry_consumption_dialog.dart';
 import 'package:food_tracker/features/pantry_inventory/widgets/pantry_item_editor_dialog.dart';
 import 'package:food_tracker/features/pantry_inventory/widgets/pantry_item_tile.dart';
@@ -38,13 +38,23 @@ class _PantryInventoryViewState extends State<PantryInventoryView> {
   }
 
   Future<void> _scanLabelWithCamera() async {
-    final picked = await ImagePicker().pickImage(source: ImageSource.camera, maxWidth: 1600, maxHeight: 1600);
+    XFile? picked;
+    try {
+      picked = await ImagePicker().pickImage(
+        source: ImageSource.camera,
+        maxWidth: 1600,
+        maxHeight: 1600,
+        imageQuality: 85,
+      );
+    } catch (e) {
+      debugPrint('[PantryInventoryView] Camera pick failed: $e');
+      return;
+    }
     if (picked == null) return;
     _controller.setScanning(true);
     try {
       final bytes = await File(picked.path).readAsBytes();
-      final compressed = await ImageProcessingService.instance.compressAndResizeAsync(bytes);
-      final scanned = await NutritionLabelScannerService.instance.scanNutritionLabel(imageBytes: compressed);
+      final scanned = await NutritionLabelScannerService.instance.scanNutritionLabel(imageBytes: bytes);
       if (!mounted) return;
       _controller.setScanning(false);
       if (scanned != null) {
@@ -62,6 +72,11 @@ class _PantryInventoryViewState extends State<PantryInventoryView> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(l10n.scanError('$e')), backgroundColor: AppColors.primary),
       );
+    } finally {
+      try {
+        final tempFile = File(picked.path);
+        if (await tempFile.exists()) await tempFile.delete();
+      } catch (_) {}
     }
   }
 

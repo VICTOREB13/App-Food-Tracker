@@ -1,9 +1,55 @@
-import 'dart:typed_data';
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:food_tracker/features/food_entry/services/image_processing_service.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
+
+const double _pickerMaxDimension = 1280;
+const int _pickerImageQuality = 85;
+
+Future<XFile?> _pickSingleSafely(ImagePicker picker, ImageSource source) async {
+  try {
+    return await picker.pickImage(
+      source: source,
+      maxWidth: _pickerMaxDimension,
+      maxHeight: _pickerMaxDimension,
+      imageQuality: _pickerImageQuality,
+    );
+  } catch (e) {
+    debugPrint('[MealImagePicker] pickImage failed ($source): $e');
+    return null;
+  }
+}
+
+Future<List<XFile>> _pickMultiSafely(ImagePicker picker, int limit) async {
+  try {
+    return await picker.pickMultiImage(
+      maxWidth: _pickerMaxDimension,
+      maxHeight: _pickerMaxDimension,
+      imageQuality: _pickerImageQuality,
+      limit: limit,
+    );
+  } catch (e) {
+    debugPrint('[MealImagePicker] pickMultiImage failed: $e');
+    return const [];
+  }
+}
+
+Future<Uint8List?> _readAndDeleteTempFile(XFile file) async {
+  try {
+    return await file.readAsBytes();
+  } catch (e) {
+    debugPrint('[MealImagePicker] Failed to read picked file: $e');
+    return null;
+  } finally {
+    try {
+      final tempFile = File(file.path);
+      if (await tempFile.exists()) await tempFile.delete();
+    } catch (_) {}
+  }
+}
 
 Future<ImageSource?> _showImageSourceSheet(BuildContext context, {bool isMultiAngle = false}) {
   final l10n = AppLocalizations.of(context);
@@ -50,21 +96,18 @@ Future<String?> pickAndSaveMealImage({
   final source = await _showImageSourceSheet(context);
   if (source == null) return null;
 
-  final file = await effectivePicker.pickImage(source: source);
+  final file = await _pickSingleSafely(effectivePicker, source);
   if (file == null) return null;
 
-  final bytes = await file.readAsBytes();
+  final bytes = await _readAndDeleteTempFile(file);
+  if (bytes == null || bytes.isEmpty) return null;
   final compressed = await ImageProcessingService.instance.compressAndResizeAsync(bytes);
-  final savedPath = await ImageProcessingService.instance.saveMealImage(
+  return ImageProcessingService.instance.saveMealImage(
     compressed,
     mealType: mealType,
     date: date,
     mealId: mealId,
   );
-  if (currentPath != null && currentPath != savedPath) {
-    await ImageProcessingService.instance.deleteMealImage(currentPath);
-  }
-  return savedPath;
 }
 
 /// Captures or selects 2-3 meal angles via gallery multi-pick or sequential camera shots.
@@ -80,20 +123,20 @@ Future<List<Uint8List>?> pickMultiAngleMealImages({
   if (source == null || !context.mounted) return null;
 
   if (source == ImageSource.gallery) {
-    final files = await effectivePicker.pickMultiImage(limit: maxAngles);
+    final files = await _pickMultiSafely(effectivePicker, maxAngles);
     if (files.isEmpty) return null;
     final results = <Uint8List>[];
     for (final file in files.take(maxAngles)) {
-      final bytes = await file.readAsBytes();
-      if (bytes.isNotEmpty) results.add(bytes);
+      final bytes = await _readAndDeleteTempFile(file);
+      if (bytes != null && bytes.isNotEmpty) results.add(bytes);
     }
     return results.isEmpty ? null : results;
   }
 
-  final first = await effectivePicker.pickImage(source: ImageSource.camera);
+  final first = await _pickSingleSafely(effectivePicker, ImageSource.camera);
   if (first == null) return null;
-  final firstBytes = await first.readAsBytes();
-  if (firstBytes.isEmpty) return null;
+  final firstBytes = await _readAndDeleteTempFile(first);
+  if (firstBytes == null || firstBytes.isEmpty) return null;
   final photos = <Uint8List>[firstBytes];
 
   while (photos.length < maxAngles) {
@@ -120,10 +163,31 @@ Future<List<Uint8List>?> pickMultiAngleMealImages({
       ),
     );
     if (addMore != true) break;
-    final next = await effectivePicker.pickImage(source: ImageSource.camera);
+    final next = await _pickSingleSafely(effectivePicker, ImageSource.camera);
     if (next == null) break;
-    final nextBytes = await next.readAsBytes();
-    if (nextBytes.isNotEmpty) photos.add(nextBytes);
+    final nextBytes = await _readAndDeleteTempFile(next);
+    if (nextBytes != null && nextBytes.isNotEmpty) photos.add(nextBytes);
   }
   return photos;
+}
+
+/// Recovers camera image bytes when Android recreates the activity mid-capture.
+Future<Uint8List?> recoverLostCameraImageBytes({ImagePicker? picker}) async {
+  try {
+    final response = await (picker ?? ImagePicker()).retrieveLostData();
+    if (response.isEmpty) return null;
+    final files = response.files;
+    final target = response.file ?? (files != null && files.isNotEmpty ? files.first : null);
+    if (target == null) {
+      if (response.exception != null) {
+        debugPrint('[MealImagePicker] Lost camera data exception: ${response.exception}');
+      }
+      return null;
+    }
+    final bytes = await _readAndDeleteTempFile(target);
+    return (bytes == null || bytes.isEmpty) ? null : bytes;
+  } catch (e) {
+    debugPrint('[MealImagePicker] recoverLostCameraImageBytes failed: $e');
+    return null;
+  }
 }
