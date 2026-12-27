@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:food_tracker/core/models/ai_inference_provider.dart';
 import 'package:food_tracker/core/models/daily_goals.dart';
 import 'package:food_tracker/core/models/storage_mode.dart';
@@ -11,8 +12,9 @@ class SecureStorageService {
 
   final FlutterSecureStorage _storage;
   final Duration _timeout;
+  final Future<SharedPreferences> Function() _prefsProvider;
 
-  SecureStorageService._([FlutterSecureStorage? storage, Duration? timeout])
+  SecureStorageService._([FlutterSecureStorage? storage, Duration? timeout, Future<SharedPreferences> Function()? prefsProvider])
       : _storage = storage ??
             const FlutterSecureStorage(
               aOptions: AndroidOptions(resetOnError: true),
@@ -20,7 +22,8 @@ class SecureStorageService {
                 accessibility: KeychainAccessibility.first_unlock_this_device,
               ),
             ),
-        _timeout = timeout ?? const Duration(seconds: 2);
+        _timeout = timeout ?? const Duration(seconds: 2),
+        _prefsProvider = prefsProvider ?? SharedPreferences.getInstance;
 
   @visibleForTesting
   static void setMockInstance(SecureStorageService mockService) {
@@ -36,8 +39,9 @@ class SecureStorageService {
   factory SecureStorageService.withStorage(
     FlutterSecureStorage storage, {
     Duration timeout = const Duration(seconds: 2),
+    Future<SharedPreferences> Function()? prefsProvider,
   }) {
-    return SecureStorageService._(storage, timeout);
+    return SecureStorageService._(storage, timeout, prefsProvider);
   }
 
   // Storage key constants
@@ -51,6 +55,7 @@ class SecureStorageService {
   static const String _masterPromptKey = 'user_master_prompt';
   static const String _dailyGoalsKey = 'daily_goals_json';
   static const String _storageModeKey = 'storage_mode';
+  static const String _storageModeCacheKey = 'storage_mode_cache';
 
   Future<String?> _safeRead(String key) async {
     try {
@@ -195,12 +200,40 @@ class SecureStorageService {
     await _safeWrite(_dailyGoalsKey, raw);
   }
 
+  Future<StorageMode?> _readStorageModeCache() async {
+    try {
+      final cached = (await _prefsProvider()).getString(_storageModeCacheKey);
+      if (cached == 'private') return StorageMode.private;
+      if (cached == 'public') return StorageMode.public;
+    } catch (e) {
+      debugPrint('SecureStorageService: error reading storage mode cache: $e');
+    }
+    return null;
+  }
+
+  Future<void> _writeStorageModeCache(StorageMode mode) async {
+    try {
+      await (await _prefsProvider()).setString(_storageModeCacheKey, mode.name);
+    } catch (e) {
+      debugPrint('SecureStorageService: error writing storage mode cache: $e');
+    }
+  }
+
   // --- Storage Mode (Public vs Private) ---
   Future<StorageMode> getStorageMode() async {
     final raw = await _safeRead(_storageModeKey);
-    return StorageMode.fromString(raw);
+    if (raw == 'private' || raw == 'public') {
+      final mode = StorageMode.fromString(raw);
+      await _writeStorageModeCache(mode);
+      return mode;
+    }
+    final cached = await _readStorageModeCache();
+    if (cached != null) return cached;
+    return StorageMode.public;
   }
 
-  Future<void> setStorageMode(StorageMode mode) =>
-      _safeWrite(_storageModeKey, mode.name);
+  Future<void> setStorageMode(StorageMode mode) async {
+    await _safeWrite(_storageModeKey, mode.name);
+    await _writeStorageModeCache(mode);
+  }
 }

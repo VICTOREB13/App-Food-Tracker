@@ -40,7 +40,7 @@ class ImageProcessingService implements IImageProcessingService {
 
   static const int maxDimension = 768;
   static const int highDetailDimension = 1024;
-  static const int jpegQuality = 85;
+  static const int jpegQuality = 74;
   static int resolveDimension({bool highDetail = false}) =>
       highDetail ? highDetailDimension : maxDimension;
   static const String androidPublicPicturesPath =
@@ -50,71 +50,18 @@ class ImageProcessingService implements IImageProcessingService {
   static RegExp get mealImageFileNamePattern => MealImageFileNamer.mealImageFileNamePattern;
   static String getMealTypeCode(String? mealType) => MealImageFileNamer.getMealTypeCode(mealType);
   static String getMealTypeFromCode(String code) => MealImageFileNamer.getMealTypeFromCode(code);
-  static String inferMealTypeByTime([DateTime? time]) =>
-      MealImageFileNamer.inferMealTypeByTime(time);
-  static String normalizeFilePath(String pathOrUri) =>
-      MealImageFileNamer.normalizeFilePath(pathOrUri);
-  static MealImageFileInfo? parseMealImageFileName(String path) =>
-      MealImageFileNamer.parseMealImageFileName(path);
+  static String inferMealTypeByTime([DateTime? time]) => MealImageFileNamer.inferMealTypeByTime(time);
+  static String normalizeFilePath(String pathOrUri) => MealImageFileNamer.normalizeFilePath(pathOrUri);
+  static MealImageFileInfo? parseMealImageFileName(String path) => MealImageFileNamer.parseMealImageFileName(path);
   static bool isMealImageFileName(String path) => MealImageFileNamer.isMealImageFileName(path);
-  static Future<int> getNextMealImageIndex({
-    required Directory directory,
-    required String year,
-    required String month,
-    required String day,
-    required String typeCode,
-  }) =>
-      MealImageFileNamer.getNextMealImageIndex(
-        directory: directory,
-        year: year,
-        month: month,
-        day: day,
-        typeCode: typeCode,
-      );
-  static Future<String> generateMealImageFileName({
-    DateTime? date,
-    String? mealType,
-    Directory? directory,
-    int? explicitIndex,
-  }) =>
-      MealImageFileNamer.generateMealImageFileName(
-        date: date,
-        mealType: mealType,
-        directory: directory,
-        explicitIndex: explicitIndex,
-      );
-  static List<MealImageFileInfo> filterMealImages(
-    List<String> filePaths, {
-    DateTime? date,
-    int? year,
-    int? month,
-    int? day,
-    String? mealType,
-  }) =>
-      MealImageFileNamer.filterMealImages(
-        filePaths,
-        date: date,
-        year: year,
-        month: month,
-        day: day,
-        mealType: mealType,
-      );
-  static Future<List<MealImageFileInfo>> listMealImages({
-    required Directory directory,
-    DateTime? date,
-    int? year,
-    int? month,
-    int? day,
-    String? mealType,
-  }) =>
-      MealImageFileNamer.listMealImages(
-        directory: directory,
-        date: date,
-        year: year,
-        month: month,
-        day: day,
-        mealType: mealType,
-      );
+  static Future<int> getNextMealImageIndex({required Directory directory, required String year, required String month, required String day, required String typeCode}) =>
+      MealImageFileNamer.getNextMealImageIndex(directory: directory, year: year, month: month, day: day, typeCode: typeCode);
+  static Future<String> generateMealImageFileName({DateTime? date, String? mealType, Directory? directory, int? explicitIndex}) =>
+      MealImageFileNamer.generateMealImageFileName(date: date, mealType: mealType, directory: directory, explicitIndex: explicitIndex);
+  static List<MealImageFileInfo> filterMealImages(List<String> filePaths, {DateTime? date, int? year, int? month, int? day, String? mealType}) =>
+      MealImageFileNamer.filterMealImages(filePaths, date: date, year: year, month: month, day: day, mealType: mealType);
+  static Future<List<MealImageFileInfo>> listMealImages({required Directory directory, DateTime? date, int? year, int? month, int? day, String? mealType}) =>
+      MealImageFileNamer.listMealImages(directory: directory, date: date, year: year, month: month, day: day, mealType: mealType);
 
   @override
   Uint8List compressAndResize(
@@ -178,8 +125,7 @@ class ImageProcessingService implements IImageProcessingService {
     Directory? customDirectory,
   }) async {
     final effectiveDate = date ?? DateTime.now();
-    final effectiveMealType =
-        mealType ?? mealId ?? MealImageFileNamer.inferMealTypeByTime(effectiveDate);
+    final effectiveMealType = mealType ?? MealImageFileNamer.inferMealTypeByTime(effectiveDate);
     final typeCode = MealImageFileNamer.getMealTypeCode(effectiveMealType);
 
     final storageMode = await SecureStorageService.instance.getStorageMode();
@@ -201,16 +147,24 @@ class ImageProcessingService implements IImageProcessingService {
 
     int deletedCount = 0;
     for (final meal in meals) {
+      var allCleared = true;
       for (final path in meal.allImagePaths) {
+        final normalized = MealImageFileNamer.normalizeFilePath(path);
+        if (normalized.trim().isEmpty) continue;
         try {
-          final file = File(MealImageFileNamer.normalizeFilePath(path));
-          if (await file.exists()) {
-            await file.delete();
+          final deleted = await MealImageStorageResolver.deleteImageViaMediaStore(normalized);
+          if (deleted) {
             deletedCount++;
+          } else if (await File(normalized).exists()) {
+            allCleared = false;
+            debugPrint('[ImageProcessingService] pruneOldMealPhotos failed to delete: $normalized');
           }
-        } catch (_) {}
+        } catch (e) {
+          allCleared = false;
+          debugPrint('[ImageProcessingService] pruneOldMealPhotos error deleting $normalized: $e');
+        }
       }
-      await _db.clearMealImagePath(meal.id);
+      if (allCleared) await _db.clearMealImagePath(meal.id);
     }
     return deletedCount;
   }
@@ -219,9 +173,10 @@ class ImageProcessingService implements IImageProcessingService {
   Future<void> deleteMealImage(String? filePath) async {
     if (filePath == null || filePath.trim().isEmpty) return;
     try {
-      final file = File(MealImageFileNamer.normalizeFilePath(filePath));
-      if (await file.exists()) await file.delete();
-    } catch (_) {}
+      await MealImageStorageResolver.deleteImageViaMediaStore(MealImageFileNamer.normalizeFilePath(filePath));
+    } catch (e) {
+      debugPrint('[ImageProcessingService] deleteMealImage failed: $e');
+    }
   }
 
   @override
