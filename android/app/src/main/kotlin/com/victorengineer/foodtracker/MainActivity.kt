@@ -15,6 +15,10 @@ open class MainActivity: FlutterActivity() {
     private val installerChannelName = "com.victorengineer.foodtracker/app_installer"
     private var voiceRecorderChannel: MethodChannel? = null
     private var voiceRecorderHandler: VoiceRecorderHandler? = null
+    private var mediaStoreChannel: MethodChannel? = null
+    private var mediaStoreHandler: MediaStoreHandler? = null
+    private var backgroundAnalysisChannel: MethodChannel? = null
+    private var backgroundAnalysisHandler: BackgroundAnalysisHandler? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -28,6 +32,26 @@ open class MainActivity: FlutterActivity() {
             VoiceRecorderHandler.CHANNEL_NAME
         ).also { channel ->
             channel.setMethodCallHandler(handler)
+        }
+
+        releaseMediaStoreHandler()
+        val storeHandler = MediaStoreHandler(this)
+        mediaStoreHandler = storeHandler
+        mediaStoreChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            MediaStoreHandler.CHANNEL_NAME
+        ).also { channel ->
+            channel.setMethodCallHandler(storeHandler)
+        }
+
+        releaseBackgroundAnalysisHandler()
+        val bgHandler = BackgroundAnalysisHandler(this)
+        backgroundAnalysisHandler = bgHandler
+        backgroundAnalysisChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            BackgroundAnalysisHandler.CHANNEL_NAME
+        ).also { channel ->
+            channel.setMethodCallHandler(bgHandler)
         }
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, installerChannelName)
@@ -168,11 +192,33 @@ open class MainActivity: FlutterActivity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
     }
 
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        releaseMediaStoreHandler()
+        releaseBackgroundAnalysisHandler()
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+
     override fun onDestroy() {
         voiceRecorderChannel?.setMethodCallHandler(null)
         voiceRecorderChannel = null
         voiceRecorderHandler?.dispose()
         voiceRecorderHandler = null
+        releaseMediaStoreHandler()
+        releaseBackgroundAnalysisHandler()
         super.onDestroy()
+    }
+
+    private fun releaseMediaStoreHandler() {
+        mediaStoreChannel?.setMethodCallHandler(null)
+        mediaStoreChannel = null
+        mediaStoreHandler?.dispose()
+        mediaStoreHandler = null
+    }
+
+    private fun releaseBackgroundAnalysisHandler() {
+        backgroundAnalysisChannel?.setMethodCallHandler(null)
+        backgroundAnalysisChannel = null
+        backgroundAnalysisHandler?.dispose()
+        backgroundAnalysisHandler = null
     }
 }

@@ -13,6 +13,7 @@ import 'package:food_tracker/core/models/analysis_task.dart';
 import 'package:food_tracker/core/services/ai/ai_error_mapper.dart';
 import 'package:food_tracker/core/services/ai/decision_gate_reason.dart';
 import 'package:food_tracker/core/services/ai/decision_gate_service.dart';
+import 'package:food_tracker/core/services/platform/background_analysis_service.dart';
 import 'package:food_tracker/core/services/platform/notification_service.dart';
 import 'package:food_tracker/features/food_entry/services/analysis_provider_helper.dart';
 import 'package:food_tracker/features/food_entry/services/analysis_queue_context_helper.dart';
@@ -31,6 +32,7 @@ class AnalysisQueueService extends ChangeNotifier {
 
   final List<AnalysisTask> _tasks = [];
   bool _isWorkerRunning = false;
+  String? _lastFgStage;
 
   List<AnalysisTask> get tasks => List.unmodifiable(_tasks);
   List<AnalysisTask> get activeTasks => _tasks.where((t) => t.isPending).toList();
@@ -92,6 +94,9 @@ class AnalysisQueueService extends ChangeNotifier {
 
   Future<void> _runWorkerLoop() async {
     _isWorkerRunning = true;
+    final initL10n = AnalysisQueueContextHelper.currentL10n();
+    _lastFgStage = initL10n.queueQueued;
+    await BackgroundAnalysisService.instance.start(title: initL10n.appTitle, text: initL10n.queueQueued);
     try {
       while (true) {
         final pending = _tasks.cast<AnalysisTask?>().lastWhere((t) => t != null && t.status == AnalysisStatus.queued, orElse: () => null);
@@ -99,12 +104,18 @@ class AnalysisQueueService extends ChangeNotifier {
         await _processTask(pending);
       }
     } finally {
-      _isWorkerRunning = false;
+      await BackgroundAnalysisService.instance.stop();
+      _isWorkerRunning = false; _lastFgStage = null;
+      if (_tasks.any((t) => t.status == AnalysisStatus.queued)) _triggerWorker();
     }
   }
 
   Future<void> _updateProgress(AnalysisTask task, double progress, String stage) async {
     task.progress = progress; task.stage = stage; notifyListeners(); await _persistTaskToDb(task);
+    if (_isWorkerRunning && stage != _lastFgStage) {
+      _lastFgStage = stage;
+      unawaited(BackgroundAnalysisService.instance.update(title: AnalysisQueueContextHelper.currentL10n().appTitle, text: stage));
+    }
   }
 
   Future<void> _refreshControllers() async {
@@ -192,7 +203,7 @@ class AnalysisQueueService extends ChangeNotifier {
       task.rawImageBytes = null; task.extraFrameBytes = null;
       task.status = AnalysisStatus.failed;
       task.errorCode = DecisionGateReason.classifyError(e);
-      task.error = AiErrorMapper.userFriendlyErrorMessage(e, providerName: activeProvider.displayName);
+      task.error = AiErrorMapper.userFriendlyErrorMessage(e, providerName: activeProvider.displayName, language: l10n.localeName);
       await _updateProgress(task, task.progress, l10n.queueFailed);
       await NotificationService.instance.showMealAnalysisFailed(error: task.error ?? l10n.queueUnknownError);
       await _refreshControllers();

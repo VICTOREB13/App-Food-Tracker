@@ -202,6 +202,10 @@ jobs:
               'android.permission.READ_EXTERNAL_STORAGE',
               'android.permission.WRITE_EXTERNAL_STORAGE',
               'android.permission.READ_MEDIA_IMAGES',
+              'android.permission.FOREGROUND_SERVICE',
+              'android.permission.FOREGROUND_SERVICE_DATA_SYNC',
+              'android.permission.WAKE_LOCK',
+              'android.permission.ACCESS_NETWORK_STATE',
           ]
 
           existing_perms = set()
@@ -213,7 +217,7 @@ jobs:
           for req in required_permissions:
               if req not in existing_perms:
                   elem = ET.Element('uses-permission', {f'{android_ns}name': req})
-                  if req == 'android.permission.WRITE_EXTERNAL_STORAGE':
+                  if req in ('android.permission.READ_EXTERNAL_STORAGE', 'android.permission.WRITE_EXTERNAL_STORAGE'):
                       elem.set(f'{android_ns}maxSdkVersion', '32')
                   root.insert(0, elem)
 
