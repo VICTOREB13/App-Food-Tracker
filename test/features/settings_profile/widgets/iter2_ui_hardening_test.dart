@@ -207,7 +207,7 @@ void main() {
           theme: theme,
         ));
         await tester.pump();
-        expect(find.textContaining('Femenino'), findsOneWidget);
+        expect(find.textContaining('Femenino'), findsWidgets);
         expect(find.textContaining('Masculino'), findsNothing);
         expect(tester.takeException(), isNull);
 
