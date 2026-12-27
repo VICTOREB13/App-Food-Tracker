@@ -96,7 +96,7 @@ STRICT CAUSAL PIPELINE - DECOUPLED REASONING PIPELINE in strict JSON format:
 3. "porcentaje_certeza": Integer 0-100 (visibility, sharpness, occlusion).
 4. "margen_error_kcal": Integer (+/- kcal).
 5. "items": Mandatory itemized breakdown of EVERY food in 'items' (FORBIDDEN to use generic 200g).
-For each item in "items" report: alimento, gramos_estimados, calorias, proteinas_g, carbohidratos_g, grasas_g, fibra_g, sodio_mg, and azucar_g.
+For each item in "items" report: alimento, gramos_estimados, calorias, proteinas_g, carbohidratos_g, grasas_g, fibra_g, sodio_mg, azucar_g.
 Nutritional totals are derived and computed client-side from these items.
 Mandatory volumetric rules:
 - Closed fist ~ 1 cup volume (~140-180g cooked rice, ~130-160g cooked legumes).

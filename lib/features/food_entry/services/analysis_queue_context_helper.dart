@@ -52,23 +52,35 @@ class AnalysisQueueContextHelper {
     return (bytes: extraBytes, paths: loadedPaths);
   }
 
-  /// Appends persisted portion correction references when available without throwing.
+  /// Appends persisted portion correction references and optional height-only
+  /// anatomical scale cues (never caloric/macro goals) without throwing.
   static Future<String?> appendCorrectionContext(
     String? userContext, {
     required String language,
   }) async {
+    final parts = <String>[];
+    if (userContext != null && userContext.trim().isNotEmpty) {
+      parts.add(userContext.trim());
+    }
+    try {
+      final profile = await DatabaseService.instance.getUserProfile();
+      if (profile != null && profile.height >= 120 && profile.height <= 230) {
+        final h = profile.height.toStringAsFixed(0);
+        final palm = (profile.height * 0.047).toStringAsFixed(1);
+        final fist = (profile.height * 0.045).toStringAsFixed(1);
+        final isEn = language.toLowerCase().startsWith('en');
+        parts.add(isEn
+            ? 'Optional physical scale reference (no caloric goals): diner height $h cm (palm width ~$palm cm, fist ~$fist cm). Use only if a hand appears holding or next to the food.'
+            : 'Referencia física opcional de escala (sin metas calóricas): estatura $h cm (palma ~$palm cm, puño ~$fist cm). Úsala solo si aparece una mano sosteniendo o junto al plato.');
+      }
+    } catch (_) {}
     try {
       final corrCtx = await CorrectionMemoryService.instance.buildPromptContext(
         language: language,
       );
-      if (corrCtx.isEmpty) return userContext;
-      if (userContext != null && userContext.trim().isNotEmpty) {
-        return '$userContext\n\n$corrCtx';
-      }
-      return corrCtx;
-    } catch (_) {
-      return userContext;
-    }
+      if (corrCtx.isNotEmpty) parts.add(corrCtx);
+    } catch (_) {}
+    return parts.isEmpty ? userContext : parts.join('\n\n');
   }
 
   /// Loads default dishware geometry and relevance-ranked pantry context safely.

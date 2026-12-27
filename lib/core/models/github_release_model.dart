@@ -53,20 +53,33 @@ class GitHubReleaseModel {
 
     String? apkUrl;
     int? apkSize;
+    String? fallbackApkUrl;
+    int? fallbackApkSize;
 
     final assets = json['assets'];
     if (assets is List) {
       for (final asset in assets) {
         if (asset is Map<String, dynamic>) {
           final assetName = (asset['name'] as String?)?.toLowerCase() ?? '';
-          if (assetName.endsWith('.apk')) {
-            apkUrl = asset['browser_download_url'] as String?;
-            apkSize = asset['size'] as int?;
+          if (!assetName.endsWith('.apk')) continue;
+          final url = asset['browser_download_url'] as String?;
+          final size = asset['size'] as int?;
+          final isSplitAbi = assetName.contains('arm64-v8a') ||
+              assetName.contains('armeabi-v7a') ||
+              assetName.contains('x86_64') ||
+              assetName.contains('split');
+          if (!isSplitAbi) {
+            apkUrl = url;
+            apkSize = size;
             break;
           }
+          fallbackApkUrl ??= url;
+          fallbackApkSize ??= size;
         }
       }
     }
+    apkUrl ??= fallbackApkUrl;
+    apkSize ??= fallbackApkSize;
 
     return GitHubReleaseModel(
       tagName: rawTag,
