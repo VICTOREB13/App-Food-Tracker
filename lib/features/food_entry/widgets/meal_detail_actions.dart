@@ -1,15 +1,17 @@
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
-import 'package:food_tracker/features/food_entry/food_entry.dart';
-import 'package:food_tracker/core/services/ai/gemini_vision_service.dart';
-import 'package:food_tracker/features/food_entry/services/image_processing_service.dart';
 import 'package:food_tracker/core/database/database_service.dart';
+import 'package:food_tracker/core/interfaces/vision_model_provider_interface.dart';
+import 'package:food_tracker/core/models/ai_inference_provider.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
+import 'package:food_tracker/core/ui/components/confirmation_dialog.dart';
+import 'package:food_tracker/features/food_entry/food_entry.dart';
+import 'package:food_tracker/features/food_entry/services/analysis_provider_helper.dart';
+import 'package:food_tracker/features/food_entry/widgets/meal_detail_image_helper.dart';
 import 'package:food_tracker/features/settings_profile/settings_profile.controller.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
-import 'package:food_tracker/core/ui/components/confirmation_dialog.dart';
 
 Future<bool> confirmAndDeleteMeal(BuildContext context, Meal meal) async {
   final l10n = AppLocalizations.of(context);
@@ -20,7 +22,6 @@ Future<bool> confirmAndDeleteMeal(BuildContext context, Meal meal) async {
     confirmLabel: l10n.delete,
     isDestructive: true,
   );
-
   if (confirmed != true) return false;
   try {
     await MealController.instance.deleteMeal(meal);
@@ -45,10 +46,14 @@ Future<bool> saveMealEntry({
   required String mealType,
   required DateTime date,
   required String? imagePath,
+  List<String>? extraImagePaths,
   required double calories,
   required double protein,
   required double carbs,
   required double fat,
+  double? fiber,
+  double? sodium,
+  double? sugar,
   required String? notes,
   required List<FoodItem> items,
   String? aiBreakdownJson,
@@ -61,31 +66,29 @@ Future<bool> saveMealEntry({
     return false;
   }
 
-  try {
-    String? effectiveImagePath = imagePath;
-    if (effectiveImagePath != null && effectiveImagePath.trim().isNotEmpty) {
-      final bool mealTypeChanged = initialMeal == null || initialMeal.mealType != mealType;
-      if (mealTypeChanged) {
-        try {
-          effectiveImagePath = await ImageProcessingService.instance.renameMealImage(
-            currentPath: effectiveImagePath,
-            newMealType: mealType,
-            date: date,
-          );
-        } catch (_) {}
-      }
-    }
+  final renameResult = await MealDetailImageHelper.renameIfMealTypeChanged(
+    initialMeal: initialMeal,
+    mealType: mealType,
+    date: date,
+    imagePath: imagePath,
+    extraImagePaths: extraImagePaths ?? initialMeal?.extraImagePaths ?? const [],
+  );
 
+  try {
     final effectiveJson = aiBreakdownJson ?? initialMeal?.aiBreakdownJson;
     final baseMeal = (initialMeal ?? Meal(name: name, mealType: mealType, date: date)).copyWith(
       name: name,
       mealType: mealType,
       date: date,
-      imagePath: effectiveImagePath,
+      imagePath: renameResult.primaryPath,
+      extraImagePaths: renameResult.extraPaths,
       calories: calories,
       protein: protein,
       carbs: carbs,
       fat: fat,
+      fiber: fiber ?? 0.0,
+      sodium: sodium ?? 0.0,
+      sugar: sugar ?? 0.0,
       notes: notes,
       aiBreakdownJson: effectiveJson,
     );
@@ -94,8 +97,14 @@ Future<bool> saveMealEntry({
         ? baseMeal.recalculateFromItems(items)
         : baseMeal.copyWith(aiBreakdownJson: null);
     await MealController.instance.upsertMeal(updated);
+    await MealDetailImageHelper.deleteReplacedImages(
+      initialMeal: initialMeal,
+      activePaths: updated.allImagePaths.toSet(),
+      renamedPairs: renameResult.renamedPairs,
+    );
     return true;
   } catch (e) {
+    await MealDetailImageHelper.rollbackRenames(renameResult.renamedPairs);
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -111,6 +120,7 @@ Future<bool> saveMealEntry({
 Future<MealAnalysisResult?> reanalyzeMealWithAi({
   required BuildContext context,
   required String? imagePath,
+  List<String> extraImagePaths = const [],
   required String currentDishName,
   required String currentNotes,
   required List<FoodItem> currentItems,
@@ -120,7 +130,7 @@ Future<MealAnalysisResult?> reanalyzeMealWithAi({
   String? pantryContext,
   String? language,
   bool highDetail = false,
-  GeminiVisionService? visionServiceOverride,
+  IVisionModelProvider? visionServiceOverride,
   Future<Uint8List> Function(String path)? fileBytesReader,
 }) async {
   if (imagePath == null) return null;
@@ -140,30 +150,27 @@ Future<MealAnalysisResult?> reanalyzeMealWithAi({
   }
 
   final storage = SecureStorageService.instance;
-  final apiKey = await storage.getGeminiApiKey();
+  final activeProvider = await storage.getAiInferenceProvider();
+  final apiKey = await storage.getApiKeyForProvider(activeProvider);
   if (apiKey == null || apiKey.trim().isEmpty) {
     if (context.mounted) {
+      final isEn = effectiveLanguage.toLowerCase().startsWith('en');
+      final missingMsg = activeProvider == AiInferenceProvider.gemini
+          ? l10n.configureGeminiKeyInProfile
+          : (isEn
+              ? 'Configure your ${activeProvider.displayName} API key in Settings.'
+              : 'Configura tu API Key de ${activeProvider.displayName} en Ajustes.');
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(l10n.configureGeminiKeyInProfile),
-          backgroundColor: AppColors.primary,
-        ),
+        SnackBar(content: Text(missingMsg), backgroundColor: AppColors.primary),
       );
     }
     return null;
   }
 
   try {
-    final selectedModel = await storage.getSelectedGeminiModel();
-    final masterPrompt = await storage.getMasterPrompt();
-    final thinkingLevel = await storage.getThinkingLevel();
-    final maxOutputTokens = await storage.getMaxOutputTokens();
-    final gemini = visionServiceOverride ??
-        GeminiVisionService(
-          apiKey: apiKey,
-          modelName: selectedModel ?? GeminiVisionService.defaultModel,
-          masterPrompt: masterPrompt,
-        );
+    final config = await AnalysisProviderHelper.resolve(storage: storage);
+    final visionProvider = visionServiceOverride ??
+        AnalysisProviderHelper.buildProvider(config: config);
 
     double? diameter = dishwareDiameterCm;
     double? depth = dishDepthCm;
@@ -184,50 +191,56 @@ Future<MealAnalysisResult?> reanalyzeMealWithAi({
     final effectivePantry = (pantryCtx != null && pantryCtx.trim().isNotEmpty) ? pantryCtx : null;
 
     final bytes = fileBytesReader != null ? await fileBytesReader(imagePath) : await file.readAsBytes();
+    final extraBytes = await MealDetailImageHelper.readExtraFrames(
+      extraImagePaths,
+      fileBytesReader: fileBytesReader,
+    );
     final itemsSummary = currentItems.isNotEmpty
         ? currentItems.map((e) => '${e.name}: ${e.estimatedGrams.toStringAsFixed(0)}g').join(', ')
         : 'sin ingredientes';
 
-    final String? userContext;
-    if (currentDishName.isEmpty && currentItems.isEmpty) {
-      userContext = currentNotes.isNotEmpty
-          ? 'Notas/Indicaciones del comensal: "$currentNotes"'
-          : null;
-    } else {
-      userContext = 'El comensal corrigió ingredientes del plato: '
-          'Plato: "$currentDishName", Notas/Indicaciones: "$currentNotes", Ingredientes actuales: $itemsSummary. '
-          'Desglosa CADA ingrediente de forma independiente con sus gramos y macronutrientes reales ajustados a las indicaciones del comensal. PROHIBIDO unificar todo en un solo ingrediente o usar 200g genéricos.';
-    }
+    final String? userContext = (currentDishName.isEmpty && currentItems.isEmpty)
+        ? (currentNotes.isNotEmpty ? 'Notas/Indicaciones del comensal: "$currentNotes"' : null)
+        : 'El comensal corrigió ingredientes del plato: '
+            'Plato: "$currentDishName", Notas/Indicaciones: "$currentNotes", Ingredientes actuales: $itemsSummary. '
+            'Desglosa CADA ingrediente de forma independiente con sus gramos y macronutrientes reales ajustados a las indicaciones del comensal. PROHIBIDO unificar todo en un solo ingrediente o usar 200g genéricos.';
 
-    final analysis = await gemini.analyzeMealPhoto(
-      rawImageBytes: bytes,
-      userContext: userContext,
-      dishwareDiameterCm: diameter,
-      dishDepthCm: depth,
-      dishShape: shape,
-      pantryContext: effectivePantry,
-      thinkingLevel: thinkingLevel,
-      maxOutputTokens: maxOutputTokens,
-      language: effectiveLanguage,
-      highDetail: highDetail,
-    );
+    final analysis = extraBytes.isNotEmpty
+        ? await visionProvider.analyzeVideoFramesMeal(
+            frameBytesList: [bytes, ...extraBytes],
+            userNotes: userContext,
+            dishwareDiameterCm: diameter,
+            dishDepthCm: depth,
+            dishShape: shape,
+            pantryContext: effectivePantry,
+            thinkingLevel: config.thinkingLevel,
+            maxOutputTokens: config.maxOutputTokens,
+            language: effectiveLanguage,
+            highDetail: highDetail,
+          )
+        : await visionProvider.analyzeMealPhoto(
+            rawImageBytes: bytes,
+            userContext: userContext,
+            dishwareDiameterCm: diameter,
+            dishDepthCm: depth,
+            dishShape: shape,
+            pantryContext: effectivePantry,
+            thinkingLevel: config.thinkingLevel,
+            maxOutputTokens: config.maxOutputTokens,
+            language: effectiveLanguage,
+            highDetail: highDetail,
+          );
 
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(l10n.mealReanalyzedSuccess),
-          backgroundColor: AppColors.success,
-        ),
+        SnackBar(content: Text(l10n.mealReanalyzedSuccess), backgroundColor: AppColors.success),
       );
     }
     return analysis;
   } catch (e) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(l10n.reanalyzeMealError('$e')),
-          backgroundColor: AppColors.primary,
-        ),
+        SnackBar(content: Text(l10n.reanalyzeMealError('$e')), backgroundColor: AppColors.primary),
       );
     }
     return null;

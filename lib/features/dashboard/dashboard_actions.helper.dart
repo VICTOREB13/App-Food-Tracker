@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:food_tracker/core/constants/app_constants.dart';
@@ -73,12 +74,34 @@ abstract final class DashboardActionsHelper {
 
   static Future<void> handleAiPhotoScan(BuildContext context, DashboardController controller, [ImageSource source = ImageSource.camera]) async {
     if (!await _ensureApiKeyOrPrompt(context)) return;
-    final file = await ImagePicker().pickImage(source: source);
-    if (file == null || !context.mounted) return;
-    final bytes = await file.readAsBytes();
-    if (!context.mounted) return;
-    await AnalysisQueueService.instance.enqueueMealAnalysis(rawImageBytes: bytes, mealType: ImageProcessingService.inferMealTypeByTime(), date: controller.selectedDate);
-    if (context.mounted) _showSnack(context, AppLocalizations.of(context).analyzingMealBackground, bg: AppColors.primary, seconds: 3);
+    XFile? file;
+    try {
+      file = await ImagePicker().pickImage(
+        source: source,
+        maxWidth: 1280,
+        maxHeight: 1280,
+        imageQuality: 85,
+      );
+      if (file == null || !context.mounted) return;
+      final bytes = await file.readAsBytes();
+      if (!context.mounted) return;
+      await AnalysisQueueService.instance.enqueueMealAnalysis(
+        rawImageBytes: bytes,
+        mealType: ImageProcessingService.inferMealTypeByTime(),
+        date: controller.selectedDate,
+      );
+      if (context.mounted) _showSnack(context, AppLocalizations.of(context).analyzingMealBackground, bg: AppColors.primary, seconds: 3);
+    } catch (e) {
+      if (context.mounted) _showSnack(context, AppLocalizations.of(context).genericError('$e'), bg: AppColors.primary);
+    } finally {
+      final tempPath = file?.path;
+      if (tempPath != null && tempPath.isNotEmpty) {
+        try {
+          final tempFile = File(tempPath);
+          if (await tempFile.exists()) await tempFile.delete();
+        } catch (_) {}
+      }
+    }
   }
 
   static Future<void> handleMultiAngleScan(BuildContext context, DashboardController controller) async {

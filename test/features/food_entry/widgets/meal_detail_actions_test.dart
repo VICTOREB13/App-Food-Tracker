@@ -8,11 +8,15 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:food_tracker/core/database/daos/database_schema.dart';
 import 'package:food_tracker/core/database/database_service.dart';
 import 'package:food_tracker/core/interfaces/decision_gate_service_interface.dart';
-import 'package:food_tracker/core/services/ai/gemini_vision_service.dart';
+import 'package:food_tracker/core/interfaces/vision_model_provider_interface.dart';
+import 'package:food_tracker/core/models/ai_inference_provider.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
+import 'package:food_tracker/features/food_entry/meal_controller.dart';
 import 'package:food_tracker/features/food_entry/models/calibrated_dishware.dart';
 import 'package:food_tracker/features/food_entry/models/food_item.dart';
+import 'package:food_tracker/features/food_entry/models/meal.dart';
 import 'package:food_tracker/features/food_entry/models/meal_analysis_result.dart';
+import 'package:food_tracker/features/food_entry/services/image_processing_service.dart';
 import 'package:food_tracker/features/food_entry/widgets/meal_detail_actions.dart';
 import 'package:food_tracker/features/settings_profile/settings_profile.controller.dart';
 
@@ -51,11 +55,13 @@ class _FakeStorage extends Fake implements FlutterSecureStorage {
   }) async {}
 }
 
-class _FakeVision extends Fake implements GeminiVisionService {
+class _FakeVision extends Fake implements IVisionModelProvider {
   double? diameter, depth;
   String? shape, pantry, language, thinking;
   int? maxTokens;
   bool? lastHighDetail;
+  int videoCalls = 0;
+  int lastFramesCount = 0;
 
   @override
   Future<MealAnalysisResult> analyzeMealPhoto({
@@ -91,6 +97,63 @@ class _FakeVision extends Fake implements GeminiVisionService {
       rawJson: '{}',
     );
   }
+
+  @override
+  Future<MealAnalysisResult> analyzeVideoFramesMeal({
+    required List<Uint8List> frameBytesList,
+    String? userNotes,
+    double? dishwareDiameterCm,
+    double? dishDepthCm,
+    String? dishShape,
+    String? pantryContext,
+    String? overrideModel,
+    DecisionGateResult? precomputedDecision,
+    String? thinkingLevel,
+    int? maxOutputTokens,
+    String language = 'es',
+    bool highDetail = false,
+  }) async {
+    videoCalls++;
+    lastFramesCount = frameBytesList.length;
+    this.language = language;
+    return MealAnalysisResult(
+      dishName: 'Sopa 3D',
+      items: [FoodItem(name: 'Caldo', estimatedGrams: 300, calories: 120, protein: 8, carbs: 12, fat: 4)],
+      totalCalories: 120,
+      totalProtein: 8,
+      totalCarbs: 12,
+      totalFat: 4,
+      rawJson: '{}',
+    );
+  }
+}
+
+class _ThrowingMealController extends Fake implements MealController {
+  @override
+  Future<void> upsertMeal(Meal meal) async => throw StateError('sqlite locked');
+}
+
+class _CapturingMealController extends Fake implements MealController {
+  Meal? lastMeal;
+  @override
+  Future<void> upsertMeal(Meal meal) async => lastMeal = meal;
+}
+
+class _RenameSpyImageService extends Fake implements ImageProcessingService {
+  @override
+  Future<String> renameMealImage({
+    required String currentPath,
+    required String newMealType,
+    DateTime? date,
+  }) async {
+    final file = File(currentPath);
+    final renamedPath = '${file.parent.path}/renamed_${file.uri.pathSegments.last}';
+    file.renameSync(renamedPath);
+    return renamedPath;
+  }
+
+  @override
+  Future<void> deleteMealImage(String? filePath) async {}
 }
 
 void main() {
@@ -129,6 +192,8 @@ void main() {
     });
 
     tearDown(() async {
+      MealController.resetInstance();
+      ImageProcessingService.resetInstance();
       SecureStorageService.resetInstance();
       SettingsProfileController.resetInstance();
       await db.close();
@@ -206,6 +271,169 @@ void main() {
       await tester.tap(find.text('Reanalyze HD'));
       await tester.pumpAndSettle();
       expect(vision.lastHighDetail, isTrue);
+    });
+
+    testWidgets('supports non-Gemini provider key and forwards extraImagePaths', (tester) async {
+      final storage = _FakeStorage()
+        ..data['ai_inference_provider'] = AiInferenceProvider.openRouter.storageValue
+        ..data['openrouter_api_key'] = 'or-key';
+      SecureStorageService.setMockInstance(SecureStorageService.withStorage(storage));
+      final extraFile = File('${tempDir.path}/angle2.jpg')..writeAsBytesSync([5, 6, 7]);
+      final vision = _FakeVision();
+      MealAnalysisResult? result;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () async {
+                  result = await reanalyzeMealWithAi(
+                    context: context,
+                    imagePath: imgFile.path,
+                    extraImagePaths: [extraFile.path],
+                    currentDishName: 'Sopa',
+                    currentNotes: '',
+                    currentItems: const [],
+                    visionServiceOverride: vision,
+                    fileBytesReader: (_) async => Uint8List.fromList([1, 2, 3]),
+                  );
+                },
+                child: const Text('Reanalyze OR'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Reanalyze OR'));
+      await tester.pumpAndSettle();
+
+      expect(result?.dishName, equals('Sopa 3D'));
+      expect(vision.videoCalls, equals(1));
+      expect(vision.lastFramesCount, equals(2));
+    });
+
+    testWidgets('shows active non-Gemini provider name when API key is missing', (tester) async {
+      final storage = _FakeStorage()
+        ..data['ai_inference_provider'] = AiInferenceProvider.openRouter.storageValue;
+      SecureStorageService.setMockInstance(SecureStorageService.withStorage(storage));
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () async {
+                  await reanalyzeMealWithAi(
+                    context: context,
+                    imagePath: imgFile.path,
+                    currentDishName: 'Sopa',
+                    currentNotes: '',
+                    currentItems: const [],
+                  );
+                },
+                child: const Text('Check Key'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Check Key'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('OpenRouter'), findsOneWidget);
+    });
+
+    testWidgets('saveMealEntry zeros micros when items cleared and rolls back rename on upsert error', (tester) async {
+      final initial = Meal(
+        id: 'm-micro',
+        name: 'Avena',
+        mealType: 'Desayuno',
+        date: DateTime(2026, 12, 27),
+        fiber: 8.0,
+        sodium: 200.0,
+        sugar: 12.0,
+        imagePath: imgFile.path,
+      );
+      final captureCtrl = _CapturingMealController();
+      MealController.setMockInstance(captureCtrl);
+      bool saved = false;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () async {
+                  saved = await saveMealEntry(
+                    context: context,
+                    initialMeal: initial,
+                    name: 'Avena',
+                    mealType: 'Desayuno',
+                    date: DateTime(2026, 12, 27),
+                    imagePath: imgFile.path,
+                    calories: 0,
+                    protein: 0,
+                    carbs: 0,
+                    fat: 0,
+                    fiber: 0,
+                    sodium: 0,
+                    sugar: 0,
+                    notes: null,
+                    items: const [],
+                  );
+                },
+                child: const Text('Save Cleared'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Save Cleared'));
+      await tester.pumpAndSettle();
+      expect(saved, isTrue);
+      expect(captureCtrl.lastMeal?.fiber, equals(0.0));
+      expect(captureCtrl.lastMeal?.sodium, equals(0.0));
+      expect(captureCtrl.lastMeal?.sugar, equals(0.0));
+
+      MealController.setMockInstance(_ThrowingMealController());
+      ImageProcessingService.setMockInstance(_RenameSpyImageService());
+      late BuildContext capturedContext;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) {
+                capturedContext = context;
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        ),
+      );
+
+      await tester.runAsync(() async {
+        saved = await saveMealEntry(
+          context: capturedContext,
+          initialMeal: initial,
+          name: 'Avena',
+          mealType: 'Cena',
+          date: DateTime(2026, 12, 27),
+          imagePath: imgFile.path,
+          calories: 0,
+          protein: 0,
+          carbs: 0,
+          fat: 0,
+          notes: null,
+          items: const [],
+        );
+      });
+      await tester.pump();
+      expect(saved, isFalse);
+      expect(imgFile.existsSync(), isTrue);
     });
   });
 }

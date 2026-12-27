@@ -1,8 +1,11 @@
 import 'dart:convert';
 import 'package:food_tracker/core/database/database_service.dart';
+import 'package:food_tracker/core/models/ai_inference_provider.dart';
 import 'package:food_tracker/core/services/ai/gemini_vision_service.dart';
+import 'package:food_tracker/core/services/ai/openai_compatible_vision_service.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
 import 'package:food_tracker/features/food_entry/food_entry.dart';
+import 'package:food_tracker/features/food_entry/services/analysis_provider_helper.dart';
 
 typedef VoiceVisionFactory = GeminiVisionService Function({
   required String apiKey,
@@ -10,7 +13,7 @@ typedef VoiceVisionFactory = GeminiVisionService Function({
   String? masterPrompt,
 });
 
-/// Coordinates BYOK config lookup, Gemini text analysis, and meal persistence
+/// Coordinates BYOK config lookup, provider-aware text analysis, and meal persistence
 /// for the Wavelogs dictation bottom sheet.
 class VoiceMealAnalyzer {
   VoiceMealAnalyzer._();
@@ -25,36 +28,77 @@ class VoiceMealAnalyzer {
     VoiceVisionFactory? visionFactory,
   }) async {
     final storage = SecureStorageService.instance;
-    final apiKey = await storage.getGeminiApiKey();
+    final activeProvider = await storage.getAiInferenceProvider();
+    final apiKey = await storage.getApiKeyForProvider(activeProvider);
     if (apiKey == null || apiKey.trim().isEmpty) {
-      throw Exception(missingApiKeyMessage);
+      if (activeProvider == AiInferenceProvider.gemini) {
+        throw Exception(missingApiKeyMessage);
+      }
+      final isEn = effectiveLanguage.toLowerCase().startsWith('en');
+      throw Exception(
+        isEn
+            ? 'Configure your ${activeProvider.displayName} API key in Settings.'
+            : 'Configura tu API Key de ${activeProvider.displayName} en Ajustes.',
+      );
     }
 
-    final selectedModel = await storage.getSelectedGeminiModel();
-    final masterPrompt = await storage.getMasterPrompt();
-    final thinkingLevel = await storage.getThinkingLevel();
-    final maxOutputTokens = await storage.getMaxOutputTokens();
+    final config = await AnalysisProviderHelper.resolve(storage: storage);
     String? pantryCtx;
     try {
       final raw = await DatabaseService.instance.pantryDao.getPantryPromptContext();
       if (raw.trim().isNotEmpty) pantryCtx = raw;
     } catch (_) {}
 
-    final model = (selectedModel != null && selectedModel.trim().isNotEmpty)
-        ? selectedModel.trim()
-        : GeminiVisionService.defaultModel;
-    final service = visionService ??
-        (visionFactory != null
-            ? visionFactory(apiKey: apiKey, modelName: model, masterPrompt: masterPrompt)
-            : GeminiVisionService(apiKey: apiKey, modelName: model, masterPrompt: masterPrompt));
-
-    final analysis = await service.analyzeMealText(
-      textPrompt: text,
-      pantryContext: pantryCtx,
-      thinkingLevel: thinkingLevel,
-      maxOutputTokens: maxOutputTokens,
-      language: effectiveLanguage,
-    );
+    final MealAnalysisResult analysis;
+    if (visionService != null) {
+      analysis = await visionService.analyzeMealText(
+        textPrompt: text,
+        pantryContext: pantryCtx,
+        thinkingLevel: config.thinkingLevel,
+        maxOutputTokens: config.maxOutputTokens,
+        language: effectiveLanguage,
+      );
+    } else if (visionFactory != null) {
+      final service = visionFactory(
+        apiKey: config.apiKey,
+        modelName: config.effectiveModel,
+        masterPrompt: config.masterPrompt,
+      );
+      analysis = await service.analyzeMealText(
+        textPrompt: text,
+        pantryContext: pantryCtx,
+        thinkingLevel: config.thinkingLevel,
+        maxOutputTokens: config.maxOutputTokens,
+        language: effectiveLanguage,
+      );
+    } else if (config.provider.isOpenAiCompatible) {
+      final provider = OpenAiCompatibleVisionService(
+        provider: config.provider,
+        apiKey: config.apiKey,
+        modelName: config.effectiveModel,
+        masterPrompt: config.masterPrompt,
+      );
+      analysis = await provider.analyzeMealText(
+        textPrompt: text,
+        pantryContext: pantryCtx,
+        thinkingLevel: config.thinkingLevel,
+        maxOutputTokens: config.maxOutputTokens,
+        language: effectiveLanguage,
+      );
+    } else {
+      final service = GeminiVisionService(
+        apiKey: config.apiKey,
+        modelName: config.effectiveModel,
+        masterPrompt: config.masterPrompt,
+      );
+      analysis = await service.analyzeMealText(
+        textPrompt: text,
+        pantryContext: pantryCtx,
+        thinkingLevel: config.thinkingLevel,
+        maxOutputTokens: config.maxOutputTokens,
+        language: effectiveLanguage,
+      );
+    }
 
     final mealDate = MealController.instance.selectedDate;
     final baseMeal = Meal(

@@ -25,9 +25,12 @@ class AnalysisTask {
   String? error;
   Meal? resultMeal;
   final DateTime createdAt;
+  DateTime updatedAt;
   bool forceAnalyze;
   bool isPartial;
   DecisionGateResult? decisionResult;
+  int retryCount;
+  String? errorCode;
 
   AnalysisTask({
     String? id,
@@ -47,12 +50,16 @@ class AnalysisTask {
     this.error,
     this.resultMeal,
     DateTime? createdAt,
+    DateTime? updatedAt,
     this.forceAnalyze = false,
     this.isPartial = false,
     this.decisionResult,
+    this.retryCount = 0,
+    this.errorCode,
   })  : id = id ?? const Uuid().v4(),
         extraImagePaths = List<String>.from(extraImagePaths),
-        createdAt = createdAt ?? DateTime.now();
+        createdAt = createdAt ?? DateTime.now(),
+        updatedAt = updatedAt ?? createdAt ?? DateTime.now();
 
   bool get isPending =>
       status == AnalysisStatus.queued ||
@@ -65,6 +72,28 @@ class AnalysisTask {
       (extraFrameBytes != null && extraFrameBytes!.isNotEmpty) ||
       extraImagePaths.isNotEmpty;
 
+  static bool _asBool(Object? raw) {
+    if (raw == true) return true;
+    if (raw is num) return raw != 0;
+    if (raw is String) {
+      final lower = raw.toLowerCase().trim();
+      return lower == 'true' || lower == '1';
+    }
+    return false;
+  }
+
+  static double? _asDouble(Object? raw) {
+    if (raw is num) return raw.toDouble();
+    if (raw is String) return double.tryParse(raw.trim());
+    return null;
+  }
+
+  static int _asInt(Object? raw) {
+    if (raw is num) return raw.toInt();
+    if (raw is String) return int.tryParse(raw.trim()) ?? 0;
+    return 0;
+  }
+
   static List<String> _decodeExtraPaths(Object? raw) {
     if (raw is! String || raw.trim().isEmpty) return const [];
     try {
@@ -76,6 +105,32 @@ class AnalysisTask {
           .toList();
     } catch (_) {
       return const [];
+    }
+  }
+
+  static DecisionGateResult? _decodeDecisionResult(Object? raw) {
+    if (raw is! String || raw.trim().isEmpty) return null;
+    try {
+      final dynamic decoded = json.decode(raw);
+      if (decoded is! Map<String, dynamic>) return null;
+      final base = DecisionGateResult.fromJson(decoded);
+      final failOpen = _asBool(decoded['fail_open'] ?? decoded['failOpen']);
+      final reasonRaw = decoded['reason']?.toString();
+      final reason =
+          (reasonRaw == null || reasonRaw.isEmpty) ? null : reasonRaw;
+      final confidence = _asDouble(decoded['confidence']);
+      if (!failOpen && reason == null && confidence == null) return base;
+      return DecisionGateResult(
+        isFood: base.isFood,
+        imageQuality: base.imageQuality,
+        dishComplexity: base.dishComplexity,
+        mealCategory: base.mealCategory,
+        failOpen: failOpen,
+        reason: reason,
+        confidence: confidence,
+      );
+    } catch (_) {
+      return null;
     }
   }
 
@@ -92,6 +147,18 @@ class AnalysisTask {
         'error': error,
         'result_meal_id': resultMeal?.id,
         'created_at': createdAt.toIso8601String(),
+        'user_context': userContext,
+        'dishware_diameter_cm': dishwareDiameterCm,
+        'dish_depth_cm': dishDepthCm,
+        'dish_shape': dishShape,
+        'force_analyze': forceAnalyze ? 1 : 0,
+        'decision_result_json': decisionResult == null
+            ? null
+            : json.encode(decisionResult!.toJson()),
+        'is_partial': isPartial ? 1 : 0,
+        'retry_count': retryCount,
+        'error_code': errorCode,
+        'updated_at': updatedAt.toIso8601String(),
       };
 
   factory AnalysisTask.fromDbMap(Map<String, dynamic> r, {Meal? resultMeal}) {
@@ -99,18 +166,31 @@ class AnalysisTask {
       (s) => s.name == (r['status'] as String? ?? ''),
       orElse: () => AnalysisStatus.failed,
     );
+    final createdAt =
+        DateTime.tryParse(r['created_at'] as String? ?? '') ?? DateTime.now();
     return AnalysisTask(
       id: r['id'] as String,
       imagePath: r['image_path'] as String? ?? '',
       extraImagePaths: _decodeExtraPaths(r['extra_image_paths']),
       mealType: r['meal_type'] as String,
       date: DateTime.tryParse(r['date'] as String? ?? '') ?? DateTime.now(),
+      userContext: r['user_context']?.toString(),
+      dishwareDiameterCm: _asDouble(r['dishware_diameter_cm']),
+      dishDepthCm: _asDouble(r['dish_depth_cm']),
+      dishShape: r['dish_shape']?.toString(),
       status: status,
       progress: (r['progress'] as num?)?.toDouble() ?? 0.0,
       stage: r['stage'] as String? ?? '',
       error: r['error'] as String?,
+      errorCode: r['error_code']?.toString(),
+      retryCount: _asInt(r['retry_count']),
+      decisionResult: _decodeDecisionResult(r['decision_result_json']),
+      forceAnalyze: _asBool(r['force_analyze']),
+      isPartial: _asBool(r['is_partial']),
       resultMeal: resultMeal,
-      createdAt: DateTime.tryParse(r['created_at'] as String? ?? '') ?? DateTime.now(),
+      createdAt: createdAt,
+      updatedAt:
+          DateTime.tryParse(r['updated_at'] as String? ?? '') ?? createdAt,
     );
   }
 }

@@ -31,6 +31,14 @@ class NutritionLabelScannerService implements INutritionLabelScannerService {
 
   static const String defaultModel = 'gemini-3.8-flash';
   static const String fallbackModel = 'gemini-3.6-flash';
+  static const int compactJpegMaxBytes = 350 * 1024;
+
+  static bool _isCompactJpeg(Uint8List bytes) {
+    return bytes.lengthInBytes >= 2 &&
+        bytes.lengthInBytes <= compactJpegMaxBytes &&
+        bytes[0] == 0xFF &&
+        bytes[1] == 0xD8;
+  }
 
   static const Map<String, dynamic> _labelSchema = {
     'type': 'object',
@@ -69,11 +77,13 @@ class NutritionLabelScannerService implements INutritionLabelScannerService {
       throw Exception('Configura tu API Key de Gemini en Ajustes para escanear etiquetas.');
     }
 
-    final compressedBytes = await ImageProcessingService.instance.compressAndResizeAsync(
-      imageBytes,
-      targetMaxDimension: 768,
-      quality: 85,
-    );
+    final compressedBytes = _isCompactJpeg(imageBytes)
+        ? imageBytes
+        : await ImageProcessingService.instance.compressAndResizeAsync(
+            imageBytes,
+            targetMaxDimension: 768,
+            quality: 85,
+          );
 
     final brandNote = (brandHint != null && brandHint.trim().isNotEmpty)
         ? '\nPista de marca proporcionada por el usuario: "${brandHint.trim()}". Úsala para identificar el producto con precisión.'

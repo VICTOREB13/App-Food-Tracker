@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:typed_data';
+import 'package:food_tracker/core/database/database_service.dart';
 import 'package:food_tracker/core/interfaces/decision_gate_service_interface.dart';
 import 'package:food_tracker/features/food_entry/models/food_item.dart';
 import 'package:food_tracker/features/food_entry/services/correction_memory_service.dart';
@@ -68,6 +69,31 @@ class AnalysisQueueContextHelper {
     } catch (_) {
       return userContext;
     }
+  }
+
+  /// Loads default dishware geometry and relevance-ranked pantry context safely.
+  static Future<({double? diameter, double? depth, String? shape, String? pantry})>
+      loadPlateAndPantryContext({
+    required double? dishwareDiameterCm,
+    required double? dishDepthCm,
+    required String? dishShape,
+    required String? userContext,
+  }) async {
+    double? diameter = dishwareDiameterCm, depth = dishDepthCm;
+    String? shape = dishShape, pantryCtx;
+    try {
+      if (diameter == null || depth == null || shape == null) {
+        final defDish = await DatabaseService.instance.dishwareDao.getDefaultDishware();
+        diameter ??= defDish?.diameterCm;
+        depth ??= defDish?.depthCm;
+        shape ??= defDish?.shape;
+      }
+      pantryCtx = await DatabaseService.instance.getRelevantPantryPromptContext(
+        contextHint: userContext,
+      );
+    } catch (_) {}
+    final effectivePantry = (pantryCtx != null && pantryCtx.isNotEmpty) ? pantryCtx : null;
+    return (diameter: diameter, depth: depth, shape: shape, pantry: effectivePantry);
   }
 
   /// Re-compresses the original primary frame at 1024px when Decision Gate flags high complexity.
