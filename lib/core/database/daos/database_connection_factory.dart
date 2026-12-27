@@ -51,7 +51,7 @@ class DatabaseConnectionFactory {
 
     return await openDatabase(
       dbPath,
-      version: 6,
+      version: 7,
       onConfigure: configurePragmas,
       onCreate: (db, version) => DatabaseSchema.createAllTables(db),
       onUpgrade: DatabaseSchema.onUpgrade,

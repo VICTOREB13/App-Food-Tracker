@@ -160,18 +160,30 @@ void main() {
       expect(cleared.aiBreakdownJson, isNull);
     });
 
-    test('recalculateFromItems no resetea calorias existentes si los items tienen 0 calorias', () {
-      final meal = Meal(name: 'Almuerzo Proteico', calories: 500, protein: 40, carbs: 50, fat: 15);
+    test('recalculateFromItems resetea macros a cero cuando los items tienen 0 calorias', () {
+      final meal = Meal(
+        name: 'Almuerzo Proteico',
+        calories: 500,
+        protein: 40,
+        carbs: 50,
+        fat: 15,
+        fiber: 8,
+        sodium: 600,
+        sugar: 12,
+      );
       final itemsWithZeroMacros = [
         FoodItem(name: 'Arroz blanco', estimatedGrams: 150, calories: 0, protein: 0, carbs: 0, fat: 0),
         FoodItem(name: 'Pollo', estimatedGrams: 120, calories: 0, protein: 0, carbs: 0, fat: 0),
       ];
 
       final updated = meal.recalculateFromItems(itemsWithZeroMacros);
-      expect(updated.calories, equals(500.0));
-      expect(updated.protein, equals(40.0));
-      expect(updated.carbs, equals(50.0));
-      expect(updated.fat, equals(15.0));
+      expect(updated.calories, equals(0.0));
+      expect(updated.protein, equals(0.0));
+      expect(updated.carbs, equals(0.0));
+      expect(updated.fat, equals(0.0));
+      expect(updated.fiber, equals(0.0));
+      expect(updated.sodium, equals(0.0));
+      expect(updated.sugar, equals(0.0));
       expect(updated.items.length, equals(2));
     });
 

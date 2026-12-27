@@ -85,6 +85,12 @@ class BackupSnapshotHelper {
           : const <Meal>[];
       final restoredMealIds = {for (final meal in parsedMeals) meal.id};
 
+      if (mealItemCols.isNotEmpty && restoredMealIds.isNotEmpty) {
+        await _forChunks(restoredMealIds, (chunk, ph) async {
+          await txn.delete('meal_items', where: 'meal_id IN ($ph)', whereArgs: chunk);
+        });
+      }
+
       final hasBackupMealImages = normalized.containsKey('meal_images') && normalized['meal_images'] is List;
       final preservedImages = <Map<String, dynamic>>[];
       final validBackupImages = <MealImage>[];
@@ -180,7 +186,7 @@ class BackupSnapshotHelper {
       });
       importedWeightLogs = _batchInsertRaw(batch, 'weight_logs', weightCols, normalized['weight_logs'], (m) => WeightLog.fromJson(m).toSqliteMap());
       final userProfile = normalized['user_profile'];
-      if (profileCols.isNotEmpty && userProfile is Map) {
+      if (profileCols.isNotEmpty && userProfile is Map && userProfile.isNotEmpty) {
         final map = UserProfile.fromJson(Map<String, dynamic>.from(userProfile)).toSqliteMap();
         batch.insert('user_profile', _filterColumns(map, profileCols), conflictAlgorithm: ConflictAlgorithm.replace);
         importedUserProfile = 1;

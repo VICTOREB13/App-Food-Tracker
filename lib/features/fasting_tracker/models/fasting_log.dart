@@ -54,13 +54,14 @@ class FastingLog {
   Map<String, dynamic> toJson() => toMap();
 
   factory FastingLog.fromMap(Map<String, dynamic> map) {
+    final rawEnd = (map['end_time'] ?? map['endTime'])?.toString().trim();
+    final endTime =
+        (rawEnd == null || rawEnd.isEmpty) ? null : DateTime.tryParse(rawEnd);
     return FastingLog(
       id: map['id']?.toString(),
       startTime: ModelSanitizer.parseDate(map['start_time'] ?? map['startTime']),
       targetHours: ModelSanitizer.clampDouble(map['target_hours'] ?? map['targetHours'], min: 1.0, max: 168.0),
-      endTime: map['end_time'] != null || map['endTime'] != null
-          ? ModelSanitizer.parseDate(map['end_time'] ?? map['endTime'])
-          : null,
+      endTime: endTime,
       isActive: map['is_active'] == 1 || map['is_active'] == true || map['isActive'] == true,
       notes: map['notes']?.toString(),
     );

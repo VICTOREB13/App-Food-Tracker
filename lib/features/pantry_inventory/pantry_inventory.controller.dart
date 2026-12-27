@@ -72,7 +72,8 @@ class PantryInventoryController extends ChangeNotifier {
   Future<PantryItem> saveItem(PantryItem item) async {
     final exists = _state.items.any((i) => i.id == item.id);
     if (exists) {
-      await _dao.updatePantryItem(item);
+      final affected = await _dao.updatePantryItem(item);
+      if (affected == 0) await _dao.insertPantryItem(item);
       final updatedList = _state.items.map((i) => i.id == item.id ? item : i).toList();
       _state = _state.copyWith(items: updatedList);
     } else {
@@ -120,9 +121,10 @@ class PantryInventoryController extends ChangeNotifier {
     for (final item in _state.items) {
       if (item.brand != null && item.brand!.trim().isNotEmpty) {
         final bLower = item.brand!.trim().toLowerCase();
-        if (lower.contains(bLower) || bLower.contains(lower)) {
-          return item;
-        }
+        final brandPattern = RegExp(
+          '(?<![a-z0-9áéíóúüñ])${RegExp.escape(bLower)}(?![a-z0-9áéíóúüñ])',
+        );
+        if (brandPattern.hasMatch(lower)) return item;
       }
       if (item.matchKeywords != null && item.matchKeywords!.trim().isNotEmpty) {
         final kwList = item.matchKeywords!.toLowerCase().split(',');
@@ -154,7 +156,8 @@ class PantryInventoryController extends ChangeNotifier {
     if (idx == -1) return null;
     final item = _state.items[idx];
     final updated = item.copyWith(stockQuantity: newStock < 0.0 ? 0.0 : newStock);
-    await _dao.updatePantryItem(updated);
+    final affected = await _dao.updatePantryItem(updated);
+    if (affected == 0) await _dao.insertPantryItem(updated);
     final updatedList = List<PantryItem>.from(_state.items)..[idx] = updated;
     _state = _state.copyWith(items: updatedList);
     notifyListeners();

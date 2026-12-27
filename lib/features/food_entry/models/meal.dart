@@ -127,34 +127,26 @@ class Meal {
       sumSodium += item.sodium;
       sumSugar += item.sugar;
     }
-    double eff(double sum, double cur) => (sum == 0.0 && cur > 0) ? cur : sum;
-    final effectiveCal = eff(sumCal, calories);
-    final effectiveProt = eff(sumProt, protein);
-    final effectiveCarbs = eff(sumCarbs, carbs);
-    final effectiveFat = eff(sumFat, fat);
-    final effectiveFiber = eff(sumFiber, fiber);
-    final effectiveSodium = eff(sumSodium, sodium);
-    final effectiveSugar = eff(sumSugar, sugar);
     final newBreakdown = MealBreakdownCodec.encodeBreakdown(
       name: name,
       items: newItems,
-      calories: effectiveCal,
-      protein: effectiveProt,
-      carbs: effectiveCarbs,
-      fat: effectiveFat,
-      fiber: effectiveFiber,
-      sodium: effectiveSodium,
-      sugar: effectiveSugar,
+      calories: sumCal,
+      protein: sumProt,
+      carbs: sumCarbs,
+      fat: sumFat,
+      fiber: sumFiber,
+      sodium: sumSodium,
+      sugar: sumSugar,
       sourceJson: aiBreakdownJson,
     );
     return copyWith(
-      calories: effectiveCal,
-      protein: effectiveProt,
-      carbs: effectiveCarbs,
-      fat: effectiveFat,
-      fiber: effectiveFiber,
-      sodium: effectiveSodium,
-      sugar: effectiveSugar,
+      calories: sumCal,
+      protein: sumProt,
+      carbs: sumCarbs,
+      fat: sumFat,
+      fiber: sumFiber,
+      sodium: sumSodium,
+      sugar: sumSugar,
       aiBreakdownJson: newBreakdown,
     );
   }
