@@ -23,16 +23,12 @@ class UserProfileDao implements IUserProfileDao {
   @override
   Future<UserProfile?> getUserProfile() async {
     final db = await _getDatabase();
-    try {
-      final results = await db.query(
-        'user_profile',
-        limit: 1,
-      );
-      if (results.isEmpty) return null;
-      return UserProfile.fromSqliteMap(results.first);
-    } catch (_) {
-      return null;
-    }
+    final results = await db.query(
+      'user_profile',
+      limit: 1,
+    );
+    if (results.isEmpty) return null;
+    return UserProfile.fromSqliteMap(results.first);
   }
 
   @override

@@ -81,9 +81,10 @@ class PantryItem {
   bool get isExpiringSoon {
     if (expirationDate == null) return false;
     final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final target = DateTime(expirationDate!.year, expirationDate!.month, expirationDate!.day);
-    final diff = target.difference(today).inDays;
+    final todayUtc = DateTime.utc(now.year, now.month, now.day);
+    final exp = expirationDate!;
+    final targetUtc = DateTime.utc(exp.year, exp.month, exp.day);
+    final diff = targetUtc.difference(todayUtc).inDays;
     return diff >= 0 && diff <= 7;
   }
 
@@ -227,7 +228,7 @@ class PantryItem {
           ? DateTime.tryParse(map['expiration_date'].toString())
           : null,
       stockQuantity: map['stock_quantity'] != null
-          ? ModelSanitizer.clampDouble(map['stock_quantity'])
+          ? ModelSanitizer.clampDouble(map['stock_quantity'], min: 0.0, max: 100000.0)
           : null,
     );
   }

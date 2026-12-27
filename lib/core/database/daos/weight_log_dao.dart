@@ -44,64 +44,50 @@ class WeightLogDao implements IWeightLogDao {
   @override
   Future<WeightLog?> getWeightLogById(String id) async {
     final db = await _getDatabase();
-    try {
-      final results = await db.query(
-        'weight_logs',
-        where: 'id = ?',
-        whereArgs: [id],
-        limit: 1,
-      );
-      if (results.isEmpty) return null;
-      return WeightLog.fromSqliteMap(results.first);
-    } catch (_) {
-      return null;
-    }
+    final results = await db.query(
+      'weight_logs',
+      where: 'id = ?',
+      whereArgs: [id],
+      limit: 1,
+    );
+    if (results.isEmpty) return null;
+    return WeightLog.fromSqliteMap(results.first);
   }
 
   @override
   Future<List<WeightLog>> getAllWeightLogs() async {
     final db = await _getDatabase();
-    try {
-      final results = await db.query(
-        'weight_logs',
-        orderBy: 'date ASC',
-      );
-      return results.map((m) => WeightLog.fromSqliteMap(m)).toList();
-    } catch (_) {
-      return [];
-    }
+    final results = await db.query(
+      'weight_logs',
+      orderBy: 'date ASC',
+    );
+    return results.map((m) => WeightLog.fromSqliteMap(m)).toList();
   }
 
   @override
   Future<WeightLog?> getLatestWeightLog() async {
     final db = await _getDatabase();
-    try {
-      final results = await db.query(
-        'weight_logs',
-        orderBy: 'date DESC',
-        limit: 1,
-      );
-      if (results.isEmpty) return null;
-      return WeightLog.fromSqliteMap(results.first);
-    } catch (_) {
-      return null;
-    }
+    final results = await db.query(
+      'weight_logs',
+      orderBy: 'date DESC',
+      limit: 1,
+    );
+    if (results.isEmpty) return null;
+    return WeightLog.fromSqliteMap(results.first);
   }
 
   @override
   Future<List<WeightLog>> getWeightLogsByRange(DateTime startDate, DateTime endDate) async {
     final db = await _getDatabase();
-    try {
-      final results = await db.query(
-        'weight_logs',
-        where: 'date >= ? AND date <= ?',
-        whereArgs: [startDate.toIso8601String(), endDate.toIso8601String()],
-        orderBy: 'date ASC',
-      );
-      return results.map((m) => WeightLog.fromSqliteMap(m)).toList();
-    } catch (_) {
-      return [];
-    }
+    final startIso = DateTime(startDate.year, startDate.month, startDate.day).toIso8601String();
+    final endExclusive = DateTime(endDate.year, endDate.month, endDate.day + 1).toIso8601String();
+    final results = await db.query(
+      'weight_logs',
+      where: 'date >= ? AND date < ?',
+      whereArgs: [startIso, endExclusive],
+      orderBy: 'date ASC',
+    );
+    return results.map((m) => WeightLog.fromSqliteMap(m)).toList();
   }
 
   @override
