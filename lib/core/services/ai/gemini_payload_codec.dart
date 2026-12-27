@@ -1,3 +1,4 @@
+import 'package:food_tracker/core/errors/gemini_api_exception.dart';
 import 'package:food_tracker/core/services/ai/ai_cache_telemetry.dart';
 
 /// Pure static payload encoding and response metadata helpers for Gemini REST v1beta.
@@ -35,12 +36,7 @@ class GeminiPayloadCodec {
     if (normalized == 'OFF') return null;
 
     final lower = normalizeModelId(model).toLowerCase();
-    if (lower.contains('lite')) {
-      if (normalized == null || normalized == 'AUTO' || !validThinkingLevels.contains(normalized)) {
-        return null;
-      }
-      return normalized == 'XHIGH' ? 'HIGH' : normalized;
-    }
+    if (lower.contains('lite')) return null;
 
     final isReasoning = lower.startsWith('gemini-3') ||
         lower.startsWith('gemini-4') ||
@@ -109,6 +105,54 @@ class GeminiPayloadCodec {
       }
     }
     return buffer.toString();
+  }
+
+  /// Extracts a terminal `promptFeedback.blockReason` or `candidates[0].finishReason`.
+  static String? extractBlockOrFinishReason(Map<String, dynamic> json) {
+    final feedback = json['promptFeedback'] ?? json['prompt_feedback'];
+    if (feedback is Map) {
+      final blockReason = (feedback['blockReason'] ?? feedback['block_reason'])
+          ?.toString()
+          .trim();
+      if (blockReason != null && blockReason.isNotEmpty) {
+        return blockReason.toUpperCase();
+      }
+    }
+    final candidates = json['candidates'];
+    if (candidates is List && candidates.isNotEmpty && candidates.first is Map) {
+      final first = candidates.first as Map;
+      final finishReason = (first['finishReason'] ?? first['finish_reason'])
+          ?.toString()
+          .trim();
+      if (finishReason != null && finishReason.isNotEmpty) {
+        return finishReason.toUpperCase();
+      }
+    }
+    return null;
+  }
+
+  /// Throws a typed [GeminiApiException] (422) when output is empty due to token limit or safety.
+  static void throwIfTerminalEmptyReason(Map<String, dynamic> json, String text) {
+    if (text.trim().isNotEmpty) return;
+    final reason = extractBlockOrFinishReason(json);
+    if (reason == null) return;
+    if (reason == 'MAX_TOKENS' || reason == 'LENGTH') {
+      throw const GeminiApiException(
+        statusCode: 422,
+        message: 'MAX_TOKENS: output exhausted by token limit',
+      );
+    }
+    if (reason == 'SAFETY' ||
+        reason == 'RECITATION' ||
+        reason == 'PROHIBITED_CONTENT' ||
+        reason == 'CONTENT_FILTER' ||
+        reason == 'BLOCKLIST' ||
+        reason == 'SPII') {
+      throw GeminiApiException(
+        statusCode: 422,
+        message: 'SAFETY: $reason',
+      );
+    }
   }
 
   static int _asInt(dynamic value) {

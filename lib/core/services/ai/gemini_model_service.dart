@@ -121,7 +121,6 @@ class GeminiModelService {
     }
 
     final uri = Uri.parse(_baseUrl).replace(queryParameters: {
-      'key': sanitizedKey,
       'pageSize': '100',
     });
 
@@ -131,6 +130,7 @@ class GeminiModelService {
         headers: {
           'Accept': 'application/json',
           'Content-Type': 'application/json',
+          'x-goog-api-key': sanitizedKey,
         },
       ).timeout(timeout);
 

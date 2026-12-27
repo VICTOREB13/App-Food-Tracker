@@ -6,6 +6,7 @@ import 'package:timezone/data/latest.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 import 'package:food_tracker/features/settings_profile/settings_profile.dart';
 import 'package:food_tracker/core/interfaces/notification_service_interface.dart';
+import 'package:food_tracker/core/services/ai/ai_error_mapper.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 
 /// Service managing local and exact scheduled notifications for meal analysis and intermittent fasting.
@@ -156,8 +157,17 @@ class NotificationService implements INotificationService {
         macOS: darwinDetails,
       );
 
-      final effTitle = title ?? _currentL10n.mealAnalysisErrorTitle;
-      final effBody = body ?? (error.isNotEmpty ? error : _currentL10n.mealAnalysisErrorFallback);
+      final isQuota = AiErrorMapper.isQuotaOrTokenError(error);
+      final effTitle = title ??
+          (isQuota
+              ? _currentL10n.mealAnalysisQuotaTitle
+              : _currentL10n.mealAnalysisErrorTitle);
+      final effBody = body ??
+          (error.isNotEmpty
+              ? error
+              : (isQuota
+                  ? _currentL10n.mealAnalysisQuotaFallback
+                  : _currentL10n.mealAnalysisErrorFallback));
 
       await _notificationsPlugin.show(
         mealFailedNotificationId,

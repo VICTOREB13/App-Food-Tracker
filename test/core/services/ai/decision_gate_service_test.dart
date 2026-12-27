@@ -58,6 +58,8 @@ class _FakeSecureStorage extends Fake implements FlutterSecureStorage {
 
 class _DummyImageProcessor extends Fake implements ImageProcessingService {
   int callCount = 0;
+  final List<int> recordedDimensions = [];
+  final List<int> recordedQualities = [];
 
   @override
   Future<Uint8List> compressAndResizeAsync(
@@ -66,6 +68,8 @@ class _DummyImageProcessor extends Fake implements ImageProcessingService {
     int quality = 85,
   }) async {
     callCount++;
+    recordedDimensions.add(targetMaxDimension);
+    recordedQualities.add(quality);
     return bytes;
   }
 }
@@ -109,7 +113,7 @@ void main() {
         final input = reqBody['input'] as List<dynamic>;
         expect(input.first['type'], equals('image'));
         expect(input.first['mime_type'], equals('image/jpeg'));
-        expect(input.first['resolution'], equals('medium'));
+        expect(input.first['resolution'], equals('low'));
         expect(input.first.containsKey('mimeType'), isFalse);
         expect(input.last['type'], equals('text'));
         expect(input.last['text'], contains('User context: "Almuerzo completo"'));
@@ -118,7 +122,10 @@ void main() {
         expect(questions['is_food']['type'], equals('noul'));
         expect(questions['image_quality']['type'], equals('choice'));
         expect(questions['dish_complexity']['type'], equals('choice'));
-        expect((questions['dish_complexity']['criteria'] as Map).containsKey('other'), isTrue);
+        final complexityCriteria = questions['dish_complexity']['criteria'] as Map<String, dynamic>;
+        expect(complexityCriteria['medium'].toString(), contains('3-4 clearly separated ingredients'));
+        expect(complexityCriteria['complex'].toString(), contains('filled/occluded foods'));
+        expect(complexityCriteria.containsKey('other'), isTrue);
         expect(questions['meal_category']['type'], equals('choice'));
         expect((questions['meal_category']['criteria'] as Map).containsKey('other'), isTrue);
 
@@ -143,6 +150,8 @@ void main() {
 
       final result = await service.evaluatePhoto(photoBytes: dummyBytes, userNotes: 'Almuerzo completo');
 
+      expect(dummyImageProcessor.recordedDimensions, equals([512]));
+      expect(dummyImageProcessor.recordedQualities, equals([70]));
       expect(result.failOpen, isFalse);
       expect(result.isFood, isTrue);
       expect(result.imageQuality, equals('high'));
@@ -395,7 +404,7 @@ void main() {
       final mockClient = MockClient((request) async {
         final input = (jsonDecode(request.body) as Map<String, dynamic>)['input'] as List<dynamic>;
         expect(input.first['mime_type'], equals('image/png'));
-        expect(input.first['resolution'], equals('medium'));
+        expect(input.first['resolution'], equals('low'));
         return http.Response(jsonEncode({'answers': {'is_food': {'type': 'noul', 'noul': 0.9}}}), 200);
       });
       final service = DecisionGateService(
@@ -423,7 +432,30 @@ void main() {
           equals('Falta configurar tu clave de Gemini en Ajustes.'));
       expect(DecisionGateReason.formatForDisplay(DecisionGateReason.blocked, isEn: true),
           equals('Image filtered by safety checks.'));
+      expect(DecisionGateReason.formatForDisplay(DecisionGateReason.quotaExhausted, isEn: false),
+          equals('Cuota o tokens de Gemini agotados.'));
+      expect(DecisionGateReason.formatForDisplay(DecisionGateReason.quotaExhausted, isEn: true),
+          equals('Gemini quota or tokens exhausted.'));
+      expect(DecisionGateReason.formatForDisplay('429 per day limit: 0', isEn: false),
+          equals('Cuota o tokens de Gemini agotados.'));
       expect(DecisionGateReason.formatForDisplay('   ', isEn: false), isNull);
+    });
+
+    test('fromDecisionsAnswers parses numeric string noul and defaults mealCategory to other', () {
+      final numericStrFood = DecisionGateResult.fromDecisionsAnswers(const {
+        'is_food': {'type': 'noul', 'noul': '0.95'},
+      });
+      expect(numericStrFood.isFood, isTrue);
+      expect(numericStrFood.confidence, equals(0.95));
+      expect(numericStrFood.mealCategory, equals('other'));
+
+      final numericStrNonFood = DecisionGateResult.fromDecisionsAnswers(const {
+        'is_food': {'type': 'noul', 'noul': '0.12'},
+      });
+      expect(numericStrNonFood.isFood, isFalse);
+      expect(numericStrNonFood.confidence, equals(0.12));
+
+      expect(DecisionGateResult.failOpen().mealCategory, equals('other'));
     });
   });
 }

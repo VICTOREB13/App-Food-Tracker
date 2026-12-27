@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'package:http/http.dart' as http;
+import 'package:http/io_client.dart';
 import 'package:food_tracker/core/errors/gemini_api_exception.dart';
 import 'package:food_tracker/core/models/ai_inference_provider.dart';
 import 'package:food_tracker/core/services/ai/ai_cache_telemetry.dart';
@@ -10,8 +12,13 @@ class OpenAiCompatibleRestClient {
   final http.Client _client;
   final AiCacheTelemetry _telemetry;
 
+  static http.Client _createDefaultClient() {
+    final ioClient = HttpClient()..connectionTimeout = const Duration(seconds: 15);
+    return IOClient(ioClient);
+  }
+
   OpenAiCompatibleRestClient({http.Client? client, AiCacheTelemetry? telemetry})
-      : _client = client ?? http.Client(),
+      : _client = client ?? _createDefaultClient(),
         _telemetry = telemetry ?? AiCacheTelemetry.instance;
 
   static final OpenAiCompatibleRestClient instance = OpenAiCompatibleRestClient();
@@ -93,11 +100,20 @@ class OpenAiCompatibleRestClient {
       final usage = _extractUsage(decoded, model: model.trim(), operation: operation);
       if (usage != null) _telemetry.recordRemoteUsage(usage);
 
-      return _extractAssistantContent(decoded);
+      final text = _extractAssistantContent(decoded);
+      _throwIfTerminalEmptyChoice(decoded, text);
+      return text;
+    } on GeminiApiException {
+      rethrow;
     } on TimeoutException {
-      throw const GeminiApiException(statusCode: 408, message: 'Request timed out.');
+      rethrow;
+    } on SocketException {
+      rethrow;
+    } on HttpException {
+      rethrow;
+    } on HandshakeException {
+      rethrow;
     } catch (e) {
-      if (e is GeminiApiException) rethrow;
       throw GeminiApiException(statusCode: 500, message: e.toString());
     }
   }
@@ -138,11 +154,39 @@ class OpenAiCompatibleRestClient {
       if (rawData is! List) return const <Map<String, dynamic>>[];
 
       return rawData.whereType<Map<String, dynamic>>().toList();
+    } on GeminiApiException {
+      rethrow;
     } on TimeoutException {
-      throw const GeminiApiException(statusCode: 408, message: 'Request timed out.');
+      rethrow;
+    } on SocketException {
+      rethrow;
+    } on HttpException {
+      rethrow;
+    } on HandshakeException {
+      rethrow;
     } catch (e) {
-      if (e is GeminiApiException) rethrow;
       throw GeminiApiException(statusCode: 500, message: e.toString());
+    }
+  }
+
+  static void _throwIfTerminalEmptyChoice(Map<String, dynamic> decoded, String text) {
+    if (text.trim().isNotEmpty) return;
+    final choices = decoded['choices'];
+    if (choices is! List || choices.isEmpty) return;
+    final first = choices.first;
+    if (first is! Map<String, dynamic>) return;
+    final finishReason = first['finish_reason']?.toString().trim().toLowerCase();
+    if (finishReason == 'length') {
+      throw const GeminiApiException(
+        statusCode: 422,
+        message: 'MAX_TOKENS: output exhausted by token limit',
+      );
+    }
+    if (finishReason == 'content_filter') {
+      throw const GeminiApiException(
+        statusCode: 422,
+        message: 'SAFETY: content_filter',
+      );
     }
   }
 

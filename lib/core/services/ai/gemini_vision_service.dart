@@ -5,6 +5,7 @@ import 'package:food_tracker/features/food_entry/models/meal_analysis_result.dar
 import 'package:food_tracker/core/interfaces/vision_model_provider_interface.dart';
 import 'package:food_tracker/core/services/ai/ai_cache_telemetry.dart';
 import 'package:food_tracker/core/services/ai/ai_error_mapper.dart';
+import 'package:food_tracker/core/services/ai/ai_fallback_reason.dart';
 import 'package:food_tracker/core/services/ai/ai_response_cache.dart';
 import 'package:food_tracker/core/services/ai/gemini_model_service.dart';
 import 'package:food_tracker/core/services/ai/gemini_resilience_helper.dart';
@@ -30,7 +31,8 @@ class GeminiVisionService implements IVisionModelProvider {
   static const String baseSystemInstruction = GeminiResilienceHelper.baseSystemInstruction, systemInstruction = baseSystemInstruction;
   static String? resolveThinkingLevel(String modelName) => GeminiModelService.resolveThinkingLevel(modelName);
   static Duration resolveTimeout(String modelName) => GeminiModelService.supportsThinking(modelName) ? clinicalTimeout : defaultTimeout;
-  static String userFriendlyErrorMessage(dynamic error) => AiErrorMapper.userFriendlyErrorMessage(error);
+  static String userFriendlyErrorMessage(dynamic error, {String language = 'es'}) =>
+      AiErrorMapper.userFriendlyErrorMessage(error, language: language);
   static Map<String, dynamic> buildCallConfig({required String modelName, int? customThinkingBudget, String? customThinkingLevel}) =>
       GeminiModelService.buildCallConfig(modelName: modelName, customThinkingBudget: customThinkingBudget, customThinkingLevel: customThinkingLevel);
   static String buildSystemInstruction([String? masterPrompt, String? pantryContext, String language = 'es']) =>
@@ -165,7 +167,7 @@ class GeminiVisionService implements IVisionModelProvider {
         dishDepthCm: dishDepthCm, dishShape: dishShape, pantryContext: pantryContext, precomputedDecision: precomputedDecision,
         thinkingLevel: thinkingLevel, maxOutputTokens: maxOutputTokens, language: language, highDetail: highDetail,
       );
-    } catch (e) { throw Exception(userFriendlyErrorMessage(e)); }
+    } catch (e) { throw Exception(userFriendlyErrorMessage(e, language: language)); }
   }
 
   @override
@@ -189,7 +191,7 @@ class GeminiVisionService implements IVisionModelProvider {
         thinkingLevel: await _readManualThinking(thinkingLevel) ?? 'MEDIUM',
         maxOutputTokens: maxOutputTokens, mediaResolution: 'MEDIA_RESOLUTION_MEDIUM',
       );
-    } catch (e) { throw Exception(userFriendlyErrorMessage(e)); }
+    } catch (e) { throw Exception(userFriendlyErrorMessage(e, language: language)); }
   }
 
   @override
@@ -205,7 +207,7 @@ class GeminiVisionService implements IVisionModelProvider {
         pantryContext: pantryContext, language: language, parts: _buildMediaParts(prompt, [audioBytes], mimeType),
         thinkingLevel: await _readManualThinking(thinkingLevel) ?? 'MEDIUM', maxOutputTokens: maxOutputTokens,
       );
-    } catch (e) { throw Exception(userFriendlyErrorMessage(e)); }
+    } catch (e) { throw Exception(userFriendlyErrorMessage(e, language: language)); }
   }
 
   /// Direct text inference without multimodal fake audio payloads.
@@ -226,7 +228,7 @@ class GeminiVisionService implements IVisionModelProvider {
         pantryContext: pantryContext, language: language, parts: [{'text': prompt}],
         thinkingLevel: thinking, maxOutputTokens: maxOutputTokens, cacheKey: cacheKey,
       );
-    } catch (e) { throw Exception(userFriendlyErrorMessage(e)); }
+    } catch (e) { throw Exception(userFriendlyErrorMessage(e, language: language)); }
   }
 
   @override
@@ -250,7 +252,7 @@ class GeminiVisionService implements IVisionModelProvider {
         precomputedDecision: precomputedDecision, thinkingLevel: thinkingLevel,
         maxOutputTokens: maxOutputTokens, language: language, highDetail: highDetail,
       );
-    } catch (e) { throw Exception(userFriendlyErrorMessage(e)); }
+    } catch (e) { throw Exception(userFriendlyErrorMessage(e, language: language)); }
   }
 
   Future<MealAnalysisResult> _executeGenerativeContent({
@@ -260,8 +262,14 @@ class GeminiVisionService implements IVisionModelProvider {
     bool decisionGateFailOpen = false, String? decisionGateReason,
   }) async {
     final contents = [{'role': 'user', 'parts': parts}], schema = GeminiResilienceHelper.mealAnalysisSchema.toMap();
+    String? fallbackReason;
     return await GeminiResilienceHelper.executeWithRetry<MealAnalysisResult>(
-      primaryModel: initialModel, secondaryModel: GeminiVisionService.fallbackModel,
+      primaryModel: initialModel,
+      secondaryModel: GeminiVisionService.fallbackModel,
+      maxAttempts: 2,
+      onFallback: (error, fromModel, toModel) {
+        fallbackReason = AiFallbackReason.classify(error);
+      },
       action: (attempt, currentModel) async {
         final timeout = resolveTimeout(currentModel), isSwitched = currentModel != initialModel;
         final effectiveCached = isSwitched ? null : cachedContent;
@@ -270,24 +278,14 @@ class GeminiVisionService implements IVisionModelProvider {
           model: currentModel, thinkingLevel: thinkingLevel, temperature: 1.0, maxOutputTokens: maxOutputTokens,
           responseMimeType: 'application/json', responseSchema: schema, mediaResolution: mediaResolution,
         );
-        final buffer = StringBuffer();
-        try {
-          final stream = _restClient.streamGenerateContent(
-            apiKey: apiKey, model: currentModel, contents: contents, systemInstruction: systemMap,
-            generationConfig: genConfig, cachedContent: effectiveCached, timeout: timeout, operation: operation,
-          );
-          await for (final chunk in stream.timeout(timeout)) { if (chunk.isNotEmpty) buffer.write(chunk); }
-        } catch (streamErr) {
-          debugPrint('GeminiVisionService: SSE cut ($streamErr), fallback unary');
-          buffer..clear()..write(await _restClient.generateContent(
-            apiKey: apiKey, model: currentModel, contents: contents, systemInstruction: systemMap,
-            generationConfig: genConfig, cachedContent: effectiveCached, timeout: timeout, operation: operation,
-          ));
-        }
-        final text = buffer.toString().trim();
+        final rawText = await _restClient.generateContent(
+          apiKey: apiKey, model: currentModel, contents: contents, systemInstruction: systemMap,
+          generationConfig: genConfig, cachedContent: effectiveCached, timeout: timeout, operation: operation,
+        );
+        final text = rawText.trim();
         if (text.isEmpty) throw Exception('Gemini devolvió una respuesta vacía');
         final result = MealAnalysisResult.fromJsonString(
-          text, modelUsed: currentModel, isFallback: isSwitched,
+          text, modelUsed: currentModel, isFallback: isSwitched, fallbackReason: isSwitched ? fallbackReason : null,
           thinkingLevel: GeminiRestClient.resolveEffectiveThinkingLevel(currentModel, thinkingLevel) ?? thinkingLevel,
           decisionGateFailOpen: decisionGateFailOpen, decisionGateReason: decisionGateReason,
         );

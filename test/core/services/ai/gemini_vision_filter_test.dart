@@ -110,5 +110,36 @@ void main() {
         isFalse,
       );
     });
+
+    test('isVisionCapableModel ignores prohibited words in description and uses word boundaries on names', () {
+      expect(
+        GeminiVisionFilter.isVisionCapableModel({
+          'name': 'models/gemini-3.8-flash',
+          'displayName': 'Gemini 3.8 Flash',
+          'description': 'Multimodal model supporting text, image, audio, and live streaming.',
+          'supportedGenerationMethods': ['generateContent'],
+          'inputModalities': ['TEXT', 'IMAGE'],
+        }),
+        isTrue,
+      );
+
+      expect(
+        GeminiVisionFilter.isVisionCapableModel({
+          'name': 'models/gemini-3.8-flash-olive',
+          'displayName': 'Gemini 3.8 Flash Olive',
+          'supportedGenerationMethods': ['generateContent'],
+        }),
+        isTrue,
+      );
+
+      expect(
+        GeminiVisionFilter.isVisionCapableModel({
+          'name': 'models/gemini-3.8-flash-audio',
+          'displayName': 'Gemini 3.8 Flash Audio',
+          'supportedGenerationMethods': ['generateContent'],
+        }),
+        isFalse,
+      );
+    });
   });
 }

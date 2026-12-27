@@ -104,7 +104,8 @@ void main() {
   group('GeminiModelService Unit Tests', () {
     test('fetchAvailableModels successfully parses, ranks, and prioritizes vision models', () async {
       final mockClient = MockClient((request) async {
-        expect(request.url.queryParameters['key'], equals('test-api-key'));
+        expect(request.headers['x-goog-api-key'], equals('test-api-key'));
+        expect(request.url.queryParameters.containsKey('key'), isFalse);
         expect(request.url.queryParameters['pageSize'], equals('100'));
         return http.Response(mockSuccessResponseJson, 200);
       });

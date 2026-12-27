@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:food_tracker/core/services/ai/ai_fallback_reason.dart';
 import 'package:food_tracker/core/services/ai/decision_gate_reason.dart';
 import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
@@ -12,6 +13,7 @@ class MealAiValidationChips extends StatelessWidget {
   final bool isPartial;
   final String? modelUsed;
   final bool isFallback;
+  final String? fallbackReason;
   final String? thinkingLevel;
   final bool decisionGateFailOpen;
   final String? decisionGateReason;
@@ -24,6 +26,7 @@ class MealAiValidationChips extends StatelessWidget {
     this.isPartial = false,
     this.modelUsed,
     this.isFallback = false,
+    this.fallbackReason,
     this.thinkingLevel,
     this.decisionGateFailOpen = false,
     this.decisionGateReason,
@@ -54,13 +57,39 @@ class MealAiValidationChips extends StatelessWidget {
       'gemini-3.1-pro': 'Gemini 3.1 Pro',
       'gemini-3.1-pro-preview': 'Gemini 3.1 Pro',
       'gemini-3.8-flash': 'Gemini 3.8 Flash',
+      'gemini-4-flash': 'Gemini 4 Flash',
+      'gemini-4-pro': 'Gemini 4 Pro',
     };
 
-    final name = knownNames[raw.toLowerCase()] ??
-        raw
+    String formatSegment(String seg) =>
+        knownNames[seg.toLowerCase()] ??
+        seg
             .split('-')
-            .map((p) => p.isEmpty ? '' : '${p[0].toUpperCase()}${p.substring(1)}')
+            .map((p) => p.isEmpty
+                ? ''
+                : (p.toLowerCase() == 'gpt'
+                    ? 'GPT'
+                    : '${p[0].toUpperCase()}${p.substring(1)}'))
             .join(' ');
+
+    String name;
+    final directKnown = knownNames[raw.toLowerCase()];
+    if (directKnown != null) {
+      name = directKnown;
+    } else if (raw.contains('/')) {
+      final parts = raw.split('/').where((p) => p.trim().isNotEmpty).toList();
+      if (parts.length >= 2) {
+        final providerSeg = parts.first.toLowerCase() == 'openai'
+            ? 'OpenAI'
+            : formatSegment(parts.first);
+        final modelSeg = formatSegment(parts.skip(1).join(' '));
+        name = '$providerSeg · $modelSeg';
+      } else {
+        name = formatSegment(parts.isNotEmpty ? parts.first : raw);
+      }
+    } else {
+      name = formatSegment(raw);
+    }
 
     final base = isFallback ? l10n.aiFallbackLabel(name) : name;
     final normLevel = thinkingLevel?.toUpperCase().trim();
@@ -81,8 +110,9 @@ class MealAiValidationChips extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hasTelemetry = modelUsed != null && modelUsed!.isNotEmpty;
+    final hasMargin = calorieErrorMargin != null && calorieErrorMargin! > 0;
     if (confidencePercentage == null &&
-        calorieErrorMargin == null &&
+        !hasMargin &&
         !isPartial &&
         !hasTelemetry &&
         !decisionGateFailOpen) {
@@ -94,6 +124,13 @@ class MealAiValidationChips extends StatelessWidget {
     final isEn = (Localizations.maybeLocaleOf(context)?.languageCode ?? 'es')
         .toLowerCase()
         .startsWith('en');
+    final formattedFallbackReason =
+        AiFallbackReason.formatForDisplay(fallbackReason, isEn: isEn);
+    final fallbackTooltip = (isFallback &&
+            formattedFallbackReason != null &&
+            formattedFallbackReason.isNotEmpty)
+        ? '${l10n.aiFallbackModelTooltip} ($formattedFallbackReason)'
+        : l10n.aiFallbackModelTooltip;
     final trimmedGateReason =
         DecisionGateReason.formatForDisplay(decisionGateReason, isEn: isEn);
     final gateTooltip = (trimmedGateReason != null && trimmedGateReason.isNotEmpty)
@@ -111,7 +148,7 @@ class MealAiValidationChips extends StatelessWidget {
           _buildChip(
             icon: isFallback ? Icons.alt_route_rounded : Icons.auto_awesome,
             label: _formatTelemetry(l10n),
-            tooltip: isFallback ? l10n.aiFallbackModelTooltip : l10n.aiActiveModelTooltip,
+            tooltip: isFallback ? fallbackTooltip : l10n.aiActiveModelTooltip,
             color: isFallback ? AppColors.caloriesFlame : AppColors.aiText(context),
             backgroundColor: isFallback
                 ? AppColors.caloriesFlame.withValues(alpha: isDark ? 0.14 : 0.08)
@@ -140,7 +177,7 @@ class MealAiValidationChips extends StatelessWidget {
             borderColor:
                 _resolveConfidenceColor(confidencePercentage!).withValues(alpha: isDark ? 0.35 : 0.22),
           ),
-        if (calorieErrorMargin != null)
+        if (hasMargin)
           _buildChip(
             icon: Icons.tune,
             label: '±$calorieErrorMargin kcal',

@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -206,6 +208,74 @@ void main() {
         provider: AiInferenceProvider.openCodeGo,
       );
       expect(fallback.first.name, equals('gpt-4o-mini'));
+    });
+
+    test('surfaces length/content_filter as 422 and preserves typed network errors', () async {
+      final lengthClient = OpenAiCompatibleRestClient(
+        client: MockClient((_) async => http.Response(
+              jsonEncode({'choices': [{'finish_reason': 'length', 'message': {'content': ''}}]}),
+              200,
+            )),
+        telemetry: AiCacheTelemetry(),
+      );
+      await expectLater(
+        lengthClient.chatCompletions(
+          provider: AiInferenceProvider.openRouter,
+          apiKey: 'sk-test',
+          model: 'openai/gpt-4o-mini',
+          messages: const [],
+        ),
+        throwsA(isA<GeminiApiException>()
+            .having((e) => e.statusCode, 'statusCode', 422)
+            .having((e) => e.message, 'message', contains('MAX_TOKENS'))),
+      );
+
+      final filterClient = OpenAiCompatibleRestClient(
+        client: MockClient((_) async => http.Response(
+              jsonEncode({'choices': [{'finish_reason': 'content_filter', 'message': {'content': ''}}]}),
+              200,
+            )),
+        telemetry: AiCacheTelemetry(),
+      );
+      await expectLater(
+        filterClient.chatCompletions(
+          provider: AiInferenceProvider.openRouter,
+          apiKey: 'sk-test',
+          model: 'openai/gpt-4o-mini',
+          messages: const [],
+        ),
+        throwsA(isA<GeminiApiException>()
+            .having((e) => e.statusCode, 'statusCode', 422)
+            .having((e) => e.message, 'message', contains('SAFETY'))),
+      );
+
+      final netClient = OpenAiCompatibleRestClient(
+        client: MockClient((_) async => throw const SocketException('offline')),
+        telemetry: AiCacheTelemetry(),
+      );
+      await expectLater(
+        netClient.chatCompletions(
+          provider: AiInferenceProvider.openRouter,
+          apiKey: 'sk-test',
+          model: 'openai/gpt-4o-mini',
+          messages: const [],
+        ),
+        throwsA(isA<SocketException>()),
+      );
+
+      final timeoutClient = OpenAiCompatibleRestClient(
+        client: MockClient((_) async => throw TimeoutException('timeout')),
+        telemetry: AiCacheTelemetry(),
+      );
+      await expectLater(
+        timeoutClient.chatCompletions(
+          provider: AiInferenceProvider.openRouter,
+          apiKey: 'sk-test',
+          model: 'openai/gpt-4o-mini',
+          messages: const [],
+        ),
+        throwsA(isA<TimeoutException>()),
+      );
     });
   });
 }

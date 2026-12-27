@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:http/io_client.dart';
 import 'package:food_tracker/core/errors/gemini_api_exception.dart';
 import 'package:food_tracker/core/services/ai/ai_cache_telemetry.dart';
 import 'package:food_tracker/core/services/ai/gemini_payload_codec.dart';
@@ -13,8 +15,13 @@ class GeminiRestClient {
   final AiCacheTelemetry _telemetry;
   static const String baseUrl = 'https://generativelanguage.googleapis.com/v1beta';
 
+  static http.Client _createDefaultClient() {
+    final ioClient = HttpClient()..connectionTimeout = const Duration(seconds: 15);
+    return IOClient(ioClient);
+  }
+
   GeminiRestClient({http.Client? client, AiCacheTelemetry? telemetry})
-      : _client = client ?? http.Client(),
+      : _client = client ?? _createDefaultClient(),
         _telemetry = telemetry ?? AiCacheTelemetry.instance;
 
   static final GeminiRestClient instance = GeminiRestClient();
@@ -84,16 +91,25 @@ class GeminiRestClient {
         final decoded = jsonDecode(response.body) as Map<String, dynamic>;
         final usage = GeminiPayloadCodec.extractUsageMetadata(decoded, model: cleanModel, operation: operation);
         if (usage != null) _telemetry.recordRemoteUsage(usage);
-        return GeminiPayloadCodec.extractText(decoded);
+        final text = GeminiPayloadCodec.extractText(decoded);
+        GeminiPayloadCodec.throwIfTerminalEmptyReason(decoded, text);
+        return text;
       }
       throw GeminiApiException(
         statusCode: response.statusCode,
         message: 'Unary request failed (${response.statusCode}): ${response.body}',
       );
+    } on GeminiApiException {
+      rethrow;
     } on TimeoutException {
-      throw const GeminiApiException(statusCode: 408, message: 'Request timed out.');
+      rethrow;
+    } on SocketException {
+      rethrow;
+    } on HttpException {
+      rethrow;
+    } on HandshakeException {
+      rethrow;
     } catch (e) {
-      if (e is GeminiApiException) rethrow;
       throw GeminiApiException(statusCode: 500, message: e.toString());
     }
   }
@@ -116,6 +132,7 @@ class GeminiRestClient {
     bool streamSucceeded = false;
     final emittedChunks = <String>[];
     AiUsageMetrics? lastUsage;
+    Map<String, dynamic>? lastTerminalJson;
     try {
       final request = http.Request('POST', uri)
         ..headers.addAll(_headers(apiKey))
@@ -138,15 +155,24 @@ class GeminiRestClient {
         final decoded = jsonDecode(dataStr) as Map<String, dynamic>;
         final usage = GeminiPayloadCodec.extractUsageMetadata(decoded, model: cleanModel, operation: operation);
         if (usage != null) lastUsage = usage;
+        if (GeminiPayloadCodec.extractBlockOrFinishReason(decoded) != null) {
+          lastTerminalJson = decoded;
+        }
         final text = GeminiPayloadCodec.extractText(decoded);
         if (text.isNotEmpty) {
           emittedChunks.add(text);
           yield text;
         }
       }
+      if (emittedChunks.isEmpty && lastTerminalJson != null) {
+        GeminiPayloadCodec.throwIfTerminalEmptyReason(lastTerminalJson, '');
+      }
       streamSucceeded = true;
       if (lastUsage != null) _telemetry.recordRemoteUsage(lastUsage);
     } catch (e) {
+      if (e is GeminiApiException && e.statusCode >= 400 && e.statusCode < 500) {
+        rethrow;
+      }
       debugPrint('GeminiRestClient: SSE cut ($e), activating unary fallback');
       if (emittedChunks.isNotEmpty) {
         throw GeminiApiException(statusCode: 500, message: 'SSE stream cut mid-transfer: $e');
@@ -164,7 +190,7 @@ class GeminiRestClient {
   /// Evaluates decision using the dedicated Gemini Decisions API (`POST /v1beta/decisions`).
   Future<Map<String, dynamic>> postDecision({
     required String apiKey, required Map<String, dynamic> body,
-    String model = 'gemini-decision-2', Duration timeout = const Duration(milliseconds: 5000),
+    String model = 'gemini-decision-2', Duration timeout = const Duration(milliseconds: 8000),
   }) async {
     final effectiveModel = normalizeModelId((body['model'] ?? model).toString());
     final payload = <String, dynamic>{...body, 'model': effectiveModel};

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -81,7 +82,7 @@ void main() {
         model: 'gemini-3.5-flash-lite',
         thinkingLevel: 'LOW',
       );
-      expect(configLiteExplicit['thinkingConfig'], equals({'thinkingLevel': 'LOW'}));
+      expect(configLiteExplicit.containsKey('thinkingConfig'), isFalse);
 
       expect(GeminiRestClient.normalizeModelId('models/gemini-3.1-pro'), equals('gemini-3.1-pro-preview'));
 
@@ -382,6 +383,73 @@ void main() {
       await expectLater(
         client.deleteCachedContent(apiKey: testApiKey, name: 'cachedContents/12345'),
         completes,
+      );
+    });
+
+    test('streamGenerateContent rethrows 4xx/429 without unary fallback', () async {
+      for (final status in [400, 401, 402, 403, 404, 422, 429]) {
+        var calls = 0;
+        final mockClient = MockClient.streaming((request, bodyStream) async {
+          calls++;
+          return http.StreamedResponse(
+            Stream.fromIterable([utf8.encode('{"error":"status $status"}')]),
+            status,
+          );
+        });
+        final client = GeminiRestClient(client: mockClient);
+        await expectLater(
+          client.streamGenerateContent(
+            apiKey: testApiKey,
+            model: 'gemini-3.8-flash',
+            contents: const [],
+          ).toList(),
+          throwsA(isA<GeminiApiException>().having((e) => e.statusCode, 'statusCode', status)),
+        );
+        expect(calls, equals(1));
+      }
+    });
+
+    test('generateContent surfaces MAX_TOKENS and SAFETY as 422 and preserves typed network errors', () async {
+      final maxTokensClient = GeminiRestClient(
+        client: MockClient((_) async => http.Response(
+              jsonEncode({'candidates': [{'finishReason': 'MAX_TOKENS', 'content': {'parts': []}}]}),
+              200,
+            )),
+      );
+      await expectLater(
+        maxTokensClient.generateContent(apiKey: testApiKey, model: 'gemini-3.8-flash', contents: const []),
+        throwsA(isA<GeminiApiException>()
+            .having((e) => e.statusCode, 'statusCode', 422)
+            .having((e) => e.message, 'message', contains('MAX_TOKENS'))),
+      );
+
+      final safetyClient = GeminiRestClient(
+        client: MockClient((_) async => http.Response(
+              jsonEncode({'promptFeedback': {'blockReason': 'SAFETY'}, 'candidates': []}),
+              200,
+            )),
+      );
+      await expectLater(
+        safetyClient.generateContent(apiKey: testApiKey, model: 'gemini-3.8-flash', contents: const []),
+        throwsA(isA<GeminiApiException>()
+            .having((e) => e.statusCode, 'statusCode', 422)
+            .having((e) => e.message, 'message', contains('SAFETY'))),
+      );
+
+      final socketClient = GeminiRestClient(
+        client: MockClient((_) async => throw const SocketException('offline')),
+      );
+      await expectLater(
+        socketClient.generateContent(apiKey: testApiKey, model: 'gemini-3.8-flash', contents: const []),
+        throwsA(isA<SocketException>()),
+      );
+
+      final timeoutClient = GeminiRestClient(
+        client: MockClient((_) async => throw TimeoutException('slow')),
+      );
+      await expectLater(
+        timeoutClient.generateContent(apiKey: testApiKey, model: 'gemini-3.8-flash', contents: const []),
+        throwsA(isA<TimeoutException>()),
       );
     });
   });

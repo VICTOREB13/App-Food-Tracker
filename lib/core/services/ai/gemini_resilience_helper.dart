@@ -35,13 +35,22 @@ class GeminiResilienceHelper {
   static const String fallbackModel = 'gemini-3.6-flash';
   static const String secondaryFallbackModel = 'gemini-3.5-flash-lite';
 
+  static final RegExp _nonRetriableStatus = RegExp(r'\b(?:400|401|402|403|404)\b');
+
   static bool isRetriableError(dynamic error) {
     if (error == null) return false;
+    final s = error.toString().toLowerCase();
+    const nonRetriable = [
+      'payment_required', 'insufficient_quota', 'insufficient credits',
+      'per day', 'per_day', 'limit: 0', 'billing', 'daily quota',
+      'quota exceeded for metric', 'context_length_exceeded', 'max_tokens',
+      'safety', 'recitation', 'prohibited_content', 'content_filter',
+    ];
+    if (_nonRetriableStatus.hasMatch(s) || nonRetriable.any(s.contains)) return false;
     if (error is SocketException || error is TimeoutException ||
         error is HttpException || error is HandshakeException || error is FormatException) {
       return true;
     }
-    final s = error.toString().toLowerCase();
     const patterns = ['429', 'resource_exhausted', 'quota', 'rate limit', '500', '502', '503', '504',
       'bad gateway', 'gateway timeout', 'unavailable', 'overloaded', 'socketexception', 'timeoutexception',
       'clientexception', 'handshakeexception', 'httpexception', 'formatexception', 'unexpected character',
@@ -58,6 +67,7 @@ class GeminiResilienceHelper {
     String secondaryModel = fallbackModel,
     int maxAttempts = 3,
     List<Duration>? customDelays,
+    void Function(Object error, String fromModel, String toModel)? onFallback,
     @visibleForTesting bool addJitter = true,
   }) async {
     final delays = customDelays ?? const [Duration(seconds: 2), Duration(seconds: 5), Duration(seconds: 10)];
@@ -72,9 +82,11 @@ class GeminiResilienceHelper {
         lastError = e;
         if (!isRetriableError(e) || attempt == maxAttempts - 1) rethrow;
 
-        if (attempt >= 1 && currentModel != secondaryModel) {
+        if ((attempt >= 1 || attempt + 1 >= maxAttempts - 1) && currentModel != secondaryModel) {
+          final fromModel = currentModel;
           currentModel = secondaryModel;
-          debugPrint('GeminiResilienceHelper: Falling back to $currentModel');
+          onFallback?.call(e, fromModel, currentModel);
+          debugPrint('GeminiResilienceHelper: Falling back from $fromModel to $currentModel');
         }
 
         final baseDelay = attempt < delays.length ? delays[attempt] : delays.last;

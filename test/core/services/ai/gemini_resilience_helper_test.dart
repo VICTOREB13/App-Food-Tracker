@@ -257,5 +257,54 @@ void main() {
       expect(result.items[1].estimatedGrams, equals(175.0));
       expect(result.totalCalories, equals(423.0));
     });
+
+    test('isRetriableError blocks quota exhaustion, MAX_TOKENS, SAFETY, and 4xx without false substring matches', () {
+      for (final err in [
+        '402 Payment Required',
+        'insufficient_quota',
+        'insufficient credits',
+        '429 quota exceeded for metric requests per day',
+        '429 limit: 0',
+        'billing disabled',
+        'context_length_exceeded',
+        'MAX_TOKENS: output exhausted',
+        'SAFETY: blocked',
+        'RECITATION',
+        '404 Not Found',
+      ]) {
+        expect(GeminiResilienceHelper.isRetriableError(err), isFalse, reason: '$err must not retry');
+      }
+      expect(GeminiResilienceHelper.isRetriableError('TimeoutException after 90400ms'), isTrue);
+    });
+
+    test('executeWithRetry with maxAttempts 2 switches to secondary model and invokes onFallback', () async {
+      final seen = <String>[];
+      String? capturedFrom;
+      String? capturedTo;
+      Object? capturedErr;
+
+      final result = await GeminiResilienceHelper.executeWithRetry<String>(
+        primaryModel: 'gemini-3.8-flash',
+        maxAttempts: 2,
+        customDelays: [Duration.zero],
+        addJitter: false,
+        onFallback: (error, fromModel, toModel) {
+          capturedErr = error;
+          capturedFrom = fromModel;
+          capturedTo = toModel;
+        },
+        action: (attempt, currentModel) async {
+          seen.add(currentModel);
+          if (attempt == 0) throw Exception('503 Service Unavailable');
+          return 'ok:$currentModel';
+        },
+      );
+
+      expect(result, equals('ok:gemini-3.6-flash'));
+      expect(seen, equals(['gemini-3.8-flash', 'gemini-3.6-flash']));
+      expect(capturedFrom, equals('gemini-3.8-flash'));
+      expect(capturedTo, equals('gemini-3.6-flash'));
+      expect(capturedErr.toString(), contains('503'));
+    });
   });
 }

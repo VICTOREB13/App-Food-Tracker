@@ -152,7 +152,7 @@ abstract class AppLocalizationsEnMeal extends AppLocalizationsEnDashboard {
   @override String get aiSwapsSubtitle => 'Practical, easy local alternatives:';
   @override String get aiPartialAnalysis => 'Partial analysis';
   @override String get aiPartialTooltip => 'Response partially recovered after a network interruption.';
-  @override String get aiFallbackModelTooltip => 'Fallback model used after a network interruption';
+  @override String get aiFallbackModelTooltip => 'A fallback model was used.';
   @override String get aiActiveModelTooltip => 'Active inference model';
   @override String aiEffortBadge(String base, String effort) => '$base · Effort: $effort';
   @override String aiFallbackLabel(String name) => 'Fallback: $name';

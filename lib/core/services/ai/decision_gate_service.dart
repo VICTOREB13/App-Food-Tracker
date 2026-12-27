@@ -10,17 +10,17 @@ import 'package:food_tracker/features/food_entry/services/image_processing_servi
 export 'package:food_tracker/core/interfaces/decision_gate_service_interface.dart';
 
 /// Pre-gate decision service using 'gemini-decision-2' via POST /v1beta/decisions.
-/// Evaluates a 768px photo against 4 typed questions: is_food, image_quality, dish_complexity, meal_category.
-/// Enforces strict BYOK and fails open on timeout (>6000ms) or network drops.
+/// Evaluates a 512px photo against 4 typed questions: is_food, image_quality, dish_complexity, meal_category.
+/// Enforces strict BYOK and fails open on timeout (>8000ms) or network drops.
 class DecisionGateService implements IDecisionGateService {
   final GeminiRestClient _restClient;
   final SecureStorageService _secureStorage;
   final ImageProcessingService _imageProcessor;
 
   static const String decisionModel = 'gemini-decision-2';
-  static const Duration timeoutDuration = Duration(milliseconds: 6000);
-  static const int _compactJpegMaxBytes = 350 * 1024;
-  static const String _defaultResolution = 'medium';
+  static const Duration timeoutDuration = Duration(milliseconds: 8000);
+  static const int _compactJpegMaxBytes = 64 * 1024;
+  static const String _defaultResolution = 'low';
 
   static const Map<String, dynamic> _decisionQuestions = {
     'is_food': {
@@ -42,8 +42,9 @@ class DecisionGateService implements IDecisionGateService {
       'instructions': 'Classify the culinary complexity and number of distinct ingredients in the dish.',
       'criteria': {
         'simple': '1-2 clearly separated basic ingredients or single item.',
-        'medium': '3-4 distinct ingredients or standard home-cooked meal.',
-        'complex': '5+ mixed ingredients, layered sauces, stews, or dense recipes.',
+        'medium': '3-4 clearly separated ingredients with minimal sauce or overlap.',
+        'complex':
+            '5+ ingredients, mixed dishes, stews, sauces, or filled/occluded foods (e.g. stuffed breads, sandwiches, pasta with sauce).',
         'extreme': 'Banquet, multi-dish spread, or heavily occluded dense casserole.',
         'other': 'Not food, unrecognizable, or impossible to determine dish complexity.',
       },
@@ -83,7 +84,7 @@ class DecisionGateService implements IDecisionGateService {
     }
 
     try {
-      final preparedBytes = await _ensureMax768(photoBytes);
+      final preparedBytes = await _ensureMax512(photoBytes);
       final mimeType = _detectImageMimeType(preparedBytes);
       final base64Image = base64Encode(preparedBytes);
       final payload = _buildDecisionsPayload(
@@ -110,13 +111,13 @@ class DecisionGateService implements IDecisionGateService {
     }
   }
 
-  Future<Uint8List> _ensureMax768(Uint8List bytes) async {
+  Future<Uint8List> _ensureMax512(Uint8List bytes) async {
     if (_isCompactJpeg(bytes)) return bytes;
     try {
       return await _imageProcessor.compressAndResizeAsync(
         bytes,
-        targetMaxDimension: 768,
-        quality: 85,
+        targetMaxDimension: 512,
+        quality: 70,
       );
     } catch (_) {
       return bytes;
