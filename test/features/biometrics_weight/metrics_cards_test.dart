@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:food_tracker/core/models/daily_goals.dart';
+import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
 import 'package:food_tracker/features/biometrics_weight/models/weight_log.dart';
 import 'package:food_tracker/features/biometrics_weight/widgets/weekly_digest_card.dart';
 import 'package:food_tracker/features/biometrics_weight/widgets/weight_history_bento_card.dart';
@@ -12,6 +13,7 @@ import 'package:food_tracker/features/settings_profile/widgets/profile/metabolic
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
+import '../../support/fake_secure_storage.dart';
 
 Widget _wrapMetrics(Widget child) => MaterialApp(home: Scaffold(body: child));
 
@@ -197,6 +199,69 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(SnackBar), findsOneWidget);
+    });
+
+    testWidgets('Saving edited prompt syncs SecureStorage, SQLite callback, and reopened sheet', (tester) async {
+      final rawStorage = FakeSecureStorage();
+      final secure = SecureStorageService.withStorage(rawStorage);
+      SecureStorageService.setMockInstance(secure);
+      addTearDown(SecureStorageService.resetInstance);
+
+      UserProfile? savedToDb;
+      UserProfile? callbackProfile;
+      await tester.pumpWidget(
+        _wrapMetricsEs(
+          MetabolicSummaryBentoCard(
+            profile: sampleProfile,
+            profileSaver: (p) async {
+              savedToDb = p;
+              return 1;
+            },
+            onProfileUpdated: (p) => callbackProfile = p,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('master_prompt_open_sheet_button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Editor de Prompt'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField), 'Prompt editado para SQLite');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Guardar Prompt'));
+      await tester.pumpAndSettle();
+
+      expect(await secure.getMasterPrompt(), equals('Prompt editado para SQLite'));
+      expect(savedToDb?.masterPrompt, equals('Prompt editado para SQLite'));
+      expect(callbackProfile?.masterPrompt, equals('Prompt editado para SQLite'));
+    });
+
+    testWidgets('Shows error snackbar when SQLite profile save fails', (tester) async {
+      final secure = SecureStorageService.withStorage(FakeSecureStorage());
+      SecureStorageService.setMockInstance(secure);
+      addTearDown(SecureStorageService.resetInstance);
+
+      await tester.pumpWidget(
+        _wrapMetricsEs(
+          MetabolicSummaryBentoCard(
+            profile: sampleProfile,
+            profileSaver: (_) async => throw Exception('DB locked'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('master_prompt_open_sheet_button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Editor de Prompt'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField), 'No debe reportar éxito');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Guardar Prompt'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('No se pudo guardar el prompt en el perfil local.'), findsOneWidget);
     });
   });
 

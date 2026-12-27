@@ -70,7 +70,7 @@ void main() {
       expect(context, contains('Quaker - Avena en Hojuelas (370 kcal/100g, P: 13.0g, C: 66.0g, F: 7.0g)'));
     });
 
-    test('GeminiResilienceHelper injects pantry context into system prompt', () {
+    test('GeminiResilienceHelper injects pantry context into system prompt without masterPrompt bias', () {
       const pantrySnippet = 'Despensa del usuario: Harina PAN (365 kcal/100g)';
       final systemPrompt = GeminiResilienceHelper.buildSystemPrompt(
         masterPrompt: 'Objetivo: Déficit calórico',
@@ -80,6 +80,7 @@ void main() {
       expect(systemPrompt, contains('--- DESPENSA Y MARCAS PERSONALES DEL COMENSAL ---'));
       expect(systemPrompt, contains(pantrySnippet));
       expect(systemPrompt, contains('utiliza prioritariamente los valores y proporciones de su despensa personal'));
+      expect(systemPrompt, isNot(contains('Déficit calórico')));
     });
 
     test('GeminiVisionService builds system instruction with pantry context', () {
@@ -93,7 +94,7 @@ void main() {
       expect(instruction, contains(pantrySnippet));
     });
 
-    test('caps pantry prompt context at 40 items, prioritizes verified items, and includes micronutrients', () async {
+    test('caps empty-hint pantry prompt context at 10 items, prioritizes verified items, and includes micronutrients', () async {
       for (int i = 0; i < 45; i++) {
         await pantryDao.insertPantryItem(PantryItem(
           id: 'item_$i',
@@ -110,7 +111,7 @@ void main() {
 
       final context = await pantryDao.getPantryPromptContext();
       final entries = context.replaceFirst('Despensa del usuario: ', '').split('; ');
-      expect(entries.length, equals(40));
+      expect(entries.length, equals(10));
       expect(entries.first, contains('Alimento 0'));
       expect(entries.first, contains('Fib: 4.5g'));
       expect(entries.first, contains('Na: 120mg'));

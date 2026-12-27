@@ -2,9 +2,9 @@ import 'package:food_tracker/features/settings_profile/models/user_profile.dart'
 import 'package:food_tracker/features/biometrics_weight/services/metabolic_calculator.dart';
 
 /// Clinical Master Prompt synthesizer translating user biometrics and metabolic targets
-/// into Markdown format for multimodal AI visual meal analysis (Gemini Vision).
+/// into Markdown format for longitudinal coaching in `DietAdvisorService`.
 class MetabolicPromptGenerator {
-  /// Synthesizes the Master Prompt in Markdown format for injection into Gemini Vision
+  /// Synthesizes the Master Prompt in Markdown format for `DietAdvisorService` coaching.
   static String generate(UserProfile profile, {String language = 'es'}) {
     final isEn = language.toLowerCase().startsWith('en');
     final isFemale = MetabolicCalculator.normalizeGender(profile.gender) == 'female';
@@ -39,11 +39,11 @@ class MetabolicPromptGenerator {
       buffer.writeln('- **Protein**: ${profile.targetProtein.toStringAsFixed(0)} g/day (${(profile.targetProtein * 4.0).toStringAsFixed(0)} kcal)');
       buffer.writeln('- **Carbohydrates**: ${profile.targetCarbs.toStringAsFixed(0)} g/day (${(profile.targetCarbs * 4.0).toStringAsFixed(0)} kcal)');
       buffer.writeln('- **Fat**: ${profile.targetFat.toStringAsFixed(0)} g/day (${(profile.targetFat * 9.0).toStringAsFixed(0)} kcal)\n');
-      buffer.writeln('## 5. Clinical Directives for Visual Estimation (Gemini Vision)');
-      buffer.writeln('- **Protein Priority**: Pay close attention to protein portions to ensure goal requirements ($goalDisplay).');
-      buffer.writeln('- **Caloric Density & Hidden Fat**: Account for cooking oils and hidden fats considering the daily calorie budget.');
-      buffer.writeln('- **Carbohydrate Volumetrics**: Rigorously assess starches, grains, and cooked legumes following anatomical volumetric rules.');
-      buffer.writeln('- **Goal Alignment**: Tailor observations towards achieving ${_formatGoalShort(profile.bodyGoal, isEn: isEn)}.');
+      buffer.writeln('## 5. Directives for the Diet Advisor');
+      buffer.writeln('- **Protein Priority**: Evaluate longitudinal intake against daily protein requirements for the goal ($goalDisplay).');
+      buffer.writeln('- **Fat & Sodium Balance**: Flag recurring patterns of excess saturated fat, cooking oils, or sodium relative to the daily budget.');
+      buffer.writeln('- **Fiber & Carbohydrates**: Review fiber density, whole grains, and legumes against the target macronutrient split.');
+      buffer.writeln('- **Goal Alignment**: Tailor visual hand menus and practical swaps towards ${_formatGoalShort(profile.bodyGoal, isEn: isEn)}.');
     } else {
       buffer.writeln('# Contexto Biológico y Metas Nutricionales del Comensal\n');
       buffer.writeln('## 1. Datos Biométricos');
@@ -64,11 +64,11 @@ class MetabolicPromptGenerator {
       buffer.writeln('- **Proteínas**: ${profile.targetProtein.toStringAsFixed(0)} g/día (${(profile.targetProtein * 4.0).toStringAsFixed(0)} kcal)');
       buffer.writeln('- **Carbohidratos**: ${profile.targetCarbs.toStringAsFixed(0)} g/día (${(profile.targetCarbs * 4.0).toStringAsFixed(0)} kcal)');
       buffer.writeln('- **Grasas**: ${profile.targetFat.toStringAsFixed(0)} g/día (${(profile.targetFat * 9.0).toStringAsFixed(0)} kcal)\n');
-      buffer.writeln('## 5. Instrucciones Clínicas para la Estimación Visual (Gemini Vision)');
-      buffer.writeln('- **Prioridad Proteica**: Presta atención especial a las fuentes de proteína para verificar si la porción cubre los requerimientos del objetivo ($goalDisplay).');
-      buffer.writeln('- **Densidad Calórica y Grasa Oculta**: Ajusta las estimaciones de grasa oculta y aceite de cocina teniendo en cuenta el presupuesto calórico del comensal.');
-      buffer.writeln('- **Volumetría de Carbohidratos**: Evalúa con rigor la cantidad de almidones, cereales y legumbres cocidas según las reglas volumétricas anatómicas.');
-      buffer.writeln('- **Alineación con el Objetivo**: Ofrece observaciones en la justificación visual orientadas al cumplimiento de la meta de ${_formatGoalShort(profile.bodyGoal, isEn: isEn)}.');
+      buffer.writeln('## 5. Directrices para el Asesor Nutricional (Diet Advisor)');
+      buffer.writeln('- **Prioridad Proteica**: Evalúa en el historial semanal si el consumo promedio cubre los requerimientos del objetivo ($goalDisplay).');
+      buffer.writeln('- **Equilibrio de Grasas y Sodio**: Identifica patrones recurrentes de exceso de grasa saturada, aceites de cocción o sodio respecto al presupuesto diario.');
+      buffer.writeln('- **Fibra y Carbohidratos**: Revisa la densidad de fibra, cereales integrales y legumbres frente a la distribución objetivo de macronutrientes.');
+      buffer.writeln('- **Alineación con el Objetivo**: Propón menús visuales y sustituciones prácticas orientadas a ${_formatGoalShort(profile.bodyGoal, isEn: isEn)}.');
     }
 
     return buffer.toString();

@@ -155,9 +155,9 @@ class MetabolicCalculator {
     );
   }
 
-  /// Synthesizes the Master Prompt in Markdown format for injection into Gemini Vision
-  static String generateMasterPrompt(UserProfile profile) =>
-      MetabolicPromptGenerator.generate(profile);
+  /// Synthesizes the Master Prompt in Markdown format for longitudinal coaching in `DietAdvisorService`.
+  static String generateMasterPrompt(UserProfile profile, {String language = 'es'}) =>
+      MetabolicPromptGenerator.generate(profile, language: language);
 
   /// Calculates a complete UserProfile with BMR, TDEE, Caloric goal, macros, and Master Prompt
   static UserProfile calculateProfile({

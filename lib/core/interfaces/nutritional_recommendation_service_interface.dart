@@ -21,5 +21,6 @@ abstract class INutritionalRecommendationService implements IDietAdvisorService 
   Future<DietPatternInsight> getDietPatternInsights({
     int days = 7,
     bool forceRefresh = false,
+    String? language,
   });
 }

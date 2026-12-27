@@ -128,4 +128,17 @@ abstract class AppLocalizationsProfile extends AppLocalizationsMetrics {
   String get wheelPickerHeightTitle;
   String get wheelPickerWeightTitle;
   String get wheelPickerOpenHint;
+  String get masterPromptTitle;
+  String get promptTabSummary;
+  String get promptTabEditor;
+  String get promptCardBiometrics;
+  String promptBiometricsSubtitle(String age, String gender, String height, String bmr);
+  String get promptCardTdee;
+  String promptTdeeSubtitle(String level, String steps);
+  String get promptCardCalorieBudget;
+  String promptGoalSubtitle(String goal);
+  String get promptActiveHeader;
+  String get promptCopyShort;
+  String get promptCarbsShort;
+  String get promptSaveError;
 }

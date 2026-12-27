@@ -19,6 +19,7 @@ class _AiSheetsFakeDietPatternService implements IDietAdvisorService {
   Future<DietPatternInsight> getDietPatternInsights({
     int days = 7,
     bool forceRefresh = false,
+    String? language,
   }) async {
     requestedDays = days;
     requestedForceRefresh = forceRefresh;
@@ -205,11 +206,15 @@ void main() {
       await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Prompt Maestro'), findsOneWidget);
-      expect(find.text('Resumen Bento'), findsOneWidget);
-      expect(find.text('Editor de Prompt'), findsOneWidget);
+      expect(find.text('Master Prompt'), findsOneWidget);
+      expect(find.text('Bento Summary'), findsOneWidget);
+      expect(find.text('Prompt Editor'), findsOneWidget);
+      expect(find.text('BIOMETRICS'), findsOneWidget);
+      expect(find.text('TDEE EXPENDITURE'), findsOneWidget);
+      expect(find.text('CALORIE BUDGET'), findsOneWidget);
+      expect(find.text('ACTIVE ADVISOR PROMPT'), findsOneWidget);
 
-      await tester.tap(find.text('Editor de Prompt'));
+      await tester.tap(find.text('Prompt Editor'));
       await tester.pumpAndSettle();
 
       expect(find.text('Restore Default'), findsOneWidget);

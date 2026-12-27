@@ -128,4 +128,17 @@ abstract class AppLocalizationsEsProfile extends AppLocalizationsEsMetrics {
   @override String get wheelPickerHeightTitle => 'Elegir estatura';
   @override String get wheelPickerWeightTitle => 'Elegir peso';
   @override String get wheelPickerOpenHint => 'Abrir rueda';
+  @override String get masterPromptTitle => 'Prompt Maestro';
+  @override String get promptTabSummary => 'Resumen Bento';
+  @override String get promptTabEditor => 'Editor de Prompt';
+  @override String get promptCardBiometrics => 'BIOMETRÍA';
+  @override String promptBiometricsSubtitle(String age, String gender, String height, String bmr) => '$age años · $gender · $height cm\nTMB: $bmr kcal';
+  @override String get promptCardTdee => 'GASTO TDEE';
+  @override String promptTdeeSubtitle(String level, String steps) => 'Nivel: $level\nPasos: ~$steps';
+  @override String get promptCardCalorieBudget => 'PRESUPUESTO CALÓRICO';
+  @override String promptGoalSubtitle(String goal) => 'Objetivo: $goal';
+  @override String get promptActiveHeader => 'PROMPT DEL ASESOR ACTIVO';
+  @override String get promptCopyShort => 'Copiar prompt';
+  @override String get promptCarbsShort => 'Carbos';
+  @override String get promptSaveError => 'No se pudo guardar el prompt en el perfil local.';
 }

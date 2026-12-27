@@ -93,16 +93,17 @@ void main() {
       expect(restored.generalSummary, equals(insight.generalSummary));
     });
 
-    test('fallback factory produces comprehensive safe defaults', () {
-      final fallback = DietPatternInsight.fallback(days: 30);
-      expect(fallback.daysAnalyzed, equals(30));
-      expect(fallback.fatInsight.isNotEmpty, isTrue);
-      expect(fallback.proteinInsight.isNotEmpty, isTrue);
-      expect(fallback.fiberInsight.isNotEmpty, isTrue);
-      expect(fallback.sodiumInsight.isNotEmpty, isTrue);
-      expect(fallback.visualHandMenu.isNotEmpty, isTrue);
-      expect(fallback.suggestedSwaps.isNotEmpty, isTrue);
-      expect(fallback.generalSummary.isNotEmpty, isTrue);
+    test('fallback factory produces localized ES/EN safe defaults', () {
+      final fallbackEs = DietPatternInsight.fallback(days: 30, language: 'es');
+      expect(fallbackEs.daysAnalyzed, equals(30));
+      expect(fallbackEs.visualHandMenu.first, contains('Desayuno:'));
+      expect(fallbackEs.generalSummary.isNotEmpty, isTrue);
+
+      final fallbackEn = DietPatternInsight.fallback(days: 14, language: 'en');
+      expect(fallbackEn.daysAnalyzed, equals(14));
+      expect(fallbackEn.visualHandMenu.first, contains('Breakfast:'));
+      expect(fallbackEn.fatInsight, contains('Prioritize unsaturated fats'));
+      expect(fallbackEn.suggestedSwaps.first, contains('Swap'));
     });
 
     test('copyWith updates specified fields and preserves existing values', () {
@@ -339,6 +340,81 @@ void main() {
       final insight = await recService.getDietPatternInsights(days: 14);
       expect(insight.daysAnalyzed, equals(14));
       expect(insight.visualHandMenu.isNotEmpty, isTrue);
+    });
+
+    test('injects masterPrompt, enriched history, ES/EN parity, and invalidates cache on prompt or locale change', () async {
+      final now = DateTime.now();
+      final daysSinceMon = (now.weekday - DateTime.monday) % 7;
+      final daysSinceSat = (now.weekday - DateTime.saturday) % 7;
+      final monday = DateTime(now.year, now.month, now.day - daysSinceMon);
+      final saturday = DateTime(now.year, now.month, now.day - daysSinceSat);
+      await DatabaseService.instance.saveUserProfile(UserProfile(
+        name: 'Victor', age: 29, gender: 'male', height: 170, weight: 60.5,
+        bmr: 1520, tdee: 2073, targetCalories: 1573, targetProtein: 121,
+        targetCarbs: 163, targetFat: 48, bodyGoal: 'fat_loss',
+        masterPrompt: 'Profile fallback master prompt',
+      ));
+      await DatabaseService.instance.insertMeal(Meal(
+        id: 'm_wk_1', name: 'Pasta con salsa', mealType: 'Almuerzo', date: monday,
+        calories: 700, protein: 22, carbs: 88, fat: 28, fiber: 4, sodium: 950, sugar: 9,
+      ));
+      await DatabaseService.instance.insertMeal(Meal(
+        id: 'm_we_1', name: 'Pan de jamon', mealType: 'Desayuno', date: saturday,
+        calories: 580, protein: 20, carbs: 65, fat: 24, fiber: 2, sodium: 820, sugar: 14,
+      ));
+      await storageService.setGeminiApiKey('AIzaSyFakeKeyTest');
+      await storageService.setMasterPrompt('Custom Advisor Goal: 1573 kcal deficit');
+
+      final capturedPrompts = <String>[];
+      final capturedSystems = <String>[];
+      final mockHttp = MockClient((request) async {
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        capturedSystems.add(((body['systemInstruction'] as Map)['parts'] as List).first['text'] as String);
+        capturedPrompts.add((((body['contents'] as List).first as Map)['parts'] as List).first['text'] as String);
+        return http.Response(jsonEncode({
+          'candidates': [{
+            'content': {
+              'parts': [{
+                'text': jsonEncode({
+                  'days_analyzed': 7, 'fat_insight': 'OK', 'protein_insight': 'OK',
+                  'fiber_insight': 'OK', 'sodium_insight': 'OK',
+                  'visual_hand_menu': ['Item'], 'suggested_swaps': ['Swap'], 'general_summary': 'Summary',
+                })
+              }]
+            }
+          }]
+        }), 200, headers: {'content-type': 'application/json'});
+      });
+
+      final service = DietAdvisorService(
+        dbService: DatabaseService.instance,
+        storageService: storageService,
+        restClient: GeminiRestClient(client: mockHttp),
+      );
+
+      await service.getDietPatternInsights(days: 7, language: 'es');
+      expect(capturedSystems.last, contains('Eres un nutricionista clínico'));
+      expect(capturedPrompts.last, contains('Custom Advisor Goal: 1573 kcal deficit'));
+      expect(capturedPrompts.last, contains('Desglose por tipo de comida:'));
+      expect(capturedPrompts.last, contains('Platos con más grasa'));
+      expect(capturedPrompts.last, contains('Platos con más sodio'));
+      expect(capturedPrompts.last, contains('Promedio entre semana vs fin de semana'));
+      expect(capturedPrompts.last, contains('Pasta con salsa'));
+
+      // Switching language invalidates cache and sends English instructions
+      await service.getDietPatternInsights(days: 7, language: 'en');
+      expect(capturedSystems.length, equals(2));
+      expect(capturedSystems.last, contains('expert clinical nutritionist'));
+      expect(capturedPrompts.last, contains('DINER CONTEXT & GOALS (MASTER PROMPT)'));
+      expect(capturedPrompts.last, contains('Meal-type breakdown:'));
+      expect(capturedPrompts.last, contains('Weekday vs weekend avg:'));
+      expect(capturedPrompts.last, contains('Highest-fat dishes'));
+
+      // Updating masterPrompt invalidates cache
+      await storageService.setMasterPrompt('Updated Advisor Goal: maintenance');
+      await service.getDietPatternInsights(days: 7, language: 'en');
+      expect(capturedSystems.length, equals(3));
+      expect(capturedPrompts.last, contains('Updated Advisor Goal: maintenance'));
     });
   });
 }

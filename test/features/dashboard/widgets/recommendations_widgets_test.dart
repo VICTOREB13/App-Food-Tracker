@@ -273,7 +273,7 @@ class _FakeNutritionalRecommendationService implements INutritionalRecommendatio
   }
 
   @override
-  Future<DietPatternInsight> getDietPatternInsights({int days = 7, bool forceRefresh = false}) async {
-    return DietPatternInsight.fallback(days: days);
+  Future<DietPatternInsight> getDietPatternInsights({int days = 7, bool forceRefresh = false, String? language}) async {
+    return DietPatternInsight.fallback(days: days, language: language ?? 'es');
   }
 }

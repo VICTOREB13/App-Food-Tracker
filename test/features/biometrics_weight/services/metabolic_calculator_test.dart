@@ -343,11 +343,19 @@ void main() {
       expect(prompt, contains('245 g/día'));
       expect(prompt, contains('61 g/día'));
 
-      // Sección 5: Directrices Clínicas para Gemini Vision
-      expect(prompt, contains('## 5. Instrucciones Clínicas para la Estimación Visual (Gemini Vision)'));
+      // Sección 5: Directrices para el Asesor Nutricional (Diet Advisor)
+      expect(prompt, contains('## 5. Directrices para el Asesor Nutricional (Diet Advisor)'));
       expect(prompt, contains('Prioridad Proteica'));
-      expect(prompt, contains('Densidad Calórica y Grasa Oculta'));
-      expect(prompt, contains('Volumetría de Carbohidratos'));
+      expect(prompt, contains('Equilibrio de Grasas y Sodio'));
+      expect(prompt, contains('Fibra y Carbohidratos'));
+      expect(prompt, isNot(contains('Gemini Vision')));
+      expect(prompt, isNot(contains('grasa oculta')));
+      expect(prompt, isNot(contains('justificación visual')));
+
+      final promptEn = MetabolicCalculator.generateMasterPrompt(profile, language: 'en');
+      expect(promptEn, contains('## 5. Directives for the Diet Advisor'));
+      expect(promptEn, contains('Fat & Sodium Balance'));
+      expect(promptEn, isNot(contains('Gemini Vision')));
     });
   });
 
