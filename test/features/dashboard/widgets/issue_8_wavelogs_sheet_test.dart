@@ -3,6 +3,10 @@ import 'package:flutter/foundation.dart' show Uint8List;
 import 'package:flutter/services.dart' show MethodChannel, MissingPluginException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:food_tracker/core/database/daos/database_schema.dart';
+import 'package:food_tracker/core/database/database_service.dart';
 import 'package:food_tracker/core/services/ai/gemini_vision_service.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
@@ -340,11 +344,23 @@ void main() {
     });
 
     testWidgets('WavelogsBottomSheet retains recorded audio bytes and submits them to AI', (tester) async {
+      sqfliteFfiInit();
+      databaseFactory = databaseFactoryFfiNoIsolate;
+      SharedPreferences.setMockInitialValues({});
+      final db = await databaseFactoryFfiNoIsolate.openDatabase(
+        inMemoryDatabasePath,
+        options: OpenDatabaseOptions(
+          version: 1,
+          onCreate: (d, _) => DatabaseSchema.createPantryTable(d),
+        ),
+      );
+      DatabaseService.instance.setDatabaseForTesting(db);
       final store = FakeSecureStorage()..data['gemini_api_key'] = 'gem-test-key';
       SecureStorageService.setMockInstance(SecureStorageService.withStorage(store));
       final mealCtrl = _FakeSheetMealController();
       MealController.setMockInstance(mealCtrl);
-      addTearDown(() {
+      addTearDown(() async {
+        await DatabaseService.instance.closeForTesting();
         SecureStorageService.resetInstance();
         MealController.resetInstance();
       });

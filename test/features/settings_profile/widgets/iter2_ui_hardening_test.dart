@@ -138,6 +138,7 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
 
       await tester.pumpWidget(const MaterialApp(
+        locale: Locale('es'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: OnboardingView(),
@@ -198,7 +199,7 @@ void main() {
         for (final w in widgets) {
           await tester.pumpWidget(_wrap320(w, theme: theme));
           await tester.pump();
-          expect(tester.takeException(), isNull);
+          expect(tester.takeException(), isNull, reason: '${w.runtimeType} (${theme.brightness})');
         }
 
         await tester.pumpWidget(_wrap320(
