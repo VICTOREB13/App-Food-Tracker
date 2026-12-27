@@ -115,7 +115,7 @@ class MasterPromptBentoTrigger extends StatelessWidget {
                       children: [
                         copyButton,
                         const SizedBox(width: 6),
-                        openButton,
+                        Flexible(child: openButton),
                       ],
                     ),
                   ],
