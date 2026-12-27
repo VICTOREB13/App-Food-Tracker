@@ -165,7 +165,7 @@ class OpenAiCompatibleVisionService implements IVisionModelProvider {
         maxOutputTokens: maxOutputTokens, cacheKey: cacheKey,
       );
     } catch (e) {
-      throw Exception(AiErrorMapper.userFriendlyErrorMessage(e, providerName: provider.displayName));
+      throw Exception(AiErrorMapper.userFriendlyErrorMessage(e, providerName: provider.displayName, language: language));
     }
   }
 
@@ -190,7 +190,7 @@ class OpenAiCompatibleVisionService implements IVisionModelProvider {
         maxOutputTokens: maxOutputTokens,
       );
     } catch (e) {
-      throw Exception(AiErrorMapper.userFriendlyErrorMessage(e, providerName: provider.displayName));
+      throw Exception(AiErrorMapper.userFriendlyErrorMessage(e, providerName: provider.displayName, language: language));
     }
   }
 
@@ -220,7 +220,7 @@ class OpenAiCompatibleVisionService implements IVisionModelProvider {
         messages: messages, maxOutputTokens: maxOutputTokens,
       );
     } catch (e) {
-      throw Exception(AiErrorMapper.userFriendlyErrorMessage(e, providerName: provider.displayName));
+      throw Exception(AiErrorMapper.userFriendlyErrorMessage(e, providerName: provider.displayName, language: language));
     }
   }
 
@@ -244,7 +244,7 @@ class OpenAiCompatibleVisionService implements IVisionModelProvider {
         maxOutputTokens: maxOutputTokens, cacheKey: cacheKey,
       );
     } catch (e) {
-      throw Exception(AiErrorMapper.userFriendlyErrorMessage(e, providerName: provider.displayName));
+      throw Exception(AiErrorMapper.userFriendlyErrorMessage(e, providerName: provider.displayName, language: language));
     }
   }
 
@@ -284,7 +284,7 @@ class OpenAiCompatibleVisionService implements IVisionModelProvider {
         maxOutputTokens: maxOutputTokens, cacheKey: cacheKey,
       );
     } catch (e) {
-      throw Exception(AiErrorMapper.userFriendlyErrorMessage(e, providerName: provider.displayName));
+      throw Exception(AiErrorMapper.userFriendlyErrorMessage(e, providerName: provider.displayName, language: language));
     }
   }
 }

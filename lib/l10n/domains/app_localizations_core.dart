@@ -207,4 +207,6 @@ abstract class AppLocalizationsCore {
   String get wavelogsAnalyzeAction;
   String get wavelogsCancelAction;
   String get wavelogsTranscriptHint;
+  String get mealAnalysisQuotaTitle;
+  String get mealAnalysisQuotaFallback;
 }

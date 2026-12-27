@@ -9,6 +9,7 @@ class MealTelemetryData {
   final bool isPartial;
   final String? modelUsed;
   final bool isFallback;
+  final String? fallbackReason;
   final String? thinkingLevel;
   final String? reasoning;
   final bool decisionGateFailOpen;
@@ -20,6 +21,7 @@ class MealTelemetryData {
     this.isPartial = false,
     this.modelUsed,
     this.isFallback = false,
+    this.fallbackReason,
     this.thinkingLevel,
     this.reasoning,
     this.decisionGateFailOpen = false,
@@ -90,14 +92,17 @@ class MealBreakdownCodec {
     if (decoded == null) return const MealTelemetryData();
 
     var reasoning = nonEmpty(decoded['razonamiento_volumetrico'] ?? decoded['reasoning']);
+    var fallbackReason = nonEmpty(decoded['fallback_reason'] ?? decoded['fallbackReason']);
     var gateFailOpen = decoded['decision_gate_fail_open'] == true || decoded['decisionGateFailOpen'] == true;
     var gateReason = nonEmpty(decoded['decision_gate_reason'] ?? decoded['decisionGateReason']);
 
     final nestedRaw = decoded['rawJson'];
-    if (nestedRaw != null && (reasoning == null || !gateFailOpen || gateReason == null)) {
+    if (nestedRaw != null &&
+        (reasoning == null || fallbackReason == null || !gateFailOpen || gateReason == null)) {
       final nested = nestedRaw is Map<String, dynamic> ? nestedRaw : decodeMap(nestedRaw.toString());
       if (nested != null) {
         reasoning ??= nonEmpty(nested['razonamiento_volumetrico'] ?? nested['reasoning']);
+        fallbackReason ??= nonEmpty(nested['fallback_reason'] ?? nested['fallbackReason']);
         if (!gateFailOpen) {
           gateFailOpen = nested['decision_gate_fail_open'] == true || nested['decisionGateFailOpen'] == true;
         }
@@ -111,6 +116,7 @@ class MealBreakdownCodec {
       isPartial: decoded['is_partial'] == true || decoded['isPartial'] == true,
       modelUsed: nonEmpty(decoded['model_used'] ?? decoded['modelUsed']),
       isFallback: decoded['is_fallback'] == true || decoded['isFallback'] == true,
+      fallbackReason: fallbackReason,
       thinkingLevel: nonEmpty(decoded['thinking_level'] ?? decoded['thinkingLevel']),
       reasoning: reasoning,
       decisionGateFailOpen: gateFailOpen,
@@ -186,6 +192,7 @@ class MealBreakdownCodec {
       if (t.isPartial) 'is_partial': true,
       if (t.modelUsed != null) 'model_used': t.modelUsed,
       if (t.isFallback) 'is_fallback': true,
+      if (t.fallbackReason != null) 'fallback_reason': t.fallbackReason,
       if (t.thinkingLevel != null) 'thinking_level': t.thinkingLevel,
       if (t.reasoning != null) 'razonamiento_volumetrico': t.reasoning,
       if (t.decisionGateFailOpen) 'decision_gate_fail_open': true,

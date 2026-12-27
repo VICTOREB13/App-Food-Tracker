@@ -1,17 +1,20 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:food_tracker/core/services/ai/ai_fallback_reason.dart';
 import 'package:food_tracker/core/services/ai/decision_gate_reason.dart';
 import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 import 'package:food_tracker/core/ui/components/ve_card.dart';
 import 'package:food_tracker/features/food_entry/services/atwater_validator.dart';
+import 'package:food_tracker/features/food_entry/widgets/meal_reasoning_notice.dart';
 
 /// Collapsible Bento card surfacing AI volumetric reasoning, calorie margin,
-/// Decision Gate fallback notices, and advisory Atwater calorie warnings.
+/// fallback notices, Decision Gate notices, and advisory Atwater warnings.
 class MealReasoningCard extends StatefulWidget {
   final String? reasoning;
   final int? calorieErrorMargin;
   final bool decisionGateFailOpen;
   final String? decisionGateReason;
+  final String? fallbackReason;
   final List<AtwaterCheckResult> atwaterWarnings;
   final bool initiallyExpanded;
   final String? titleOverride;
@@ -24,6 +27,7 @@ class MealReasoningCard extends StatefulWidget {
     this.calorieErrorMargin,
     this.decisionGateFailOpen = false,
     this.decisionGateReason,
+    this.fallbackReason,
     this.atwaterWarnings = const [],
     this.initiallyExpanded = false,
     this.titleOverride,
@@ -48,15 +52,23 @@ class _MealReasoningCardState extends State<MealReasoningCard> {
 
   @override
   Widget build(BuildContext context) {
+    final isEn = (Localizations.maybeLocaleOf(context)?.languageCode ?? 'es')
+        .toLowerCase()
+        .startsWith('en');
     final trimmedReasoning = widget.reasoning?.trim() ?? '';
     final hasReasoning = trimmedReasoning.isNotEmpty;
     final hasMargin = widget.calorieErrorMargin != null && widget.calorieErrorMargin! > 0;
     final hasAtwater = widget.atwaterWarnings.isNotEmpty;
     final hasGateFallback = widget.decisionGateFailOpen;
-    if (!hasReasoning && !hasMargin && !hasAtwater && !hasGateFallback) return const SizedBox.shrink();
+    final formattedFallback =
+        AiFallbackReason.formatForDisplay(widget.fallbackReason, isEn: isEn) ?? '';
+    final hasFallbackNotice = formattedFallback.isNotEmpty;
+    if (!hasReasoning && !hasMargin && !hasAtwater && !hasGateFallback && !hasFallbackNotice) {
+      return const SizedBox.shrink();
+    }
 
-    final isEn = (Localizations.maybeLocaleOf(context)?.languageCode ?? 'es').toLowerCase().startsWith('en');
-    final aiText = AppColors.aiText(context), aiBorder = AppColors.aiBorder(context);
+    final aiText = AppColors.aiText(context);
+    final aiBorder = AppColors.aiBorder(context);
     final title = widget.titleOverride ?? (isEn ? 'AI reasoning' : 'Razonamiento IA');
     final warnColor = AppColors.isDark(context) ? AppColors.carbs : const Color(0xFF92400E);
 
@@ -78,8 +90,8 @@ class _MealReasoningCardState extends State<MealReasoningCard> {
                 key: const Key('reasoning_details_exclude_focus'),
                 excluding: !_isExpanded,
                 child: _buildBody(
-                  context, isEn, aiBorder, warnColor,
-                  trimmedReasoning, hasReasoning, hasMargin, hasGateFallback, hasAtwater,
+                  context, isEn, aiBorder, warnColor, trimmedReasoning,
+                  hasReasoning, hasMargin, hasGateFallback, formattedFallback, hasAtwater,
                 ),
               ),
               crossFadeState: _isExpanded ? CrossFadeState.showSecond : CrossFadeState.showFirst,
@@ -158,13 +170,15 @@ class _MealReasoningCardState extends State<MealReasoningCard> {
   Widget _buildBody(
     BuildContext context, bool isEn, Color aiBorder, Color warnColor,
     String trimmedReasoning, bool hasReasoning, bool hasMargin,
-    bool hasGateFallback, bool hasAtwater,
+    bool hasGateFallback, String formattedFallback, bool hasAtwater,
   ) {
     final textPrimary = AppColors.textPrimary(context);
     final textSecondary = AppColors.textSecondary(context);
-    final isDark = AppColors.isDark(context);
     final trimmedGateReason =
         DecisionGateReason.formatForDisplay(widget.decisionGateReason, isEn: isEn) ?? '';
+    final gateNotice = widget.gateNoticeOverride ??
+        (isEn ? 'Pre-gate skipped: default analysis used.' : 'Gate omitido: se usó análisis estándar.');
+    final hasFallbackNotice = formattedFallback.isNotEmpty;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -188,111 +202,31 @@ class _MealReasoningCardState extends State<MealReasoningCard> {
                     ),
                   ],
                 ),
-              if (hasMargin && (hasGateFallback || hasReasoning || hasAtwater)) const SizedBox(height: 8),
+              if (hasMargin && (hasFallbackNotice || hasGateFallback || hasReasoning || hasAtwater))
+                const SizedBox(height: 8),
+              if (hasFallbackNotice) ...[
+                MealReasoningFallbackNotice(reason: formattedFallback, isEn: isEn),
+                if (hasGateFallback || hasReasoning || hasAtwater) const SizedBox(height: 8),
+              ],
               if (hasGateFallback) ...[
-                _buildGateNotice(context, isEn, textSecondary, trimmedGateReason),
+                MealReasoningGateNotice(notice: gateNotice, trimmedReason: trimmedGateReason),
                 if (hasReasoning || hasAtwater) const SizedBox(height: 8),
               ],
               if (hasReasoning) ...[
                 Text(trimmedReasoning, style: AppTypography.body(fontSize: 13, height: 1.45, color: textPrimary)),
                 if (hasAtwater) const SizedBox(height: 10),
               ],
-              if (hasAtwater) _buildAtwaterSection(isEn, isDark, warnColor, textPrimary, textSecondary),
+              if (hasAtwater)
+                MealReasoningAtwaterNotice(
+                  isEn: isEn,
+                  warnColor: warnColor,
+                  atwaterWarnings: widget.atwaterWarnings,
+                  titleOverride: widget.atwaterTitleOverride,
+                ),
             ],
           ),
         ),
       ],
-    );
-  }
-
-  Widget _buildGateNotice(
-    BuildContext context, bool isEn, Color textSecondary, String trimmedReason,
-  ) {
-    final notice = widget.gateNoticeOverride ??
-        (isEn ? 'Pre-gate skipped: default analysis used.' : 'Gate omitido: se usó análisis estándar.');
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceSubtle(context),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.border(context)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(top: 1),
-            child: Icon(Icons.info_outline_rounded, size: 15, color: textSecondary),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  notice,
-                  style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w600, color: textSecondary),
-                ),
-                if (trimmedReason.isNotEmpty) ...[
-                  const SizedBox(height: 2),
-                  Text(trimmedReason, style: AppTypography.body(fontSize: 11, color: textSecondary)),
-                ],
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildAtwaterSection(
-    bool isEn, bool isDark, Color warnColor, Color textPrimary, Color textSecondary,
-  ) {
-    final header = widget.atwaterTitleOverride ??
-        (isEn ? 'Check calories (Atwater)' : 'Revisar calorías (Atwater)');
-    final footnote = isEn
-        ? 'Advisory only. Your meal is saved unchanged.'
-        : 'Aviso informativo. La comida se guarda sin cambios.';
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(
-        color: AppColors.carbs.withValues(alpha: isDark ? 0.12 : 0.08),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.carbs.withValues(alpha: isDark ? 0.35 : 0.25)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.warning_amber_rounded, size: 15, color: warnColor),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  header,
-                  style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w700, color: warnColor),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          for (final w in widget.atwaterWarnings)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 3),
-              child: Text(
-                isEn
-                    ? '${w.itemName}: ${w.reportedCalories.round()} kcal vs ${w.expectedCalories.round()} kcal expected'
-                    : '${w.itemName}: ${w.reportedCalories.round()} kcal vs ${w.expectedCalories.round()} kcal estimadas',
-                style: AppTypography.body(fontSize: 12, color: textPrimary),
-              ),
-            ),
-          const SizedBox(height: 2),
-          Text(footnote, style: AppTypography.body(fontSize: 11, color: textSecondary)),
-        ],
-      ),
     );
   }
 }

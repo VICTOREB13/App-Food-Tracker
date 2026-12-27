@@ -131,14 +131,22 @@ void main() {
         contains('Tu API Key de Gemini no es válida'),
       );
 
-      // 3. Quota errors
+      // 3. Quota / rate limit errors
       expect(
         GeminiVisionService.userFriendlyErrorMessage('429 RESOURCE_EXHAUSTED: quota exceeded'),
-        contains('Has alcanzado el límite de solicitudes de Gemini'),
+        contains('Límite temporal de solicitudes en Gemini'),
       );
       expect(
         GeminiVisionService.userFriendlyErrorMessage('rate limit reached'),
-        contains('Has alcanzado el límite de solicitudes de Gemini'),
+        contains('Límite temporal de solicitudes en Gemini'),
+      );
+      expect(
+        GeminiVisionService.userFriendlyErrorMessage('402 insufficient credits'),
+        contains('Te has quedado sin cuota o tokens disponibles en Gemini'),
+      );
+      expect(
+        GeminiVisionService.userFriendlyErrorMessage('MAX_TOKENS: output exhausted by token limit'),
+        contains('alcanzó el límite de tokens'),
       );
 
       // 4. Safety & detection failures
@@ -231,10 +239,10 @@ void main() {
       final responseCache = AiResponseCache();
       final spyGate = _SpyDecisionGate();
 
-      final mockClient = MockClient.streaming((request, bodyStream) async {
+      final mockClient = MockClient((request) async {
         httpCalls++;
-        final bodyBytes = await bodyStream.toBytes();
-        lastRequestBody = jsonDecode(utf8.decode(bodyBytes)) as Map<String, dynamic>;
+        expect(request.url.path, endsWith(':generateContent'));
+        lastRequestBody = jsonDecode(request.body) as Map<String, dynamic>;
         final payload = jsonEncode({
           'razonamiento_volumetrico': 'Plato de 26cm con pollo',
           'plato': 'Pollo a la plancha',
@@ -249,13 +257,15 @@ void main() {
             }
           ],
         });
-        final sse = 'data: ${jsonEncode({
-          'candidates': [
-            {'content': {'parts': [{'text': payload}]}}
-          ],
-          'usageMetadata': {'promptTokenCount': 800, 'cachedContentTokenCount': 400},
-        })}\n\ndata: [DONE]\n\n';
-        return http.StreamedResponse(Stream.fromIterable([utf8.encode(sse)]), 200);
+        return http.Response(
+          jsonEncode({
+            'candidates': [
+              {'content': {'parts': [{'text': payload}]}}
+            ],
+            'usageMetadata': {'promptTokenCount': 800, 'cachedContentTokenCount': 400},
+          }),
+          200,
+        );
       });
 
       final service = GeminiVisionService(
@@ -307,8 +317,8 @@ void main() {
       final imageProcessor = _PassThroughImageProcessor();
       Map<String, dynamic>? lastBody;
 
-      final mockClient = MockClient.streaming((request, bodyStream) async {
-        lastBody = jsonDecode(utf8.decode(await bodyStream.toBytes())) as Map<String, dynamic>;
+      final mockClient = MockClient((request) async {
+        lastBody = jsonDecode(request.body) as Map<String, dynamic>;
         final payload = jsonEncode({
           'razonamiento_volumetrico': 'Guiso complejo en plato de 26cm',
           'plato': 'Estofado',
@@ -316,8 +326,10 @@ void main() {
             {'alimento': 'Res estofada', 'gramos_estimados': 150, 'calorias': 260, 'proteinas_g': 32, 'carbohidratos_g': 4, 'grasas_g': 12},
           ],
         });
-        final sse = 'data: ${jsonEncode({'candidates': [{'content': {'parts': [{'text': payload}]}}]})}\n\ndata: [DONE]\n\n';
-        return http.StreamedResponse(Stream.fromIterable([utf8.encode(sse)]), 200);
+        return http.Response(
+          jsonEncode({'candidates': [{'content': {'parts': [{'text': payload}]}}]}),
+          200,
+        );
       });
 
       final service = GeminiVisionService(
@@ -372,8 +384,8 @@ void main() {
 
       final imageProcessor = _PassThroughImageProcessor();
       Map<String, dynamic>? lastBody;
-      final mockClient = MockClient.streaming((request, bodyStream) async {
-        lastBody = jsonDecode(utf8.decode(await bodyStream.toBytes())) as Map<String, dynamic>;
+      final mockClient = MockClient((request) async {
+        lastBody = jsonDecode(request.body) as Map<String, dynamic>;
         final payload = jsonEncode({
           'razonamiento_volumetrico': 'Estimación 3D',
           'plato': 'Bowl',
@@ -381,8 +393,10 @@ void main() {
             {'alimento': 'Pollo', 'gramos_estimados': 150, 'calorias': 240, 'proteinas_g': 42, 'carbohidratos_g': 0, 'grasas_g': 6},
           ],
         });
-        final sse = 'data: ${jsonEncode({'candidates': [{'content': {'parts': [{'text': payload}]}}]})}\n\ndata: [DONE]\n\n';
-        return http.StreamedResponse(Stream.fromIterable([utf8.encode(sse)]), 200);
+        return http.Response(
+          jsonEncode({'candidates': [{'content': {'parts': [{'text': payload}]}}]}),
+          200,
+        );
       });
       final service = GeminiVisionService(
         apiKey: 'AIzaSyTest',
@@ -429,8 +443,7 @@ void main() {
         ..nextResult = const DecisionGateResult(
           isFood: true, imageQuality: 'high', dishComplexity: 'extreme', mealCategory: 'dinner',
         );
-      final mockClient = MockClient.streaming((request, bodyStream) async {
-        await bodyStream.toBytes();
+      final mockClient = MockClient((request) async {
         final payload = jsonEncode({
           'razonamiento_volumetrico': 'Plato complejo',
           'plato': 'Cazuela',
@@ -438,8 +451,10 @@ void main() {
             {'alimento': 'Carne', 'gramos_estimados': 150, 'calorias': 260, 'proteinas_g': 32, 'carbohidratos_g': 0, 'grasas_g': 14},
           ],
         });
-        final sse = 'data: ${jsonEncode({'candidates': [{'content': {'parts': [{'text': payload}]}}]})}\n\ndata: [DONE]\n\n';
-        return http.StreamedResponse(Stream.fromIterable([utf8.encode(sse)]), 200);
+        return http.Response(
+          jsonEncode({'candidates': [{'content': {'parts': [{'text': payload}]}}]}),
+          200,
+        );
       });
       final service = GeminiVisionService(
         apiKey: 'AIzaSyTest',

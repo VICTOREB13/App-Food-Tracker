@@ -10,6 +10,7 @@ import 'package:food_tracker/l10n/app_localizations.dart';
 class MealTelemetry {
   final String? modelUsed;
   final bool isFallback;
+  final String? fallbackReason;
   final String? thinkingLevel;
   final String? reasoning;
   final bool decisionGateFailOpen;
@@ -18,6 +19,7 @@ class MealTelemetry {
   const MealTelemetry({
     this.modelUsed,
     this.isFallback = false,
+    this.fallbackReason,
     this.thinkingLevel,
     this.reasoning,
     this.decisionGateFailOpen = false,
@@ -30,6 +32,7 @@ class MealTelemetry {
     return MealTelemetry(
       modelUsed: t.modelUsed,
       isFallback: t.isFallback,
+      fallbackReason: t.fallbackReason,
       thinkingLevel: t.thinkingLevel,
       reasoning: t.reasoning,
       decisionGateFailOpen: t.decisionGateFailOpen,
@@ -46,6 +49,7 @@ class MealReasoningSection extends StatelessWidget {
   final bool isPartial;
   final String? modelUsed;
   final bool isFallback;
+  final String? fallbackReason;
   final String? thinkingLevel;
   final String? reasoning;
   final bool decisionGateFailOpen;
@@ -59,6 +63,7 @@ class MealReasoningSection extends StatelessWidget {
     this.isPartial = false,
     this.modelUsed,
     this.isFallback = false,
+    this.fallbackReason,
     this.thinkingLevel,
     this.reasoning,
     this.decisionGateFailOpen = false,
@@ -71,7 +76,12 @@ class MealReasoningSection extends StatelessWidget {
     final atwaterWarnings = AtwaterValidator.validateItems(items);
     final hasReasoning = reasoning?.trim().isNotEmpty ?? false;
     final hasMargin = calorieErrorMargin != null && calorieErrorMargin! > 0;
-    final showCard = hasReasoning || hasMargin || atwaterWarnings.isNotEmpty || decisionGateFailOpen;
+    final hasFallbackReason = fallbackReason?.trim().isNotEmpty ?? false;
+    final showCard = hasReasoning ||
+        hasMargin ||
+        atwaterWarnings.isNotEmpty ||
+        decisionGateFailOpen ||
+        hasFallbackReason;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -83,6 +93,7 @@ class MealReasoningSection extends StatelessWidget {
           isPartial: isPartial,
           modelUsed: modelUsed,
           isFallback: isFallback,
+          fallbackReason: fallbackReason,
           thinkingLevel: thinkingLevel,
           decisionGateFailOpen: decisionGateFailOpen,
           decisionGateReason: decisionGateReason,
@@ -96,6 +107,7 @@ class MealReasoningSection extends StatelessWidget {
               calorieErrorMargin: calorieErrorMargin,
               decisionGateFailOpen: decisionGateFailOpen,
               decisionGateReason: decisionGateReason,
+              fallbackReason: fallbackReason,
               atwaterWarnings: atwaterWarnings,
               titleOverride: l10n.aiVolumetricReasoningTitle,
               atwaterTitleOverride: l10n.aiAtwaterWarningTitle,

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:food_tracker/core/errors/gemini_api_exception.dart';
+import 'package:food_tracker/core/services/ai/ai_error_mapper.dart';
 
 /// Canonical fail-open reason codes and localized plain-language formatter
 /// for Gemini Decisions 2 (`POST /v1beta/decisions`).
@@ -11,6 +12,7 @@ class DecisionGateReason {
   static const String timeout = 'timeout';
   static const String networkError = 'network_error';
   static const String authError = 'auth_error';
+  static const String quotaExhausted = 'quota_exhausted';
   static const String rateLimited = 'rate_limited';
   static const String invalidRequest = 'invalid_request';
   static const String serviceUnavailable = 'service_unavailable';
@@ -29,6 +31,9 @@ class DecisionGateReason {
     }
     if (error is GeminiApiException) {
       final status = error.statusCode;
+      if (status == 402 || AiErrorMapper.isQuotaOrTokenError(error)) {
+        return quotaExhausted;
+      }
       if (status == 400) return invalidRequest;
       if (status == 401 || status == 403) return authError;
       if (status == 408) return timeout;
@@ -41,6 +46,7 @@ class DecisionGateReason {
 
   static String _classifyMessage(String lower) {
     if (lower.contains('timeout') || lower.contains('timed out')) return timeout;
+    if (AiErrorMapper.isQuotaOrTokenError(lower)) return quotaExhausted;
     if (lower.contains('unknown parameter') ||
         lower.contains('invalid_request') ||
         lower.contains('invalid_argument') ||
@@ -101,6 +107,8 @@ class DecisionGateReason {
         return networkError;
       case authError:
         return authError;
+      case quotaExhausted:
+        return quotaExhausted;
       case rateLimited:
         return rateLimited;
       case invalidRequest:
@@ -140,6 +148,9 @@ class DecisionGateReason {
         lower.contains('401') ||
         lower.contains('403')) {
       return authError;
+    }
+    if (AiErrorMapper.isQuotaOrTokenError(lower)) {
+      return quotaExhausted;
     }
     if (lower.contains('429') ||
         lower.contains('rate limit') ||
@@ -204,6 +215,10 @@ class DecisionGateReason {
         return isEn
             ? 'Invalid or unauthorized Gemini API key.'
             : 'Clave de Gemini inválida o sin permisos.';
+      case quotaExhausted:
+        return isEn
+            ? 'Gemini quota or tokens exhausted.'
+            : 'Cuota o tokens de Gemini agotados.';
       case rateLimited:
         return isEn
             ? 'Temporary request limit reached.'
