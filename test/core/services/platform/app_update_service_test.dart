@@ -59,7 +59,7 @@ void main() {
     });
 
     test('prefers universal APK over split-ABI APKs when all assets are present', () {
-      final release = GitHubReleaseModel.fromJson({
+      final release = GitHubReleaseModel.fromJson(const {
         'tag_name': 'v1.9.0',
         'name': 'v1.9.0',
         'body': 'Split ABI test',
