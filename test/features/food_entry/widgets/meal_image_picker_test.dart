@@ -235,12 +235,12 @@ void main() {
     });
 
     testWidgets('pickAndSaveMealImage keeps currentPath and deletes temp picker file', (tester) async {
-      final tempDir = await Directory.systemTemp.createTemp('picker_temp_');
-      addTearDown(() async {
-        if (await tempDir.exists()) await tempDir.delete(recursive: true);
+      final tempDir = Directory.systemTemp.createTempSync('picker_temp_');
+      addTearDown(() {
+        if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
       });
       final tempFile = File('${tempDir.path}${Platform.pathSeparator}captured.jpg');
-      await tempFile.writeAsBytes([1, 2, 3]);
+      tempFile.writeAsBytesSync([1, 2, 3]);
       final picker = _FakeImagePicker(
         cameraQueue: [_FakeXFile(Uint8List.fromList([1, 2, 3]), filePath: tempFile.path)],
       );
@@ -274,7 +274,7 @@ void main() {
 
       expect(saved, equals('/tmp/saved_meal.jpg'));
       expect(processor.deletedPaths, isEmpty);
-      expect(await tempFile.exists(), isFalse);
+      expect(tempFile.existsSync(), isFalse);
       expect(picker.lastMaxWidth, equals(1280));
       expect(picker.lastMaxHeight, equals(1280));
       expect(picker.lastImageQuality, equals(85));

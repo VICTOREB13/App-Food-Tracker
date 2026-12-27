@@ -45,8 +45,10 @@ Future<Uint8List?> _readAndDeleteTempFile(XFile file) async {
     return null;
   } finally {
     try {
-      final tempFile = File(file.path);
-      if (await tempFile.exists()) await tempFile.delete();
+      if (file.path.trim().isNotEmpty) {
+        final tempFile = File(file.path);
+        if (tempFile.existsSync()) tempFile.deleteSync();
+      }
     } catch (_) {}
   }
 }
