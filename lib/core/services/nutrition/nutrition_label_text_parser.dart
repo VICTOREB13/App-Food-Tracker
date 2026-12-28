@@ -33,7 +33,7 @@ class NutritionLabelTextParser {
     caseSensitive: false,
   );
   static final RegExp _caloriesRe = RegExp(
-    r'(?:calor[ií]as|calories|valor\s+energ[eé]tico|energ[ií]a|energy)\s*[:\-]?\s*(\d+(?:[.,]\d+)?)(?!\s*kj\b)\s*(?:kcal|cal)?',
+    r'(?:calor[ií]as|calories|valor\s+energ[eé]tico|energ[ií]a|energy)\s*[:\-]?\s*(\d+(?:[.,]\d+)?)(?![\d.,]|\s*kj\b)\s*(?:kcal|cal)?',
     caseSensitive: false,
   );
   static final RegExp _caloriesUnitFallbackRe = RegExp(
