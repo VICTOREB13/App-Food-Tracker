@@ -1,4 +1,5 @@
 import 'dart:ui' show Locale;
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:food_tracker/core/services/platform/home_widget_service.dart';
 import 'package:food_tracker/core/services/platform/home_widget_strings.dart';
@@ -258,6 +259,41 @@ void main() {
         completes,
       );
       expect(service.currentLocale, equals(const Locale('es')));
+    });
+
+    test('dirty-checks locale strings to skip duplicate platform writes and widget broadcasts', () async {
+      const channel = MethodChannel('home_widget');
+      var saveCalls = 0;
+      var updateCalls = 0;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'saveWidgetData') saveCalls++;
+        if (call.method == 'updateWidget') updateCalls++;
+        return true;
+      });
+      HomeWidgetService.platformSupportedOverride = true;
+      addTearDown(() {
+        HomeWidgetService.platformSupportedOverride = null;
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null);
+      });
+
+      await service.syncAllWidgetsWithLocale(const Locale('es'));
+      final firstSaves = saveCalls;
+      final firstUpdates = updateCalls;
+      expect(firstSaves, greaterThan(0));
+      expect(firstUpdates, equals(5));
+
+      // Repeating same locale skips both SharedPreferences writes and broadcasts.
+      await service.syncAllWidgetsWithLocale(const Locale('es'));
+      await service.saveLocaleStrings(const Locale('es'));
+      expect(saveCalls, equals(firstSaves));
+      expect(updateCalls, equals(firstUpdates));
+
+      // Switching locale triggers fresh writes and broadcasts.
+      await service.syncAllWidgetsWithLocale(const Locale('en'));
+      expect(saveCalls, greaterThan(firstSaves));
+      expect(updateCalls, equals(firstUpdates + 5));
     });
   });
 }

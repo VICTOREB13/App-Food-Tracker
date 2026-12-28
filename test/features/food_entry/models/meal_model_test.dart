@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:food_tracker/features/food_entry/food_entry.dart';
+import 'package:food_tracker/features/food_entry/models/meal_breakdown_codec.dart';
 
 void main() {
   group('Meal Model Tests', () {
@@ -292,6 +293,42 @@ void main() {
       expect(decoded['decision_gate_fail_open'], isTrue);
       expect(decoded['decision_gate_reason'], equals('Timeout >5s'));
       expect(decoded.containsKey('model_used'), isFalse);
+    });
+
+    test('Meal caches parsed telemetry and items so repeated getters decode only once', () {
+      final breakdown = json.encode({
+        'plato': 'Tacos',
+        'items': [
+          {'alimento': 'Tortilla', 'gramos_estimados': 60, 'calorias': 140, 'proteinas_g': 3, 'carbohidratos_g': 28, 'grasas_g': 1},
+        ],
+        'porcentaje_certeza': 88,
+        'margen_error_kcal': 45,
+        'is_partial': true,
+        'model_used': 'gemini-3.8-flash',
+        'is_fallback': true,
+        'thinking_level': 'HIGH',
+        'razonamiento_volumetrico': 'Dos tortillas medianas',
+      });
+      final meal = Meal(name: 'Tacos', aiBreakdownJson: breakdown);
+      MealBreakdownCodec.debugTelemetryParseCount = 0;
+      MealBreakdownCodec.debugItemsParseCount = 0;
+
+      // Read all telemetry getters + full telemetry object (mimics MealDetailView.initState)
+      expect(meal.isPartial, isTrue);
+      expect(meal.modelUsed, equals('gemini-3.8-flash'));
+      expect(meal.isFallback, isTrue);
+      expect(meal.thinkingLevel, equals('HIGH'));
+      expect(meal.confidencePercentage, equals(88));
+      expect(meal.calorieErrorMargin, equals(45));
+      expect(meal.telemetry.reasoning, equals('Dos tortillas medianas'));
+      expect(identical(meal.telemetry, meal.telemetry), isTrue);
+      expect(MealBreakdownCodec.debugTelemetryParseCount, equals(1));
+
+      final items1 = meal.items;
+      final items2 = meal.items;
+      expect(items1.length, equals(1));
+      expect(identical(items1, items2), isTrue);
+      expect(MealBreakdownCodec.debugItemsParseCount, equals(1));
     });
   });
 

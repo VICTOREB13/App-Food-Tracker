@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:food_tracker/core/models/model_sanitizer.dart';
 import 'package:food_tracker/features/food_entry/models/food_item.dart';
 
@@ -32,6 +33,12 @@ class MealTelemetryData {
 /// Shared codec for decoding, normalizing, and encoding `Meal.aiBreakdownJson`.
 class MealBreakdownCodec {
   MealBreakdownCodec._();
+
+  @visibleForTesting
+  static int debugTelemetryParseCount = 0;
+
+  @visibleForTesting
+  static int debugItemsParseCount = 0;
 
   static const List<String> confidenceKeys = ['porcentaje_certeza', 'confidence_percentage', 'certeza'];
   static const List<String> marginKeys = ['margen_error_kcal', 'calorie_error_margin', 'margen_error'];
@@ -88,6 +95,10 @@ class MealBreakdownCodec {
   /// Parses model, reasoning (`razonamiento_volumetrico` / `reasoning`), and Decision Gate metadata,
   /// inspecting nested `rawJson` when top-level keys are absent.
   static MealTelemetryData parseTelemetry(String? raw) {
+    assert(() {
+      debugTelemetryParseCount++;
+      return true;
+    }());
     final decoded = decodeMap(raw);
     if (decoded == null) return const MealTelemetryData();
 
@@ -202,6 +213,10 @@ class MealBreakdownCodec {
 
   /// Parses structured `FoodItem` entries from raw JSON arrays, maps, or comma-separated strings.
   static List<FoodItem> parseItems(String? raw) {
+    assert(() {
+      debugItemsParseCount++;
+      return true;
+    }());
     if (raw == null || raw.trim().isEmpty) return const [];
     try {
       final decoded = json.decode(cleanJson(raw));

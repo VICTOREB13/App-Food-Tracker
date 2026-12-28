@@ -3,6 +3,11 @@ import 'package:food_tracker/core/models/model_sanitizer.dart';
 import 'package:food_tracker/features/food_entry/models/food_item.dart';
 import 'package:food_tracker/features/food_entry/models/meal_breakdown_codec.dart';
 
+class _MealParseCache {
+  MealTelemetryData? telemetry;
+  List<FoodItem>? items;
+}
+
 class Meal {
   final String id;
   final String name;
@@ -19,8 +24,12 @@ class Meal {
   final double sugar;
   final String? notes;
   final String? aiBreakdownJson;
+  final _MealParseCache _cache = _MealParseCache();
 
-  MealTelemetryData get _telemetry => MealBreakdownCodec.parseTelemetry(aiBreakdownJson);
+  MealTelemetryData get telemetry =>
+      _cache.telemetry ??= MealBreakdownCodec.parseTelemetry(aiBreakdownJson);
+
+  MealTelemetryData get _telemetry => telemetry;
 
   bool get isPartial => _telemetry.isPartial;
   String? get modelUsed => _telemetry.modelUsed;
@@ -110,7 +119,8 @@ class Meal {
     return lower == 'merienda' ? 'Snack' : 'Almuerzo';
   }
 
-  List<FoodItem> get items => MealBreakdownCodec.parseItems(aiBreakdownJson);
+  List<FoodItem> get items =>
+      _cache.items ??= MealBreakdownCodec.parseItems(aiBreakdownJson);
 
   int? get confidencePercentage => _telemetry.confidencePercentage;
   int? get calorieErrorMargin => _telemetry.calorieErrorMargin;

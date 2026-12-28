@@ -1,7 +1,8 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 /// Pure-Dart FIPS 180-4 SHA-256 digest helpers with zero external dependencies.
-const List<int> _sha256K = [
+final Uint32List _sha256K = Uint32List.fromList([
   0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
   0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
   0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
@@ -10,29 +11,32 @@ const List<int> _sha256K = [
   0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
   0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
   0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
-];
+]);
 
 int _rotr32(int value, int shift) {
   final v = value & 0xFFFFFFFF;
   return ((v >> shift) | (v << (32 - shift))) & 0xFFFFFFFF;
 }
 
-/// Computes the lowercase 64-character hex SHA-256 digest of [bytes].
+/// Computes the lowercase 64-character hex SHA-256 digest of [bytes]
+/// using typed [Uint8List]/[Uint32List] buffers to avoid boxed heap allocations.
 String sha256Hex(List<int> bytes) {
-  final padded = List<int>.generate(bytes.length, (i) => bytes[i] & 0xFF, growable: true);
-  final bitLength = bytes.length * 8;
-  padded.add(0x80);
-  while (padded.length % 64 != 56) {
-    padded.add(0);
+  final len = bytes.length;
+  final paddedLen = ((len + 9 + 63) ~/ 64) * 64;
+  final padded = Uint8List(paddedLen);
+  if (bytes is Uint8List) {
+    padded.setRange(0, len, bytes);
+  } else {
+    for (var i = 0; i < len; i++) {
+      padded[i] = bytes[i] & 0xFF;
+    }
   }
-  final highBits = bitLength ~/ 0x100000000;
-  final lowBits = bitLength & 0xFFFFFFFF;
-  for (var i = 3; i >= 0; i--) {
-    padded.add((highBits >> (i * 8)) & 0xFF);
-  }
-  for (var i = 3; i >= 0; i--) {
-    padded.add((lowBits >> (i * 8)) & 0xFF);
-  }
+  padded[len] = 0x80;
+
+  final bitLength = len * 8;
+  final data = ByteData.sublistView(padded);
+  data.setUint32(paddedLen - 8, bitLength ~/ 0x100000000, Endian.big);
+  data.setUint32(paddedLen - 4, bitLength & 0xFFFFFFFF, Endian.big);
 
   var h0 = 0x6a09e667;
   var h1 = 0xbb67ae85;
@@ -43,20 +47,17 @@ String sha256Hex(List<int> bytes) {
   var h6 = 0x1f83d9ab;
   var h7 = 0x5be0cd19;
 
-  final w = List<int>.filled(64, 0);
-  for (var offset = 0; offset < padded.length; offset += 64) {
+  final w = Uint32List(64);
+  for (var offset = 0; offset < paddedLen; offset += 64) {
     for (var i = 0; i < 16; i++) {
-      final j = offset + (i * 4);
-      w[i] = ((padded[j] << 24) |
-              (padded[j + 1] << 16) |
-              (padded[j + 2] << 8) |
-              padded[j + 3]) &
-          0xFFFFFFFF;
+      w[i] = data.getUint32(offset + (i * 4), Endian.big);
     }
     for (var i = 16; i < 64; i++) {
-      final s0 = _rotr32(w[i - 15], 7) ^ _rotr32(w[i - 15], 18) ^ ((w[i - 15] & 0xFFFFFFFF) >> 3);
-      final s1 = _rotr32(w[i - 2], 17) ^ _rotr32(w[i - 2], 19) ^ ((w[i - 2] & 0xFFFFFFFF) >> 10);
-      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) & 0xFFFFFFFF;
+      final w15 = w[i - 15];
+      final w2 = w[i - 2];
+      final s0 = _rotr32(w15, 7) ^ _rotr32(w15, 18) ^ (w15 >> 3);
+      final s1 = _rotr32(w2, 17) ^ _rotr32(w2, 19) ^ (w2 >> 10);
+      w[i] = w[i - 16] + s0 + w[i - 7] + s1;
     }
 
     var a = h0, b = h1, c = h2, d = h3, e = h4, f = h5, g = h6, h = h7;
@@ -88,9 +89,16 @@ String sha256Hex(List<int> bytes) {
     h7 = (h7 + h) & 0xFFFFFFFF;
   }
 
-  return [h0, h1, h2, h3, h4, h5, h6, h7]
-      .map((word) => (word & 0xFFFFFFFF).toRadixString(16).padLeft(8, '0'))
-      .join();
+  final out = StringBuffer()
+    ..write(h0.toRadixString(16).padLeft(8, '0'))
+    ..write(h1.toRadixString(16).padLeft(8, '0'))
+    ..write(h2.toRadixString(16).padLeft(8, '0'))
+    ..write(h3.toRadixString(16).padLeft(8, '0'))
+    ..write(h4.toRadixString(16).padLeft(8, '0'))
+    ..write(h5.toRadixString(16).padLeft(8, '0'))
+    ..write(h6.toRadixString(16).padLeft(8, '0'))
+    ..write(h7.toRadixString(16).padLeft(8, '0'));
+  return out.toString();
 }
 
 /// Computes the lowercase 64-character hex SHA-256 digest of UTF-8 [input].

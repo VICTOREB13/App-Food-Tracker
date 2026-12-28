@@ -85,18 +85,16 @@ class MealSectionCard extends StatelessWidget {
             )
           else ...[
             const SizedBox(height: 8),
-            ListView.separated(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: meals.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 8),
-              itemBuilder: (context, index) {
-                final meal = meals[index];
-                return MealTileCard(
-                  meal: meal,
-                  onTap: () => onMealTap(meal),
-                );
-              },
+            Column(
+              children: [
+                for (var i = 0; i < meals.length; i++) ...[
+                  if (i > 0) const SizedBox(height: 8),
+                  MealTileCard(
+                    meal: meals[i],
+                    onTap: () => onMealTap(meals[i]),
+                  ),
+                ],
+              ],
             ),
           ],
         ],

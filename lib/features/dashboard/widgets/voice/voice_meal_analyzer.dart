@@ -167,6 +167,7 @@ class VoiceMealAnalyzer {
     final mealNotes = trimmedText.isNotEmpty
         ? '$voiceDictationLabel: "$trimmedText"'
         : voiceDictationLabel;
+    final rawBreakdown = json.encode(analysis.toMap());
     final baseMeal = Meal(
       name: analysis.dishName,
       mealType: mealType,
@@ -176,8 +177,7 @@ class VoiceMealAnalyzer {
       carbs: analysis.totalCarbs,
       fat: analysis.totalFat,
       notes: mealNotes,
-      items: analysis.items,
-      aiBreakdownJson: json.encode(analysis.toMap()),
+      aiBreakdownJson: rawBreakdown,
     );
     final meal = analysis.items.isNotEmpty
         ? baseMeal.recalculateFromItems(analysis.items)

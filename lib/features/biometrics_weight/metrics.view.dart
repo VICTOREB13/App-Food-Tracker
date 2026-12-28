@@ -51,13 +51,33 @@ class _MetricsScreenState extends State<MetricsScreen> {
   Future<void> _loadData() async {
     try {
       await _mealController.loadWeightLogs(days: _selectedDays);
+      final now = DateTime.now();
+      final start = _selectedDays == 0
+          ? DateTime(2000, 1, 1)
+          : now.subtract(Duration(days: _selectedDays));
       List<Meal> meals;
-      if (_selectedDays == 0) {
-        meals = await DatabaseService.instance.getAllMeals();
-      } else {
-        final now = DateTime.now();
-        final cutoff = now.subtract(Duration(days: _selectedDays));
-        meals = await DatabaseService.instance.getMealsByRange(cutoff, now);
+      try {
+        final aggregates = await DatabaseService.instance.getDailyMacroAggregates(start, now);
+        meals = aggregates
+            .map(
+              (agg) => Meal(
+                id: 'agg_${agg.dateKey}',
+                name: agg.dateKey,
+                date: DateTime.tryParse(agg.dateKey) ?? now,
+                calories: agg.calories,
+                protein: agg.protein,
+                carbs: agg.carbs,
+                fat: agg.fat,
+                fiber: agg.fiber,
+                sodium: agg.sodium,
+                sugar: agg.sugar,
+              ),
+            )
+            .toList(growable: false);
+      } on UnsupportedError {
+        meals = _selectedDays == 0
+            ? await DatabaseService.instance.getAllMeals()
+            : await DatabaseService.instance.getMealsByRange(start, now);
       }
       if (mounted) {
         setState(() {

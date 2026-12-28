@@ -14,6 +14,7 @@ import 'package:food_tracker/core/services/ai/decision_gate_service.dart';
 import 'package:food_tracker/core/services/ai/gemini_cache_service.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
 import 'package:food_tracker/features/food_entry/services/image_processing_service.dart';
+import 'package:food_tracker/features/food_entry/services/jpeg_header_reader.dart';
 
 class GeminiVisionService implements IVisionModelProvider {
   final String apiKey, modelName;
@@ -69,9 +70,11 @@ class GeminiVisionService implements IVisionModelProvider {
   }
   Future<int> _resolveMaxOutputTokens([int? overrideTokens]) async =>
       (overrideTokens != null && overrideTokens > 0) ? overrideTokens : await SecureStorageService.instance.getMaxOutputTokens() ?? 16384;
-  Future<Uint8List> _prepareImageBytes(Uint8List rawBytes, {bool highDetail = false}) => _imageProcessor.compressAndResizeAsync(
-        rawBytes, targetMaxDimension: ImageProcessingService.resolveDimension(highDetail: highDetail), quality: 85,
-      );
+  Future<Uint8List> _prepareImageBytes(Uint8List rawBytes, {bool highDetail = false}) async {
+    final maxDim = ImageProcessingService.resolveDimension(highDetail: highDetail);
+    if (JpegHeaderReader.isCompactUprightJpeg(rawBytes, maxDimension: maxDim, maxBytes: ImageProcessingService.compactJpegBytesLimit)) return rawBytes;
+    return _imageProcessor.compressAndResizeAsync(rawBytes, targetMaxDimension: maxDim, quality: 85);
+  }
   List<Map<String, dynamic>> _buildMediaParts(String prompt, List<Uint8List> media, String mimeType, {bool labelAngles = false, String language = 'es'}) => [
         {'text': prompt},
         for (var i = 0; i < media.length; i++) ...[

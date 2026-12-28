@@ -10,6 +10,7 @@ import 'package:food_tracker/core/errors/result.dart';
 import 'package:food_tracker/core/interfaces/database_service_interface.dart';
 import 'package:food_tracker/core/interfaces/image_processing_service_interface.dart';
 import 'package:food_tracker/core/database/database_service.dart';
+import 'package:food_tracker/features/food_entry/services/jpeg_header_reader.dart';
 import 'package:food_tracker/features/food_entry/services/meal_image_file_namer.dart';
 import 'package:food_tracker/features/food_entry/services/meal_image_storage_resolver.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
@@ -41,6 +42,7 @@ class ImageProcessingService implements IImageProcessingService {
   static const int maxDimension = 768;
   static const int highDetailDimension = 1024;
   static const int jpegQuality = 74;
+  static const int compactJpegBytesLimit = 350 * 1024;
   static int resolveDimension({bool highDetail = false}) =>
       highDetail ? highDetailDimension : maxDimension;
   static const String androidPublicPicturesPath =
@@ -69,6 +71,14 @@ class ImageProcessingService implements IImageProcessingService {
     int targetMaxDimension = maxDimension,
     int quality = jpegQuality,
   }) {
+    if (JpegHeaderReader.isCompactUprightJpeg(
+      rawBytes,
+      maxDimension: targetMaxDimension,
+      maxBytes: compactJpegBytesLimit,
+    )) {
+      return rawBytes;
+    }
+
     final decoded = img.decodeImage(rawBytes);
     if (decoded == null) return rawBytes;
 
@@ -78,7 +88,6 @@ class ImageProcessingService implements IImageProcessingService {
         decoded.width > targetMaxDimension || decoded.height > targetMaxDimension;
     final bool isJpeg =
         rawBytes.length >= 2 && rawBytes[0] == 0xFF && rawBytes[1] == 0xD8;
-    const int compactJpegBytesLimit = 350 * 1024;
 
     if (isJpeg &&
         !needsOrientationBake &&
@@ -106,6 +115,13 @@ class ImageProcessingService implements IImageProcessingService {
     int targetMaxDimension = maxDimension,
     int quality = jpegQuality,
   }) async {
+    if (JpegHeaderReader.isCompactUprightJpeg(
+      rawBytes,
+      maxDimension: targetMaxDimension,
+      maxBytes: compactJpegBytesLimit,
+    )) {
+      return rawBytes;
+    }
     return await Isolate.run(
       () => compressAndResize(
         rawBytes,

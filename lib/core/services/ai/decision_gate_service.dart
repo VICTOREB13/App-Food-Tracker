@@ -6,6 +6,7 @@ import 'package:food_tracker/core/services/ai/decision_gate_reason.dart';
 import 'package:food_tracker/core/services/ai/gemini_rest_client.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
 import 'package:food_tracker/features/food_entry/services/image_processing_service.dart';
+import 'package:food_tracker/features/food_entry/services/jpeg_header_reader.dart';
 
 export 'package:food_tracker/core/interfaces/decision_gate_service_interface.dart';
 
@@ -112,7 +113,13 @@ class DecisionGateService implements IDecisionGateService {
   }
 
   Future<Uint8List> _ensureMax512(Uint8List bytes) async {
-    if (_isCompactJpeg(bytes)) return bytes;
+    if (JpegHeaderReader.isCompactUprightJpeg(
+      bytes,
+      maxDimension: 512,
+      maxBytes: _compactJpegMaxBytes,
+    )) {
+      return bytes;
+    }
     try {
       return await _imageProcessor.compressAndResizeAsync(
         bytes,
@@ -122,13 +129,6 @@ class DecisionGateService implements IDecisionGateService {
     } catch (_) {
       return bytes;
     }
-  }
-
-  static bool _isCompactJpeg(Uint8List bytes) {
-    return bytes.lengthInBytes > 4 &&
-        bytes.lengthInBytes <= _compactJpegMaxBytes &&
-        bytes[0] == 0xFF &&
-        bytes[1] == 0xD8;
   }
 
   static String _detectImageMimeType(Uint8List bytes) {

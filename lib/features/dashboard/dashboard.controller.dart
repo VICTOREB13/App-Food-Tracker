@@ -91,25 +91,21 @@ class DashboardController extends ChangeNotifier {
   FastingTrackerController get fastingController => _fasting;
   BiometricsWeightController get biometricsController => _biometrics;
 
-  Future<void> init() async {
-    await refreshGoals();
+  Future<void> init() => _loadAll();
+
+  Future<void> loadDashboardData() => _loadAll();
+
+  Future<void> _loadAll() async {
+    await refreshGoals(syncWidgets: false);
     await Future.wait([
-      loadMeals(),
+      loadMeals(refreshStreakAfter: false, syncWidgets: false),
       refreshStreak(),
       refreshWeight(),
     ]);
+    await _syncNativeWidgets();
   }
 
-  Future<void> loadDashboardData() async {
-    await refreshGoals();
-    await Future.wait([
-      loadMeals(),
-      refreshStreak(),
-      refreshWeight(),
-    ]);
-  }
-
-  Future<void> refreshGoals() async {
+  Future<void> refreshGoals({bool syncWidgets = true}) async {
     try {
       final goals = await _secureStorage.getDailyGoals();
       _state = _state.copyWith(goals: goals);
@@ -119,7 +115,7 @@ class DashboardController extends ChangeNotifier {
       _recalculateNutrition();
     }
     notifyListeners();
-    await _syncNativeWidgets();
+    if (syncWidgets) await _syncNativeWidgets();
   }
 
   Future<void> setSelectedDate(DateTime date) async {
@@ -140,7 +136,10 @@ class DashboardController extends ChangeNotifier {
 
   Future<void> goToToday() => setSelectedDate(DateTime.now());
 
-  Future<void> loadMeals() async {
+  Future<void> loadMeals({
+    bool refreshStreakAfter = true,
+    bool syncWidgets = true,
+  }) async {
     final requestId = ++_mealsRequestId;
     _state = _state.copyWith(isLoading: true);
     notifyListeners();
@@ -150,7 +149,7 @@ class DashboardController extends ChangeNotifier {
       _errorMessage = null;
       _state = _state.copyWith(meals: fetchedMeals);
       _recalculateNutrition();
-      await refreshStreak();
+      if (refreshStreakAfter) await refreshStreak();
     } catch (e) {
       if (requestId != _mealsRequestId) return;
       _errorMessage = e.toString();
@@ -159,7 +158,7 @@ class DashboardController extends ChangeNotifier {
       if (requestId == _mealsRequestId) {
         _state = _state.copyWith(isLoading: false);
         notifyListeners();
-        await _syncNativeWidgets();
+        if (syncWidgets) await _syncNativeWidgets();
       }
     }
   }
