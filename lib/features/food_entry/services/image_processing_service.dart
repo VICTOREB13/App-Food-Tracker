@@ -13,10 +13,12 @@ import 'package:food_tracker/core/database/database_service.dart';
 import 'package:food_tracker/features/food_entry/services/jpeg_header_reader.dart';
 import 'package:food_tracker/features/food_entry/services/meal_image_file_namer.dart';
 import 'package:food_tracker/features/food_entry/services/meal_image_storage_resolver.dart';
+import 'package:food_tracker/features/food_entry/services/native_image_transform_bridge.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
 
 export 'meal_image_file_namer.dart';
 export 'meal_image_storage_resolver.dart';
+export 'native_image_transform_bridge.dart';
 
 /// Service responsible for image resizing, compression, file persistence, and cleanup.
 class ImageProcessingService implements IImageProcessingService {
@@ -122,6 +124,15 @@ class ImageProcessingService implements IImageProcessingService {
     )) {
       return rawBytes;
     }
+    final nativeOutput = await NativeImageTransformBridge.transformBytes(
+      bytes: rawBytes,
+      maxDimension: targetMaxDimension,
+      quality: quality,
+    );
+    if (nativeOutput?.primaryBytes != null &&
+        nativeOutput!.primaryBytes!.isNotEmpty) {
+      return nativeOutput.primaryBytes!;
+    }
     return await Isolate.run(
       () => compressAndResize(
         rawBytes,
@@ -130,6 +141,27 @@ class ImageProcessingService implements IImageProcessingService {
       ),
     );
   }
+
+  /// Transforms a photo directly from disk on Android using two-pass
+  /// `BitmapFactory` decode + `ExifInterface`, optionally returning a gate thumbnail.
+  Future<NativeImageTransformOutput?> compressAndResizeFileAsync(
+    String inputPath, {
+    int targetMaxDimension = maxDimension,
+    int quality = jpegQuality,
+    int? thumbnailMaxDimension,
+    int thumbnailQuality = 70,
+    String? outputPath,
+    String? thumbnailOutputPath,
+  }) =>
+      NativeImageTransformBridge.transformFile(
+        inputPath: inputPath,
+        maxDimension: targetMaxDimension,
+        quality: quality,
+        thumbnailMaxDimension: thumbnailMaxDimension,
+        thumbnailQuality: thumbnailQuality,
+        outputPath: outputPath,
+        thumbnailOutputPath: thumbnailOutputPath,
+      );
 
   @override
   Future<String> saveMealImage(

@@ -5,12 +5,21 @@ import android.app.Activity
 import android.content.pm.PackageManager
 import android.media.MediaRecorder
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 
+/**
+ * Off-main-thread [MediaRecorder] bridge. All blocking I/O (`prepare`, `start`,
+ * `stop`, `readBytes`, temp-file cleanup) runs on a dedicated single-thread
+ * executor while results are delivered on the Android main thread.
+ */
 class VoiceRecorderHandler(private val activity: Activity) : MethodChannel.MethodCallHandler {
     companion object {
         const val CHANNEL_NAME = "com.victorengineer.foodtracker/voice_recorder"
@@ -24,23 +33,27 @@ class VoiceRecorderHandler(private val activity: Activity) : MethodChannel.Metho
         private const val TEMP_FILE_SUFFIX = ".m4a"
     }
 
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val executor: ExecutorService = Executors.newSingleThreadExecutor()
+    private val recorderLock = Any()
+
+    @Volatile
     private var recorder: MediaRecorder? = null
+    @Volatile
     private var outputFile: File? = null
-    private var pendingStartResult: MethodChannel.Result? = null
+    @Volatile
     private var isRecording: Boolean = false
+    @Volatile
+    private var disposed: Boolean = false
+
+    private var pendingStartResult: MethodChannel.Result? = null
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "start" -> handleStart(result)
             "getAmplitude" -> result.success(currentNormalizedAmplitude())
-            "stop" -> result.success(stopAndReadBytes())
-            "cancel" -> {
-                val pending = pendingStartResult
-                pendingStartResult = null
-                pending?.success(false)
-                releaseRecorder(deleteFile = true)
-                result.success(null)
-            }
+            "stop" -> handleStop(result)
+            "cancel" -> handleCancel(result)
             else -> result.notImplemented()
         }
     }
@@ -51,8 +64,8 @@ class VoiceRecorderHandler(private val activity: Activity) : MethodChannel.Metho
         pendingStartResult = null
         val granted = grantResults.isNotEmpty() &&
             grantResults[0] == PackageManager.PERMISSION_GRANTED
-        if (granted) {
-            startRecording(pending)
+        if (granted && !disposed) {
+            startRecordingAsync(pending)
         } else {
             pending.success(false)
         }
@@ -60,13 +73,28 @@ class VoiceRecorderHandler(private val activity: Activity) : MethodChannel.Metho
     }
 
     fun dispose() {
+        disposed = true
         val pending = pendingStartResult
         pendingStartResult = null
         pending?.success(false)
-        releaseRecorder(deleteFile = true)
+        mainHandler.removeCallbacksAndMessages(null)
+        try {
+            executor.execute { releaseRecorder(deleteFile = true) }
+        } catch (_: Exception) {
+            releaseRecorder(deleteFile = true)
+        } finally {
+            try {
+                executor.shutdown()
+            } catch (_: Exception) {
+            }
+        }
     }
 
     private fun handleStart(result: MethodChannel.Result) {
+        if (disposed) {
+            result.success(false)
+            return
+        }
         if (isRecording) {
             result.success(true)
             return
@@ -93,10 +121,62 @@ class VoiceRecorderHandler(private val activity: Activity) : MethodChannel.Metho
             }
             return
         }
-        startRecording(result)
+        startRecordingAsync(result)
     }
 
-    private fun startRecording(result: MethodChannel.Result) {
+    private fun handleStop(result: MethodChannel.Result) {
+        if (disposed) {
+            result.success(null)
+            return
+        }
+        submitIo(
+            result = result,
+            task = { stopAndReadBytes() },
+            onError = { postSuccess(result, null) }
+        )
+    }
+
+    private fun handleCancel(result: MethodChannel.Result) {
+        val pending = pendingStartResult
+        pendingStartResult = null
+        pending?.success(false)
+        if (disposed) {
+            result.success(null)
+            return
+        }
+        submitIo(
+            result = result,
+            task = {
+                releaseRecorder(deleteFile = true)
+                null
+            },
+            onError = { postSuccess(result, null) }
+        )
+    }
+
+    private fun startRecordingAsync(result: MethodChannel.Result) {
+        if (disposed) {
+            result.success(false)
+            return
+        }
+        try {
+            executor.execute {
+                if (disposed) {
+                    postSuccess(result, false)
+                    return@execute
+                }
+                startRecordingWorker(result)
+            }
+        } catch (e: Exception) {
+            result.error(
+                "RECORDER_ERROR",
+                e.localizedMessage ?: "Recorder executor unavailable",
+                null
+            )
+        }
+    }
+
+    private fun startRecordingWorker(result: MethodChannel.Result) {
         releaseRecorder(deleteFile = true)
         sweepStaleTempFiles()
         val file = File(activity.cacheDir, "$TEMP_FILE_PREFIX${System.currentTimeMillis()}$TEMP_FILE_SUFFIX")
@@ -114,23 +194,68 @@ class VoiceRecorderHandler(private val activity: Activity) : MethodChannel.Metho
                 prepare()
                 start()
             }
-            recorder = mediaRecorder
-            outputFile = file
-            isRecording = true
-            result.success(true)
+            if (disposed) {
+                safeRelease(mediaRecorder)
+                if (file.exists()) file.delete()
+                postSuccess(result, false)
+                return
+            }
+            synchronized(recorderLock) {
+                recorder = mediaRecorder
+                outputFile = file
+                isRecording = true
+            }
+            postSuccess(result, true)
         } catch (e: Exception) {
             mediaRecorder?.let { safeRelease(it) }
             if (file.exists()) {
                 file.delete()
             }
-            recorder = null
-            outputFile = null
-            isRecording = false
-            result.error(
+            synchronized(recorderLock) {
+                recorder = null
+                outputFile = null
+                isRecording = false
+            }
+            postError(
+                result,
                 "RECORDER_ERROR",
-                e.localizedMessage ?: "Failed to start recording",
-                null
+                e.localizedMessage ?: "Failed to start recording"
             )
+        }
+    }
+
+    private fun <T> submitIo(
+        result: MethodChannel.Result,
+        task: () -> T,
+        onError: (Exception) -> Unit
+    ) {
+        try {
+            executor.execute {
+                try {
+                    val value = task()
+                    postSuccess(result, value)
+                } catch (e: Exception) {
+                    onError(e)
+                }
+            }
+        } catch (e: Exception) {
+            onError(e)
+        }
+    }
+
+    private fun postSuccess(result: MethodChannel.Result, value: Any?) {
+        mainHandler.post {
+            if (!disposed) {
+                result.success(value)
+            }
+        }
+    }
+
+    private fun postError(result: MethodChannel.Result, code: String, message: String) {
+        mainHandler.post {
+            if (!disposed) {
+                result.error(code, message, null)
+            }
         }
     }
 
@@ -160,22 +285,29 @@ class VoiceRecorderHandler(private val activity: Activity) : MethodChannel.Metho
     }
 
     private fun currentNormalizedAmplitude(): Double {
-        val activeRecorder = recorder ?: return 0.0
-        if (!isRecording) return 0.0
-        return try {
-            (activeRecorder.maxAmplitude / MAX_AMPLITUDE_SCALE).coerceIn(0.0, 1.0)
-        } catch (_: Exception) {
-            0.0
+        synchronized(recorderLock) {
+            val activeRecorder = recorder ?: return 0.0
+            if (!isRecording) return 0.0
+            return try {
+                (activeRecorder.maxAmplitude / MAX_AMPLITUDE_SCALE).coerceIn(0.0, 1.0)
+            } catch (_: Exception) {
+                0.0
+            }
         }
     }
 
     private fun stopAndReadBytes(): ByteArray? {
-        val activeRecorder = recorder
-        val file = outputFile
-        val wasRecording = isRecording
-        recorder = null
-        outputFile = null
-        isRecording = false
+        val activeRecorder: MediaRecorder?
+        val file: File?
+        val wasRecording: Boolean
+        synchronized(recorderLock) {
+            activeRecorder = recorder
+            file = outputFile
+            wasRecording = isRecording
+            recorder = null
+            outputFile = null
+            isRecording = false
+        }
 
         var stopSucceeded = false
         if (activeRecorder != null) {
@@ -213,12 +345,17 @@ class VoiceRecorderHandler(private val activity: Activity) : MethodChannel.Metho
     }
 
     private fun releaseRecorder(deleteFile: Boolean) {
-        val activeRecorder = recorder
-        val file = outputFile
-        val wasRecording = isRecording
-        recorder = null
-        outputFile = null
-        isRecording = false
+        val activeRecorder: MediaRecorder?
+        val file: File?
+        val wasRecording: Boolean
+        synchronized(recorderLock) {
+            activeRecorder = recorder
+            file = outputFile
+            wasRecording = isRecording
+            recorder = null
+            outputFile = null
+            isRecording = false
+        }
 
         if (activeRecorder != null) {
             if (wasRecording) {

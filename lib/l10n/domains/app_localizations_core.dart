@@ -209,4 +209,6 @@ abstract class AppLocalizationsCore {
   String get wavelogsTranscriptHint;
   String get mealAnalysisQuotaTitle;
   String get mealAnalysisQuotaFallback;
+  String get scanBarcodeWithCamera;
+  String get wavelogsLocalParsedNotice;
 }

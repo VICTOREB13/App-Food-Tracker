@@ -26,7 +26,8 @@ class MediaStoreHandler(context: Context) : MethodChannel.MethodCallHandler {
 
     private val appContext: Context = context.applicationContext
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val executor: ExecutorService = Executors.newSingleThreadExecutor()
+    private val executor: ExecutorService = Executors.newFixedThreadPool(2)
+    @Volatile
     private var disposed = false
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
@@ -76,13 +77,14 @@ class MediaStoreHandler(context: Context) : MethodChannel.MethodCallHandler {
             result.success(false)
             return
         }
-        val scanned = try {
-            MediaScannerConnection.scanFile(appContext, arrayOf(filePath), null, null)
-            true
-        } catch (_: Exception) {
-            false
+        submitIo(result) {
+            try {
+                MediaScannerConnection.scanFile(appContext, arrayOf(filePath), null, null)
+                true
+            } catch (_: Exception) {
+                false
+            }
         }
-        result.success(scanned)
     }
 
     private fun <T> submitIo(result: MethodChannel.Result, task: () -> T) {
@@ -227,20 +229,23 @@ class MediaStoreHandler(context: Context) : MethodChannel.MethodCallHandler {
         return File(picturesRoot, "$subPath/$displayName")
     }
 
-    @Suppress("DEPRECATION")
     private fun deletePublicImage(filePath: String): Boolean {
+        val file = File(filePath)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             try {
-                val deletedRows = appContext.contentResolver.delete(
-                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-                    "${MediaStore.Images.Media.DATA} = ?",
-                    arrayOf(filePath)
-                )
-                if (deletedRows > 0) return true
+                val displayName = file.name
+                val relativePath = extractRelativePathForQuery(filePath)
+                if (displayName.isNotBlank() && relativePath.isNotBlank()) {
+                    val deletedRows = appContext.contentResolver.delete(
+                        MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                        "${MediaStore.Images.Media.RELATIVE_PATH} = ? AND ${MediaStore.Images.Media.DISPLAY_NAME} = ?",
+                        arrayOf(relativePath, displayName)
+                    )
+                    if (deletedRows > 0) return true
+                }
             } catch (_: Exception) {
             }
         }
-        val file = File(filePath)
         val deleted = try {
             file.exists() && file.delete()
         } catch (_: Exception) {
@@ -251,6 +256,22 @@ class MediaStoreHandler(context: Context) : MethodChannel.MethodCallHandler {
         } catch (_: Exception) {
         }
         return deleted
+    }
+
+    private fun extractRelativePathForQuery(filePath: String): String {
+        val normalized = filePath.replace('\\', '/')
+        val parent = normalized.substringBeforeLast('/', missingDelimiterValue = "")
+        if (parent.isEmpty()) return normalizeRelativePath(DEFAULT_RELATIVE_PATH)
+        val picturesMarker = "/${Environment.DIRECTORY_PICTURES}/"
+        val markerIdx = parent.indexOf(picturesMarker)
+        if (markerIdx >= 0) {
+            val rel = parent.substring(markerIdx + 1)
+            return normalizeRelativePath(rel)
+        }
+        if (parent.endsWith("/${Environment.DIRECTORY_PICTURES}")) {
+            return "${Environment.DIRECTORY_PICTURES}/"
+        }
+        return normalizeRelativePath(DEFAULT_RELATIVE_PATH)
     }
 
     private fun sanitizeRelativePath(raw: String?): String {

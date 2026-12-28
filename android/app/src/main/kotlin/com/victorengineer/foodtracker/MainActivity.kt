@@ -19,6 +19,12 @@ open class MainActivity: FlutterActivity() {
     private var mediaStoreHandler: MediaStoreHandler? = null
     private var backgroundAnalysisChannel: MethodChannel? = null
     private var backgroundAnalysisHandler: BackgroundAnalysisHandler? = null
+    private var imageTransformChannel: MethodChannel? = null
+    private var imageTransformHandler: ImageTransformHandler? = null
+    private var speechRecognizerChannel: MethodChannel? = null
+    private var speechRecognizerHandler: SpeechRecognizerHandler? = null
+    private var mlKitChannel: MethodChannel? = null
+    private var mlKitHandler: MlKitHandler? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -52,6 +58,36 @@ open class MainActivity: FlutterActivity() {
             BackgroundAnalysisHandler.CHANNEL_NAME
         ).also { channel ->
             channel.setMethodCallHandler(bgHandler)
+        }
+
+        releaseImageTransformHandler()
+        val imgHandler = ImageTransformHandler(this)
+        imageTransformHandler = imgHandler
+        imageTransformChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            ImageTransformHandler.CHANNEL_NAME
+        ).also { channel ->
+            channel.setMethodCallHandler(imgHandler)
+        }
+
+        releaseSpeechRecognizerHandler()
+        val speechHandler = SpeechRecognizerHandler(this) { speechRecognizerChannel }
+        speechRecognizerHandler = speechHandler
+        speechRecognizerChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            SpeechRecognizerHandler.CHANNEL_NAME
+        ).also { channel ->
+            channel.setMethodCallHandler(speechHandler)
+        }
+
+        releaseMlKitHandler()
+        val kitHandler = MlKitHandler(this)
+        mlKitHandler = kitHandler
+        mlKitChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            MlKitHandler.CHANNEL_NAME
+        ).also { channel ->
+            channel.setMethodCallHandler(kitHandler)
         }
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, installerChannelName)
@@ -189,23 +225,45 @@ open class MainActivity: FlutterActivity() {
         if (voiceRecorderHandler?.handlePermissionResult(requestCode, grantResults) == true) {
             return
         }
+        if (speechRecognizerHandler?.handlePermissionResult(requestCode, grantResults) == true) {
+            return
+        }
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
     }
 
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (mlKitHandler?.handleActivityResult(requestCode, resultCode, data) == true) {
+            return
+        }
+        super.onActivityResult(requestCode, resultCode, data)
+    }
+
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        releaseVoiceRecorderHandler()
         releaseMediaStoreHandler()
         releaseBackgroundAnalysisHandler()
+        releaseImageTransformHandler()
+        releaseSpeechRecognizerHandler()
+        releaseMlKitHandler()
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
     override fun onDestroy() {
+        releaseVoiceRecorderHandler()
+        releaseMediaStoreHandler()
+        releaseBackgroundAnalysisHandler()
+        releaseImageTransformHandler()
+        releaseSpeechRecognizerHandler()
+        releaseMlKitHandler()
+        super.onDestroy()
+    }
+
+    private fun releaseVoiceRecorderHandler() {
         voiceRecorderChannel?.setMethodCallHandler(null)
         voiceRecorderChannel = null
         voiceRecorderHandler?.dispose()
         voiceRecorderHandler = null
-        releaseMediaStoreHandler()
-        releaseBackgroundAnalysisHandler()
-        super.onDestroy()
     }
 
     private fun releaseMediaStoreHandler() {
@@ -220,5 +278,26 @@ open class MainActivity: FlutterActivity() {
         backgroundAnalysisChannel = null
         backgroundAnalysisHandler?.dispose()
         backgroundAnalysisHandler = null
+    }
+
+    private fun releaseImageTransformHandler() {
+        imageTransformChannel?.setMethodCallHandler(null)
+        imageTransformChannel = null
+        imageTransformHandler?.dispose()
+        imageTransformHandler = null
+    }
+
+    private fun releaseSpeechRecognizerHandler() {
+        speechRecognizerChannel?.setMethodCallHandler(null)
+        speechRecognizerChannel = null
+        speechRecognizerHandler?.dispose()
+        speechRecognizerHandler = null
+    }
+
+    private fun releaseMlKitHandler() {
+        mlKitChannel?.setMethodCallHandler(null)
+        mlKitChannel = null
+        mlKitHandler?.dispose()
+        mlKitHandler = null
     }
 }
