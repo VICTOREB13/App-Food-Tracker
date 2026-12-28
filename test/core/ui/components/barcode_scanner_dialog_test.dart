@@ -23,7 +23,10 @@ class _FakeBarcodeLookup extends Fake implements BarcodeLookupService {
   _FakeBarcodeLookup(this.catalog);
 
   @override
-  Future<PantryItem?> lookupBarcode(String rawBarcode) async {
+  Future<PantryItem?> lookupBarcode(
+    String rawBarcode, {
+    String? usdaApiKeyOverride,
+  }) async {
     queried.add(rawBarcode);
     return catalog[rawBarcode];
   }
