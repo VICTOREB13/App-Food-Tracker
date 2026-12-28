@@ -10,6 +10,9 @@ import 'package:food_tracker/features/food_entry/models/meal.dart';
 import 'package:food_tracker/features/pantry_inventory/models/pantry_item.dart';
 import 'package:food_tracker/features/settings_profile/models/user_profile.dart';
 import 'package:food_tracker/features/biometrics_weight/models/weight_log.dart';
+import 'package:food_tracker/core/database/daos/ai_cache_dao.dart';
+import 'package:food_tracker/core/database/daos/barcode_cache_dao.dart';
+import 'package:food_tracker/core/database/daos/correction_memory_dao.dart';
 import 'package:food_tracker/core/database/daos/database_connection_factory.dart';
 import 'package:food_tracker/core/database/daos/database_maintenance_helper.dart';
 import 'package:food_tracker/core/database/daos/dishware_dao.dart';
@@ -33,6 +36,9 @@ class DatabaseService implements IDatabaseService {
   late final IDishwareDao _dishwareDao;
   late final IMealTemplateDao _mealTemplateDao;
   late final IFastingDao _fastingDao;
+  late final BarcodeCacheDao _barcodeCacheDao;
+  late final AiCacheDao _aiCacheDao;
+  late final CorrectionMemoryDao _correctionMemoryDao;
 
   DatabaseService._() {
     _mealDao = MealDao(() => database);
@@ -42,6 +48,9 @@ class DatabaseService implements IDatabaseService {
     _dishwareDao = DishwareDao(() => database);
     _mealTemplateDao = MealTemplateDao(() => database);
     _fastingDao = FastingDao(() => database);
+    _barcodeCacheDao = BarcodeCacheDao(() => database);
+    _aiCacheDao = AiCacheDao(() => database);
+    _correctionMemoryDao = CorrectionMemoryDao(() => database);
   }
 
   /// Optional constructor allowing dependency injection of custom DAOs.
@@ -53,6 +62,9 @@ class DatabaseService implements IDatabaseService {
     IDishwareDao? dishwareDao,
     IMealTemplateDao? mealTemplateDao,
     IFastingDao? fastingDao,
+    BarcodeCacheDao? barcodeCacheDao,
+    AiCacheDao? aiCacheDao,
+    CorrectionMemoryDao? correctionMemoryDao,
   }) {
     _mealDao = mealDao ?? MealDao(() => database);
     _weightLogDao = weightLogDao ?? WeightLogDao(() => database);
@@ -61,6 +73,9 @@ class DatabaseService implements IDatabaseService {
     _dishwareDao = dishwareDao ?? DishwareDao(() => database);
     _mealTemplateDao = mealTemplateDao ?? MealTemplateDao(() => database);
     _fastingDao = fastingDao ?? FastingDao(() => database);
+    _barcodeCacheDao = barcodeCacheDao ?? BarcodeCacheDao(() => database);
+    _aiCacheDao = aiCacheDao ?? AiCacheDao(() => database);
+    _correctionMemoryDao = correctionMemoryDao ?? CorrectionMemoryDao(() => database);
   }
 
   /// Global accessor maintaining backwards compatibility while allowing DI overrides.
@@ -95,6 +110,10 @@ class DatabaseService implements IDatabaseService {
 
   @override
   IFastingDao get fastingDao => _fastingDao;
+
+  BarcodeCacheDao get barcodeCacheDao => _barcodeCacheDao;
+  AiCacheDao get aiCacheDao => _aiCacheDao;
+  CorrectionMemoryDao get correctionMemoryDao => _correctionMemoryDao;
 
   @visibleForTesting
   void setDatabaseForTesting(Database db) {
@@ -146,6 +165,16 @@ class DatabaseService implements IDatabaseService {
   Future<List<Meal>> getAllMeals() => _mealDao.getAllMeals();
   @override
   Future<List<Meal>> getMealsByRange(DateTime s, DateTime e) => _mealDao.getMealsByRange(s, e);
+  Future<List<Meal>> getMealsForExport(DateTime s, DateTime e, {bool includeImages = false}) {
+    final dao = _mealDao;
+    if (dao is MealDao) return dao.getMealsForExport(s, e, includeImages: includeImages);
+    return _mealDao.getMealsByRange(s, e);
+  }
+  Future<Set<String>> getReferencedImagePaths() {
+    final dao = _mealDao;
+    if (dao is MealDao) return dao.getReferencedImagePaths();
+    throw UnsupportedError('Configured IMealDao does not support image-path-only queries.');
+  }
   @override
   Future<Meal?> getMealByImagePath(String p) => _mealDao.getMealByImagePath(p);
   @override

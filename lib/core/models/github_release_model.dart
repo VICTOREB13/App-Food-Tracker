@@ -18,6 +18,9 @@ class GitHubReleaseModel {
   /// Size of the APK binary in bytes, if available.
   final int? apkSizeBytes;
 
+  /// Optional lowercase SHA-256 hex digest reported by GitHub Releases asset metadata.
+  final String? apkSha256;
+
   /// Timestamp when the release was published on GitHub.
   final DateTime publishedAt;
 
@@ -33,6 +36,7 @@ class GitHubReleaseModel {
     required this.releaseNotes,
     this.apkDownloadUrl,
     this.apkSizeBytes,
+    this.apkSha256,
     required this.publishedAt,
     required this.htmlUrl,
     this.isPrerelease = false,
@@ -53,8 +57,16 @@ class GitHubReleaseModel {
 
     String? apkUrl;
     int? apkSize;
+    String? apkDigest;
     String? fallbackApkUrl;
     int? fallbackApkSize;
+    String? fallbackApkDigest;
+
+    String? parseDigest(Object? raw) {
+      final s = raw?.toString().trim().toLowerCase() ?? '';
+      if (s.isEmpty) return null;
+      return s.startsWith('sha256:') ? s.substring(7).trim() : s;
+    }
 
     final assets = json['assets'];
     if (assets is List) {
@@ -64,6 +76,7 @@ class GitHubReleaseModel {
           if (!assetName.endsWith('.apk')) continue;
           final url = asset['browser_download_url'] as String?;
           final size = asset['size'] as int?;
+          final digest = parseDigest(asset['digest']);
           final isSplitAbi = assetName.contains('arm64-v8a') ||
               assetName.contains('armeabi-v7a') ||
               assetName.contains('x86_64') ||
@@ -71,15 +84,18 @@ class GitHubReleaseModel {
           if (!isSplitAbi) {
             apkUrl = url;
             apkSize = size;
+            apkDigest = digest;
             break;
           }
           fallbackApkUrl ??= url;
           fallbackApkSize ??= size;
+          fallbackApkDigest ??= digest;
         }
       }
     }
     apkUrl ??= fallbackApkUrl;
     apkSize ??= fallbackApkSize;
+    apkDigest ??= fallbackApkDigest;
 
     return GitHubReleaseModel(
       tagName: rawTag,
@@ -87,6 +103,7 @@ class GitHubReleaseModel {
       releaseNotes: releaseNotes,
       apkDownloadUrl: apkUrl,
       apkSizeBytes: apkSize,
+      apkSha256: apkDigest,
       publishedAt: publishedAt,
       htmlUrl: htmlUrl,
       isPrerelease: isPrerelease,
@@ -115,6 +132,7 @@ class GitHubReleaseModel {
       releaseNotes: (json['release_notes'] as String?) ?? '',
       apkDownloadUrl: json['apk_download_url'] as String?,
       apkSizeBytes: apkSize,
+      apkSha256: json['apk_sha256'] as String?,
       publishedAt: publishedAt,
       htmlUrl: (json['html_url'] as String?) ?? '',
       isPrerelease: json['is_prerelease'] as bool? ?? false,
@@ -131,6 +149,7 @@ class GitHubReleaseModel {
     'release_notes': releaseNotes,
     'apk_download_url': apkDownloadUrl,
     'apk_size_bytes': apkSizeBytes,
+    if (apkSha256 != null) 'apk_sha256': apkSha256,
     'published_at': publishedAt.toIso8601String(),
     'html_url': htmlUrl,
     'is_prerelease': isPrerelease,

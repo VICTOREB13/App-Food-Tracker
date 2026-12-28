@@ -196,4 +196,5 @@ abstract class AppLocalizationsEsMeal extends AppLocalizationsEsDashboard {
   @override String get queueUnknownError => 'Error desconocido';
   @override String get aiDecisionGateNotice => 'Gate omitido: se usó análisis estándar.';
   @override String get reanalyzeHighDetailAction => 'Alta resolución';
+  @override String useUsualPortionChip(String grams) => 'Usar porción habitual ($grams g)';
 }

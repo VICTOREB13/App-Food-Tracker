@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:isolate';
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 import 'package:path/path.dart' as p;
@@ -24,6 +25,8 @@ class ClinicalPdfExportService implements IClinicalPdfExportService {
 
   ClinicalPdfExportService({IDatabaseService? databaseService})
       : _db = databaseService ?? DatabaseService.instance;
+
+  static final RegExp _multiSpacePattern = RegExp(r' {2,}');
 
   /// Sanitizes dynamic text for built-in Helvetica (Latin-1/WinAnsi) fonts so
   /// emojis, smart punctuation, and control characters never produce missing glyphs.
@@ -53,14 +56,25 @@ class ClinicalPdfExportService implements IClinicalPdfExportService {
       }
       // Drop control chars, bidi/zero-width formatters, and non-Latin-1 glyphs.
     }
-    return buffer.toString().replaceAll(RegExp(r' {2,}'), ' ').trim();
+    return buffer.toString().replaceAll(_multiSpacePattern, ' ').trim();
   }
 
   @override
-  Future<Uint8List> generateClinicalPdf({required List<Meal> meals}) async {
+  Future<Uint8List> generateClinicalPdf({required List<Meal> meals}) {
+    final mealMaps = meals.map((m) => m.toSqliteMap()).toList(growable: false);
+    final generatedAt = DateTime.now().toIso8601String();
+    return Isolate.run(() => _buildClinicalPdfBytes(mealMaps, generatedAt));
+  }
+
+  static Future<Uint8List> _buildClinicalPdfBytes(
+    List<Map<String, dynamic>> mealMaps,
+    String generatedAtIso,
+  ) async {
+    final meals = mealMaps.map(Meal.fromSqliteMap).toList(growable: false);
     final doc = pw.Document();
     final dateFormat = DateFormat('yyyy-MM-dd');
     final timeFormat = DateFormat('HH:mm');
+    final generatedAt = DateTime.tryParse(generatedAtIso) ?? DateTime.now();
 
     double totalCal = 0.0;
     double totalProt = 0.0;
@@ -88,7 +102,7 @@ class ClinicalPdfExportService implements IClinicalPdfExportService {
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
         margin: const pw.EdgeInsets.all(28),
-        header: (pw.Context ctx) => _buildPdfHeader(),
+        header: (pw.Context ctx) => _buildPdfHeader(generatedAt),
         footer: (pw.Context ctx) => _buildPdfFooter(ctx),
         build: (pw.Context ctx) {
           return [
@@ -119,7 +133,7 @@ class ClinicalPdfExportService implements IClinicalPdfExportService {
     return await doc.save();
   }
 
-  pw.Widget _buildPdfHeader() {
+  static pw.Widget _buildPdfHeader(DateTime generatedAt) {
     return pw.Container(
       padding: const pw.EdgeInsets.only(bottom: 8),
       decoration: const pw.BoxDecoration(
@@ -136,13 +150,13 @@ class ClinicalPdfExportService implements IClinicalPdfExportService {
               pw.Text('Reporte Clínico Nutricional', style: const pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold, color: PdfColors.blueGrey900)),
             ],
           ),
-          pw.Text('Fecha: ${DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now())}', style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
+          pw.Text('Fecha: ${DateFormat('yyyy-MM-dd HH:mm').format(generatedAt)}', style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
         ],
       ),
     );
   }
 
-  pw.Widget _buildPdfFooter(pw.Context ctx) {
+  static pw.Widget _buildPdfFooter(pw.Context ctx) {
     return pw.Container(
       padding: const pw.EdgeInsets.only(top: 8),
       decoration: const pw.BoxDecoration(border: pw.Border(top: pw.BorderSide(color: PdfColors.grey300, width: 0.5))),
@@ -156,7 +170,7 @@ class ClinicalPdfExportService implements IClinicalPdfExportService {
     );
   }
 
-  pw.Widget _buildSummaryCard({
+  static pw.Widget _buildSummaryCard({
     required int mealsCount,
     required int daysCount,
     required double totalCal,
@@ -213,7 +227,7 @@ class ClinicalPdfExportService implements IClinicalPdfExportService {
     );
   }
 
-  pw.Widget _buildMealsTable(List<Meal> meals, DateFormat dateFormat, DateFormat timeFormat) {
+  static pw.Widget _buildMealsTable(List<Meal> meals, DateFormat dateFormat, DateFormat timeFormat) {
     if (meals.isEmpty) {
       return pw.Text('No hay comidas registradas en este período.', style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700));
     }
@@ -249,7 +263,10 @@ class ClinicalPdfExportService implements IClinicalPdfExportService {
   }) async {
     final start = DateTime(startDate.year, startDate.month, startDate.day, 0, 0, 0);
     final end = DateTime(endDate.year, endDate.month, endDate.day, 23, 59, 59);
-    final meals = await _db.getMealsByRange(start, end);
+    final db = _db;
+    final meals = db is DatabaseService
+        ? await db.getMealsForExport(start, end, includeImages: false)
+        : await db.getMealsByRange(start, end);
     final pdfBytes = await generateClinicalPdf(meals: meals);
 
     final Directory directory;

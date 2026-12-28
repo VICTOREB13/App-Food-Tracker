@@ -58,17 +58,29 @@ class _PantryItemEditorDialogState extends State<PantryItemEditorDialog> {
     final carbs = double.tryParse(_carbsCtrl.text.trim()) ?? 0.0;
     final fat = double.tryParse(_fatCtrl.text.trim()) ?? 0.0;
 
+    final existing = widget.initialItem;
     final newItem = PantryItem(
-      id: widget.initialItem?.id,
+      id: existing?.id,
       name: name,
       brand: _brandCtrl.text.trim().isNotEmpty ? _brandCtrl.text.trim() : null,
-      category: widget.initialItem?.category,
+      category: existing?.category,
       servingSize: serving > 0 ? serving : 100.0,
+      servingUnit: existing?.servingUnit ?? 'g',
       packageWeight: package != null && package > 0 ? package : null,
       calories: cal,
       protein: prot,
       carbs: carbs,
       fat: fat,
+      fiber: existing?.fiber ?? 0.0,
+      sodium: existing?.sodium ?? 0.0,
+      sugar: existing?.sugar ?? 0.0,
+      barcode: existing?.barcode,
+      nutritionLabelImagePath: existing?.nutritionLabelImagePath,
+      isVerifiedByUser: existing?.isVerifiedByUser ?? false,
+      matchKeywords: existing?.matchKeywords,
+      isFavorite: existing?.isFavorite ?? false,
+      expirationDate: existing?.expirationDate,
+      stockQuantity: existing?.stockQuantity,
     );
 
     final dao = DatabaseService.instance.pantryDao;

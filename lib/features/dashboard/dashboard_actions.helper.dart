@@ -63,7 +63,9 @@ abstract final class DashboardActionsHelper {
   }
 
   static Future<bool> _ensureApiKeyOrPrompt(BuildContext context) async {
-    final apiKey = await SecureStorageService.instance.getGeminiApiKey();
+    final storage = SecureStorageService.instance;
+    final activeProvider = await storage.getAiInferenceProvider();
+    final apiKey = await storage.getApiKeyForProvider(activeProvider);
     if (!context.mounted) return false;
     if (apiKey == null || apiKey.trim().isEmpty) {
       showApiKeyPromptDialog(context);
@@ -115,8 +117,33 @@ abstract final class DashboardActionsHelper {
   static Future<void> handleBarcodeScan(BuildContext context, DashboardController controller) async {
     final PantryItem? item = await showBarcodeScannerDialog(context);
     if (item == null || !context.mounted) return;
-    final foodItem = FoodItem(name: item.name, estimatedGrams: 100, calories: item.calories, protein: item.protein, carbs: item.carbs, fat: item.fat, visualJustification: AppLocalizations.of(context).barcodeScannedDefaultNote);
-    final meal = Meal(name: item.name, date: controller.selectedDate, calories: item.calories, protein: item.protein, carbs: item.carbs, fat: item.fat).recalculateFromItems([foodItem]);
+    final brandSuffix = (item.brand != null && item.brand!.trim().isNotEmpty) ? ' (${item.brand!.trim()})' : '';
+    final displayName = '${item.name}$brandSuffix';
+    final barcodeSuffix = (item.barcode != null && item.barcode!.trim().isNotEmpty) ? ' • ${item.barcode!.trim()}' : '';
+    final foodItem = FoodItem(
+      name: displayName,
+      estimatedGrams: item.servingSize > 0 ? item.servingSize : 100,
+      calories: item.calories,
+      protein: item.protein,
+      carbs: item.carbs,
+      fat: item.fat,
+      fiber: item.fiber,
+      sodium: item.sodium,
+      sugar: item.sugar,
+      visualJustification: '${AppLocalizations.of(context).barcodeScannedDefaultNote}$barcodeSuffix',
+    );
+    final meal = Meal(
+      name: displayName,
+      date: controller.selectedDate,
+      calories: item.calories,
+      protein: item.protein,
+      carbs: item.carbs,
+      fat: item.fat,
+      fiber: item.fiber,
+      sodium: item.sodium,
+      sugar: item.sugar,
+      notes: (item.barcode != null && item.barcode!.trim().isNotEmpty) ? 'barcode:${item.barcode!.trim()}' : null,
+    ).recalculateFromItems([foodItem]);
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => MealDetailView(initialMeal: meal)));
   }
 

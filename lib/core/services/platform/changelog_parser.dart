@@ -1,3 +1,4 @@
+import 'dart:isolate';
 import 'package:flutter/foundation.dart' show immutable;
 
 /// Semantic section classification for Keep-a-Changelog headings (EN/ES).
@@ -76,6 +77,14 @@ class ChangelogParser {
   );
   static final RegExp _inlineToken = RegExp(r'\*\*([^*\n]+)\*\*|`([^`\n]+)`');
   static final RegExp _inlineCode = RegExp(r'`([^`\n]+)`');
+
+  /// Parses raw GitHub release markdown inside a background isolate to avoid UI jank.
+  static Future<ParsedChangelog> parseAsync(String rawMarkdown) {
+    if (rawMarkdown.length < 512) {
+      return Future.value(parse(rawMarkdown));
+    }
+    return Isolate.run(() => parse(rawMarkdown));
+  }
 
   /// Parses raw GitHub release markdown into structured sections and metadata.
   static ParsedChangelog parse(String rawMarkdown) {

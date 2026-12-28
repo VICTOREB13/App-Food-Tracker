@@ -166,7 +166,8 @@ void main() {
       expect(stats['pantry_count'], equals(1));
       expect(stats['wal_size_bytes'], isA<int>());
       expect(stats['wal_size_kb'], isA<String>());
-      expect(stats['quick_check_ok'], isTrue);
+      expect(stats.containsKey('quick_check_ok'), isFalse);
+      expect(await service.runQuickCheck(), isTrue);
     });
 
     test('upsertMeal inserta y reemplaza comidas de forma atómica', () async {

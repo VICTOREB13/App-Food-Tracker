@@ -14,6 +14,7 @@ class Meal {
   final String mealType;
   final DateTime date;
   final String? imagePath;
+  final String? imageDhash;
   final List<String> extraImagePaths;
   final double calories;
   final double protein;
@@ -69,6 +70,7 @@ class Meal {
     String mealType = 'Almuerzo',
     DateTime? date,
     String? imagePath,
+    String? imageDhash,
     List<String> extraImagePaths = const [],
     num? calories,
     num? protein,
@@ -85,6 +87,7 @@ class Meal {
         mealType = _sanitizeMealType(mealType),
         date = date ?? DateTime.now(),
         imagePath = ModelSanitizer.truncateNullable(imagePath, ModelSanitizer.maxPathLength),
+        imageDhash = ModelSanitizer.truncateNullable(imageDhash, 32),
         extraImagePaths = _sanitizeExtraPaths(extraImagePaths, imagePath),
         calories = ModelSanitizer.clampDouble(calories),
         protein = ModelSanitizer.clampDouble(protein),
@@ -167,6 +170,7 @@ class Meal {
     String? mealType,
     DateTime? date,
     Object? imagePath = _sentinel,
+    Object? imageDhash = _sentinel,
     Object? extraImagePaths = _sentinel,
     double? calories,
     double? protein,
@@ -184,6 +188,7 @@ class Meal {
       mealType: mealType ?? this.mealType,
       date: date ?? this.date,
       imagePath: identical(imagePath, _sentinel) ? this.imagePath : (imagePath as String?),
+      imageDhash: identical(imageDhash, _sentinel) ? this.imageDhash : (imageDhash as String?),
       extraImagePaths: identical(extraImagePaths, _sentinel)
           ? this.extraImagePaths
           : ((extraImagePaths as List<String>?) ?? const []),
@@ -208,6 +213,7 @@ class Meal {
     'date': date.toIso8601String(),
     'date_key': dateKey,
     'image_path': imagePath,
+    'image_dhash': imageDhash,
     'calories': calories,
     'protein': protein,
     'carbs': carbs,
@@ -225,6 +231,7 @@ class Meal {
     mealType: map['meal_type']?.toString() ?? 'Almuerzo',
     date: ModelSanitizer.parseDate(map['date']),
     imagePath: map['image_path']?.toString(),
+    imageDhash: map['image_dhash']?.toString(),
     calories: ModelSanitizer.clampDouble(map['calories']),
     protein: ModelSanitizer.clampDouble(map['protein']),
     carbs: ModelSanitizer.clampDouble(map['carbs']),

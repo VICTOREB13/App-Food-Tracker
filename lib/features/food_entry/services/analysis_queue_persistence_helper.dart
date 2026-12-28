@@ -209,10 +209,7 @@ class AnalysisQueuePersistenceHelper {
 
     final referenced = <String>{};
     try {
-      final meals = await DatabaseService.instance.getAllMeals();
-      for (final meal in meals) {
-        referenced.addAll(meal.allImagePaths);
-      }
+      referenced.addAll(await DatabaseService.instance.getReferencedImagePaths());
     } catch (_) {}
 
     for (final path in paths) {

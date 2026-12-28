@@ -78,8 +78,6 @@ class DatabaseMaintenanceHelper {
       }
     } catch (_) {}
 
-    final quickCheckOk = await runQuickCheck(db);
-
     return {
       'meals_count': mealsCount,
       'pantry_count': pantryCount,
@@ -89,7 +87,6 @@ class DatabaseMaintenanceHelper {
       'file_size_kb': (fileSizeBytes / 1024).toStringAsFixed(1),
       'wal_size_bytes': walSizeBytes,
       'wal_size_kb': (walSizeBytes / 1024).toStringAsFixed(1),
-      'quick_check_ok': quickCheckOk,
     };
   }
 }

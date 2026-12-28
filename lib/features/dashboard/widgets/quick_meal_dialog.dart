@@ -2,9 +2,12 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
+import 'package:food_tracker/features/dashboard/widgets/quick_log_chips_strip.dart';
 import 'package:food_tracker/features/food_entry/models/food_search_suggestion.dart';
 import 'package:food_tracker/features/food_entry/models/meal.dart';
+import 'package:food_tracker/features/food_entry/models/meal_template.dart';
 import 'package:food_tracker/features/food_entry/services/food_search_coordinator.dart';
+import 'package:food_tracker/features/food_entry/services/quick_log_suggestions_service.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 
 Future<Meal?> showQuickMealDialog(BuildContext context, {DateTime? date}) {
@@ -32,11 +35,44 @@ class _QuickMealDialogState extends State<_QuickMealDialog> {
 
   Timer? _debounceTimer;
   List<FoodSearchSuggestion> _suggestions = [];
+  QuickLogSuggestions _quickLogSuggestions = const QuickLogSuggestions();
 
   @override
   void initState() {
     super.initState();
     _nameController.addListener(_onNameChanged);
+    _loadQuickLogSuggestions();
+  }
+
+  Future<void> _loadQuickLogSuggestions() async {
+    final loaded = await QuickLogSuggestionsService.instance.load();
+    if (mounted && !loaded.isEmpty) {
+      setState(() => _quickLogSuggestions = loaded);
+    }
+  }
+
+  void _applyTemplate(MealTemplate t) {
+    _nameController.text = t.name;
+    _caloriesController.text = t.calories.toStringAsFixed(0);
+    _proteinController.text = t.protein.toStringAsFixed(1);
+    _carbsController.text = t.carbs.toStringAsFixed(1);
+    _fatController.text = t.fat.toStringAsFixed(1);
+    setState(() {
+      _mealType = Meal.validMealTypes.contains(t.mealType) ? t.mealType : _mealType;
+      _suggestions = [];
+    });
+  }
+
+  void _applyFrequent(FrequentMealSummary f) {
+    _nameController.text = f.name;
+    _caloriesController.text = f.calories.toStringAsFixed(0);
+    _proteinController.text = f.protein.toStringAsFixed(1);
+    _carbsController.text = f.carbs.toStringAsFixed(1);
+    _fatController.text = f.fat.toStringAsFixed(1);
+    setState(() {
+      _mealType = Meal.validMealTypes.contains(f.mealType) ? f.mealType : _mealType;
+      _suggestions = [];
+    });
   }
 
   @override
@@ -125,6 +161,11 @@ class _QuickMealDialogState extends State<_QuickMealDialog> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              QuickLogChipsStrip(
+                suggestions: _quickLogSuggestions,
+                onSelectTemplate: _applyTemplate,
+                onSelectFrequent: _applyFrequent,
+              ),
               TextField(
                 controller: _nameController,
                 decoration: InputDecoration(

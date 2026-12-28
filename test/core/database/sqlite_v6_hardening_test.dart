@@ -457,7 +457,7 @@ void main() {
       try {
         await DatabaseService.instance.insertMeal(Meal(id: 'wal-1', name: 'Comida WAL', calories: 350));
         final beforeStats = await DatabaseService.instance.getDatabaseStats();
-        expect(beforeStats['quick_check_ok'], isTrue);
+        expect(beforeStats.containsKey('quick_check_ok'), isFalse);
         expect(beforeStats['wal_size_bytes'], isA<int>());
         expect(beforeStats['file_size_bytes'], greaterThan(0));
         expect(beforeStats['wal_size_kb'], isA<String>());
@@ -467,7 +467,7 @@ void main() {
 
         final afterStats = await DatabaseService.instance.getDatabaseStats();
         expect(afterStats['meals_count'], equals(1));
-        expect(afterStats['quick_check_ok'], isTrue);
+        expect(afterStats.containsKey('quick_check_ok'), isFalse);
         expect(
           afterStats['wal_size_bytes'] as int,
           lessThanOrEqualTo(beforeStats['wal_size_bytes'] as int),

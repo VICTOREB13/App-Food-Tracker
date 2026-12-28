@@ -78,5 +78,9 @@ abstract class AppLocalizationsEsDashboard extends AppLocalizationsEsCore {
   @override String get mealNoticeHighCaloriesAndFat => 'Alta densidad calórica y contenido graso en esta comida.';
   @override String mealNoticeHighCalories(String calories) => 'Alta densidad calórica en esta comida ($calories kcal).';
   @override String mealNoticeHighFat(String fat) => 'Alto contenido graso en esta comida ($fat g).';
+  @override String get quickLogTemplatesLabel => 'Plantillas';
+  @override String get quickLogFrequentLabel => 'Frecuentes';
+  @override String get quickLogSaveTemplateAction => 'Guardar plantilla';
+  @override String get quickLogTemplateSaved => 'Plantilla guardada';
 }
 
