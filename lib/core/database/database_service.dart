@@ -184,8 +184,8 @@ class DatabaseService implements IDatabaseService {
     throw UnsupportedError('Configured IMealDao does not support SQL daily aggregates.');
   }
   Future<({Meal meal, int distance})?> findSimilarMealByDhash(
-    String dhash, {int maxHamming = 6, int limit = 60, Duration maxAge = const Duration(days: 30)},
-  }) async {
+    String dhash, {int maxHamming = 6, int limit = 60, Duration maxAge = const Duration(days: 30)}
+  ) async {
     final dao = _mealDao;
     return dao is MealDao ? dao.findSimilarMealByDhash(dhash, maxHamming: maxHamming, limit: limit, maxAge: maxAge) : null;
   }

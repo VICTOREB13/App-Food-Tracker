@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:food_tracker/core/services/ai/ai_cache_telemetry.dart';
 import 'package:food_tracker/core/services/ai/ai_persistent_cache.dart';
@@ -86,11 +85,10 @@ class VisionCacheHelper {
       return memHit;
     }
     final raw = await l2.getString(cacheKey);
-    if (raw != null) {
+    if (raw != null && raw.trim().isNotEmpty) {
       try {
-        final decoded = jsonDecode(raw);
-        if (decoded is Map<String, dynamic>) {
-          final parsed = MealAnalysisResult.fromMap(decoded);
+        final parsed = MealAnalysisResult.fromJsonString(raw);
+        if (parsed.items.isNotEmpty || parsed.totalCalories > 0) {
           l1.put<MealAnalysisResult>(cacheKey, parsed);
           telemetry.recordLocalCacheHit(model: model, operation: operation);
           return parsed;
