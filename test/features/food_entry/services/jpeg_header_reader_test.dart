@@ -16,7 +16,8 @@ Uint8List _buildSyntheticJpeg({
   out.add([0xFF, 0xD8]); // SOI
 
   if (orientation != null) {
-    final exif = ByteData(26);
+    // Exif\0\0 (6) + TIFF header (8) + IFD0 count (2) + 1 entry (12) + next IFD (4) = 32 bytes
+    final exif = ByteData(32);
     exif.setUint8(0, 0x45); // E
     exif.setUint8(1, 0x78); // x
     exif.setUint8(2, 0x69); // i
@@ -65,6 +66,7 @@ void main() {
       expect(infoNoExif.isUpright, isTrue);
 
       final uprightLe = _buildSyntheticJpeg(width: 512, height: 512, orientation: 1);
+      expect(JpegHeaderReader.read(uprightLe)?.orientation, equals(1));
       expect(JpegHeaderReader.read(uprightLe)?.isUpright, isTrue);
       expect(
         JpegHeaderReader.isCompactUprightJpeg(uprightLe, maxDimension: 512, maxBytes: 64 * 1024),
