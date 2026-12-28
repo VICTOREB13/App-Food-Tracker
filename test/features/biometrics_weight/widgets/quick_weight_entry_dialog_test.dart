@@ -1,9 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
 import 'package:food_tracker/features/food_entry/food_entry.dart';
 import 'package:food_tracker/core/database/database_service.dart';
 import 'package:food_tracker/features/biometrics_weight/widgets/quick_weight_entry_dialog.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import '../../../support/fake_secure_storage.dart';
 
 void main() {
   setUpAll(() {
@@ -14,6 +17,8 @@ void main() {
   late Database testDb;
 
   setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    SecureStorageService.setMockInstance(SecureStorageService.withStorage(FakeSecureStorage()));
     testDb = await databaseFactoryFfiNoIsolate.openDatabase(
       inMemoryDatabasePath,
       options: OpenDatabaseOptions(
@@ -49,6 +54,7 @@ void main() {
   });
 
   tearDown(() async {
+    SecureStorageService.resetInstance();
     await DatabaseService.instance.closeForTesting();
   });
 

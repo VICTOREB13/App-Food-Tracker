@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:food_tracker/core/models/ai_inference_provider.dart';
 import 'package:food_tracker/core/services/ai/ai_response_cache.dart';
 import 'package:food_tracker/core/services/ai/ai_vision_provider_factory.dart';
@@ -108,6 +109,7 @@ void main() {
     late AiVisionProviderFactory factory;
 
     setUp(() {
+      SharedPreferences.setMockInitialValues({});
       rawStorage = FakeSecureStorage();
       storage = SecureStorageService.withStorage(rawStorage);
       SecureStorageService.setMockInstance(storage);
@@ -147,7 +149,9 @@ void main() {
 
       expect(rawStorage.data['gemini_api_key'], equals('AIzaLegacy'));
       expect(rawStorage.data['openrouter_api_key'], equals('sk-or-123'));
-      expect(rawStorage.data['openrouter_selected_model'], equals('openai/gpt-4o-mini'));
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('openrouter_selected_model'), equals('openai/gpt-4o-mini'));
+      expect(rawStorage.data.containsKey('openrouter_selected_model'), isFalse);
       expect(await storage.getApiKeyForProvider(AiInferenceProvider.openCodeGo), equals('oc-go-456'));
       expect(await storage.getApiKeyForProvider(AiInferenceProvider.openCodeApi), equals('oc-api-789'));
 

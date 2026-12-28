@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:food_tracker/core/services/ai/gemini_vision_service.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
 
@@ -171,6 +172,7 @@ void main() {
     late SecureStorageService service;
 
     setUp(() {
+      SharedPreferences.setMockInitialValues({});
       fakeStorage = AdversarialFakeSecureStorage();
       service = SecureStorageService.withStorage(fakeStorage);
       SecureStorageService.setMockInstance(service);
@@ -232,11 +234,15 @@ void main() {
 
     test('3.3 Corrupted storage values for boolean `hasCompletedOnboarding` evaluate safely to false', () async {
       for (final corruptValue in ['TRUE', '1', 'yes', 'si', 'invalid', '', 'false', '0']) {
+        SharedPreferences.setMockInitialValues({});
+        service.clearMemoryCache();
         fakeStorage.data['has_completed_onboarding'] = corruptValue;
         final result = await service.hasCompletedOnboarding();
         expect(result, isFalse, reason: 'Value "$corruptValue" should evaluate to false');
       }
 
+      SharedPreferences.setMockInitialValues({});
+      service.clearMemoryCache();
       fakeStorage.data['has_completed_onboarding'] = 'true';
       expect(await service.hasCompletedOnboarding(), isTrue);
     });
@@ -260,13 +266,16 @@ void main() {
       expect(fakeStorage.data['gemini_api_key'], equals('AIzaSyD-untrimmed-key'));
 
       await service.setSelectedGeminiModel('   gemini-2.5-pro   ');
-      expect(fakeStorage.data['gemini_selected_model'], equals('gemini-2.5-pro'));
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('gemini_selected_model'), equals('gemini-2.5-pro'));
+      expect(fakeStorage.data.containsKey('gemini_selected_model'), isFalse);
 
       await service.setUsdaApiKey('   DEMO_KEY_123   ');
       expect(fakeStorage.data['usda_api_key'], equals('DEMO_KEY_123'));
 
       await service.setMasterPrompt('   Master Prompt with margins   ');
-      expect(fakeStorage.data['user_master_prompt'], equals('Master Prompt with margins'));
+      expect(prefs.getString('user_master_prompt'), equals('Master Prompt with margins'));
+      expect(fakeStorage.data.containsKey('user_master_prompt'), isFalse);
     });
 
     test('3.6 Storage handles multiline prompts, special characters, and UTF-8 emojis', () async {

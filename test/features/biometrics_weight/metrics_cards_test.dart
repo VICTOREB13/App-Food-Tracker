@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:food_tracker/core/models/daily_goals.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
 import 'package:food_tracker/features/biometrics_weight/models/weight_log.dart';
@@ -202,6 +203,7 @@ void main() {
     });
 
     testWidgets('Saving edited prompt syncs SecureStorage, SQLite callback, and reopened sheet', (tester) async {
+      SharedPreferences.setMockInitialValues({});
       final rawStorage = FakeSecureStorage();
       final secure = SecureStorageService.withStorage(rawStorage);
       SecureStorageService.setMockInstance(secure);
@@ -238,6 +240,7 @@ void main() {
     });
 
     testWidgets('Shows error snackbar when SQLite profile save fails', (tester) async {
+      SharedPreferences.setMockInitialValues({});
       final secure = SecureStorageService.withStorage(FakeSecureStorage());
       SecureStorageService.setMockInstance(secure);
       addTearDown(SecureStorageService.resetInstance);
