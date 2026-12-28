@@ -16,6 +16,29 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 - Sin cambios pendientes.
 
+## [1.10.0] - 2026-12-27
+
+### Added
+- **ML Kit bundled 100% offline y escáner nativo de cámara (#62, PR #65):** `MlKitHandler.kt` con `com.google.mlkit:text-recognition:16.0.1` (OCR de tabla nutricional + `NutritionLabelTextParser` ES/EN + `AtwaterValidator` + fallback solo texto al LLM) y `com.google.mlkit:barcode-scanning:17.3.0` junto a `BarcodeScannerActivity.kt` (CameraX 1.3.4, manteniendo entrada manual en `barcode_scanner_dialog.dart`).
+- **Compresor/EXIF nativo Android y voz en 2 etapas (#62, PR #65):** `ImageTransformHandler.kt` (`BitmapFactory` doble pasada + `ExifInterface` + `Bitmap.compress` en una sola decodificación con fallback automático a `package:image`); `SpeechRecognizerHandler.kt` (`EXTRA_PREFER_OFFLINE`, `<queries>` en `AndroidManifest.xml`), `SpeechRecognitionService` y `LocalSpeechMealParser` con fallback a `.m4a` solo si falla STT.
+- **SQLite v8, cachés persistentes y memoria Welford (#60, PR #66):** migración idempotente `7 -> 8` con tablas `barcode_cache` (90d hits / 14d caché negativa), `food_correction_memory` (`avg_grams`/`m2`/`count` + densidad verificada por 100g) y `ai_cache`, columnas `meal_items.estimated_grams` y `meals.image_dhash` (índice parcial `idx_meals_image_dhash`).
+- **Registro rápido desde plantillas/frecuentes y búsqueda local-first paralela (#60, PR #66):** `quick_log_chips_strip.dart` (`<2 ms / 0 tokens` ES/EN), chip 1 toque de porción habitual (`usual_portion_chip.dart`) y `FoodSearchCoordinator` paralelo (`Future.wait`, caché LRU/TTL, guard anti-respuesta tardía y cortocircuito offline vía `BackgroundAnalysisService.isOnline()`).
+- **Pre-filtro local de calidad y deduplicación perceptual `dHash` (#59, PR #67):** `ImageQualityAnalyzer` (resolución mínima, luminancia/sobreexposición como aviso suave sin bloquear alimentos oscuros, blur *Variance of Laplacian*, `dHash` 64-bit y Hamming) ejecutado en `ImageProcessingService.compressAndAnalyzeAsync` con diálogo *"Reutilizar análisis (0 tokens)"* vs *"Analizar de nuevo"*.
+- **Caché persistente de IA y `DietAdvisor` determinista primero (#59, PR #67):** `AiPersistentCache` + `VisionCacheHelper` (`L1 + L2` sobre `ai_cache`), firma `GeminiCacheService` persistida en `SharedPreferences`, caché de `/models` por 24h (Gemini/OpenRouter) y `DietAdvisorDeterministicBuilder` (`<10 ms / 0 tokens`: platos culpables grasa/sodio, déficit fibra/azúcar, semana vs fin de semana y menú visual de mano; LLM opcional solo en *"Síntesis personalizada"*).
+
+### Changed
+- **Fast-path JPEG por cabecera y caché de telemetría (#61, PR #64):** `JpegHeaderReader` (lectura `SOF`/EXIF `0x0112` sin decodificar píxeles) en `ImageProcessingService`, `GeminiVisionService`, `OpenAiCompatibleVisionService` y `DecisionGateService`; `_compressedCache` en RAM con `Future.wait` en `AnalysisQueueService`; `sha256_util.dart` tipado (`Uint8List`/`Uint32List`) y scoping de rebuilds en arranque y UI.
+- **Hardening nativo y R8 en release (#62, PR #65):** `minSdk = 23`, `minifyEnabled true` y `shrinkResources true` con reglas conservadoras en `android/app/proguard-rules.pro`; `VoiceRecorderHandler.kt` en `ExecutorService`; `MediaStoreHandler.kt` con pool de 2 hilos, `scanFile` en background y borrado `RELATIVE_PATH`/`DISPLAY_NAME` en API 29+; `AnalysisForegroundService.kt` con `WIFI_MODE_FULL` y `PendingIntent` cacheado.
+- **Exports en isolate, actualizador endurecido y split de Keystore (#59, #60, PRs #66, #67):** PDF/CSV/`ChangelogParser` en `Isolate.run` con `RegExp` hoisteadas y `includeImages: false`; `AppUpdateService` / `ReleasesCacheStore` con `ETag`/`If-None-Match` (`304`), SHA-256 en streaming, poda de APKs viejos y cierre de `http.Client`; `SecureStorageService` con caché en memoria concurrente y migración lazy de preferencias no secretas a `SharedPreferences` (API keys permanecen exclusivamente en Keystore).
+- **Tuning liviano y limpieza de prompt (#58, #59, PR #67):** `analyzeMealText`/`reanalyzeWithIngredientSubstitution` (`thinkingLevel: 'LOW'`, `maxOutputTokens: 2048`), síntesis `DietAdvisor` (`thinkingLevel: 'OFF'`, `maxOutputTokens: 1024`) y encabezado simplificado en `MealVisionPrompts` (`#58`).
+- **PRAGMAs y consultas SQLite v8 (#60, PR #66):** `temp_store = MEMORY`, `cache_size = -8000`, drop de índices duplicados (`idx_meals_date_type`, `idx_fasting_logs_active`, `idx_calibrated_dishware_default`), `txn.batch()` en `upsertMeal`, `getDistinctMealDates` index-only, `PRAGMA quick_check` fuera de `getDatabaseStats()` y `getReferencedImagePaths()` sin `getAllMeals()`.
+- **Versión:** actualizado a `1.10.0` en `pubspec.yaml`, `package.json` local y `AppConstants.appVersion` (`1113/1113 PASS` en CI).
+
+### Fixed
+- **Bypass crítico de `skipDecisionGate` (#59, PR #67):** añadido `bool skipDecisionGate = false` en `IVisionModelProvider`/`GeminiVisionService`, evitando llamadas a `DecisionGateService.evaluatePhoto` en redes medidas y reanálisis de `MealDetailView` cuando `precomputedDecision == null`.
+- **Pérdida silenciosa de campos OCR, escalado y BYOK (#60, PR #66):** `PantryItemEditorDialog` preserva todos los campos extraídos por OCR; `FoodItemEditorDialog` escala vía `scaleItemPortion`; `DashboardActionsHelper._ensureApiKeyOrPrompt` verifica el proveedor BYOK activo; `VoiceMealAnalyzer` usa `getRelevantPantryPromptContext`; `NutritionCatalogAdapter` respeta `barcode_cache` y `OpenFoodFactsService` preserva `barcode`/`brand`/`fiber`/`sodium`/`sugar`.
+- **Test de cabecera EXIF en `JpegHeaderReader` (#61, PR #64):** ajustado buffer TIFF sintético a 32 bytes y aserción explícita `orientation == 1`.
+
 ## [1.9.0] - 2026-12-27
 
 ### Added

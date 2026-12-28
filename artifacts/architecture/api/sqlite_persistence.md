@@ -1,12 +1,12 @@
 ---
-title: "Persistencia Local SQLite v7 y Puertos"
+title: "Persistencia Local SQLite v8 y Puertos"
 tipo: api_spec
 estado: activo
 fecha: 2026-12-27
 tags: [api_spec, sqlite, puertos, adaptadores, modelos, respaldo, localizacion]
 ---
 
-# Persistencia Local SQLite v7 y Puertos
+# Persistencia Local SQLite v8 y Puertos
 
 Victor Engineer - Food Tracker es una aplicación **local-first**: todo el estado de negocio vive en SQLite local. Este dominio fija el esquema relacional, los modelos inmutables, los puertos y adaptadores hexagonales y los contratos internos de persistencia, respaldo y localización.
 
@@ -14,11 +14,11 @@ Documentos relacionados: [Índice de API](../api_spec.md) · [Arquitectura](../a
 
 ## Modelos
 
-### 1. Esquema relacional SQLite (versión 7)
+### 1. Esquema relacional SQLite (versión 8)
 
-`DatabaseConnectionFactory` (`lib/core/database/daos/database_connection_factory.dart`) abre `app_food_tracker.db` en el directorio de documentos de la app (escritorio con `sqflite_common_ffi`; móvil con `getDatabasesPath` y respaldo en documentos), en versión 7 de esquema (`analysis_queue` endurecida con `user_context`, vajilla, `force_analyze`, `decision_result_json`, `is_partial`, `retry_count`, `error_code` y `updated_at`), y ejecuta los pragmas `busy_timeout = 5000`, `journal_mode = WAL`, `synchronous = NORMAL` y `foreign_keys = ON`. Las consultas por fecha usan rangos DST-safe `[startOfDay, nextDayStart)` y los DAOs propagan excepciones reales.
+`DatabaseConnectionFactory` (`lib/core/database/daos/database_connection_factory.dart`) abre `app_food_tracker.db` en el directorio de documentos de la app (escritorio con `sqflite_common_ffi`; móvil con `getDatabasesPath` y respaldo en documentos), en versión 8 de esquema (`database_schema_v8.dart`), y ejecuta los pragmas `busy_timeout = 5000`, `journal_mode = WAL`, `synchronous = NORMAL`, `foreign_keys = ON`, `temp_store = MEMORY` y `cache_size = -8000`. Las consultas por fecha usan rangos DST-safe `[startOfDay, nextDayStart)` y los DAOs propagan excepciones reales.
 
-`DatabaseSchema` (`lib/core/database/daos/database_schema.dart`) define 10 tablas (incluyendo `meal_images` y `analysis_queue`) y 21 índices (19 convencionales y 2 únicos parciales):
+`DatabaseSchema` (`lib/core/database/daos/database_schema.dart`) y `database_schema_v8.dart` definen 13 tablas (sumando `barcode_cache`, `food_correction_memory` y `ai_cache`), columnas `meal_items.estimated_grams` y `meals.image_dhash` (índice parcial `idx_meals_image_dhash`) y eliminan los índices duplicados `idx_meals_date_type`, `idx_fasting_logs_active` y `idx_calibrated_dishware_default`:
 
 ```sql
 CREATE TABLE IF NOT EXISTS meals (

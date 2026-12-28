@@ -9,7 +9,7 @@ tags: [proyecto, arquitectura, local-first, hexagonal, vsa, micro-mvc, sqlite-wa
 
 # Arquitectura
 
-**Victor Engineer - Food Tracker** es un monolito modular local-first en Flutter. Su código se organiza en tres raíces: `lib/core/` (infraestructura, contratos y adaptadores), `lib/features/` (siete rebanadas verticales con Micro-MVC) y `lib/l10n/` (localización bilingüe ES/EN). Versión vigente: **v1.9.0**.
+**Victor Engineer - Food Tracker** es un monolito modular local-first en Flutter. Su código se organiza en tres raíces: `lib/core/` (infraestructura, contratos y adaptadores), `lib/features/` (siete rebanadas verticales con Micro-MVC) y `lib/l10n/` (localización bilingüe ES/EN). Versión vigente: **v1.10.0**.
 
 ## Topología
 
@@ -76,7 +76,7 @@ flowchart TB
 - **`lib/core/`**: `di/service_locator.dart`, `ports/`, `adapters/`, `database/` con `daos/`, `services/` (`ai/`, `nutrition/`, `platform/`, `storage/`, `export/`, `theme/`), `models/`, `errors/`, `interfaces/`, `ui/components/`, `utils/` y `constants/app_constants.dart`.
 - **`lib/features/`**: `biometrics_weight/`, `dashboard/`, `data_backup/`, `fasting_tracker/`, `food_entry/`, `pantry_inventory/` y `settings_profile/`. Cada slice contiene su fachada `<slice>.dart`, su vista `<slice>.view.dart`, su controlador `<slice>.controller.dart`, su modelo `<slice>.model.dart`, su suite `<slice>_test.dart` y, cuando aplica, `models/`, `services/` y `widgets/` propios.
 - **`lib/l10n/`**: fachada `app_localizations.dart`, contratos por dominio en `domains/`, implementaciones concretas en `es/` y `en/`.
-- **Fuera de `lib/`**: `android/app/src/main/kotlin/com/victorengineer/foodtracker/` aloja `MainActivity.kt`, `VoiceRecorderHandler.kt`, `MediaStoreHandler.kt`, `AnalysisForegroundService.kt`, `BackgroundAnalysisHandler.kt` y los cinco `AppWidgetProvider`; `lib/assets/android_widgets/` mantiene la copia espejo de layouts, recursos y proveedores nativos.
+- **Fuera de `lib/`**: `android/app/src/main/kotlin/com/victorengineer/foodtracker/` aloja `MainActivity.kt`, `VoiceRecorderHandler.kt`, `MediaStoreHandler.kt`, `AnalysisForegroundService.kt`, `BackgroundAnalysisHandler.kt`, `ImageTransformHandler.kt`, `SpeechRecognizerHandler.kt`, `MlKitHandler.kt`, `BarcodeScannerActivity.kt` y los cinco `AppWidgetProvider`; `lib/assets/android_widgets/` mantiene la copia espejo de layouts, recursos y proveedores nativos.
 
 ### Stack tecnológico
 
@@ -195,7 +195,7 @@ Las decisiones siguientes son las vigentes en `main`.
 - `SecureStorageService` (`lib/core/services/storage/secure_storage_service.dart`) guarda claves de Gemini y USDA, modelo seleccionado, prompt maestro, metas diarias y modo de almacenamiento con `flutter_secure_storage` (`EncryptedSharedPreferences` en Android, Keychain en iOS). No existen claves embebidas en el código.
 - `EncryptedStorageAdapter` implementa `ISecureStoragePort`; `AccessibleStorageResolver` (`lib/core/services/storage/accessible_storage_resolver.dart`) resuelve directorios de exportación accesibles (`/Documents/FoodTracker`).
 - Android fija `applicationId` y `namespace` en `com.victorengineer.foodtracker`, usa un Keystore RSA 2048 permanente (`lib/assets/keystore/release.keystore`) y `useLegacyPackaging = false` para alineación de páginas de 16 KB; los accesos al Keystore tienen timeouts defensivos de 2 s con caída a SQLite local.
-- `AppConstants.appVersion` (`lib/core/constants/app_constants.dart`) lee `APP_VERSION` en compilación con valor por defecto `1.8.2`, en sintonía con `pubspec.yaml`.
+- `AppConstants.appVersion` (`lib/core/constants/app_constants.dart`) lee `APP_VERSION` en compilación con valor por defecto `1.10.0`, en sintonía con `pubspec.yaml`.
 
 ### ADR-14 · Localización bilingüe ES/EN 100 % Pure Dart
 
@@ -262,6 +262,14 @@ Las decisiones siguientes son las vigentes en `main`.
 - `AnalysisQueueService` y `MealDetailActions` consumen `DatabaseService.instance.getRelevantPantryPromptContext(contextHint: ...)` para priorizar ítems de despensa coincidentes con la comida actual. `MealBreakdownCodec` (`lib/features/food_entry/models/meal_breakdown_codec.dart`) centraliza codificación/decodificación de `aiBreakdownJson` con paridad total respecto a `MealTelemetry.parse`.
 - `AnalysisQueueService` guarda los 2–3 ángulos en disco antes de invocar la IA y localiza todas sus etapas vía `AppLocalizations`. `MealDetailView` integra `MealReasoningSection` (`MealTelemetry.parse`, `MealAiValidationChips`, `MealReasoningCard` colapsable y `AtwaterValidator.validateItems`), `MealAiReanalyzeButton` (reanálisis estándar y HD) y difiere `recordCorrection` hasta `_saveMeal()`.
 - `MealImageCard` y `FoodImageViewerScreen` renderizan carrusel `PageView` con badge `1/3` y `TransformationController` con bloqueo de scroll cuando el zoom supera `1.01`.
+
+### ADR-23 · Procesamiento on-device, SQLite v8, ML Kit bundled y R8 (`v1.10.0`)
+
+- **SQLite v8 (`database_schema_v8.dart`):** migración idempotente `7 -> 8` añadiendo `barcode_cache`, `food_correction_memory` (Welford `avg_grams`/`m2`/`count` + densidad verificada por 100g) y `ai_cache`, más columnas `meal_items.estimated_grams` y `meals.image_dhash` (índice parcial `idx_meals_image_dhash`), `PRAGMA temp_store = MEMORY`, `PRAGMA cache_size = -8000`, drop de índices duplicados (`idx_meals_date_type`, `idx_fasting_logs_active`, `idx_calibrated_dishware_default`), `txn.batch()` en `upsertMeal`, `getDistinctMealDates` index-only, `getReferencedImagePaths()` e `includeImages: false` en exportaciones.
+- **Fast-path JPEG y deduplicación perceptual:** `JpegHeaderReader` evita decodificaciones redundantes inspeccionando marcadores `SOF`/EXIF `0x0112`; `_compressedCache` reutiliza bytes en RAM en `AnalysisQueueService`; `ImageQualityAnalyzer` calcula calidad (resolución, luminancia, *Variance of Laplacian*) y `dHash` 64-bit dentro de `ImageProcessingService.compressAndAnalyzeAsync` para ofrecer reutilización de 0 tokens.
+- **IA resiliente, caché persistente y `DietAdvisor` determinista:** `skipDecisionGate` corrige el bypass real en redes medidas y reanálisis de `MealDetailView`; `AiPersistentCache` + `VisionCacheHelper` (`L1 + L2`) y `GeminiCacheService` persisten firmas y respuestas en SQLite/`SharedPreferences` (incl. `/models` por 24h); `DietAdvisorDeterministicBuilder` entrega diagnóstico local `<10 ms / 0 tokens` y deja la síntesis LLM (`thinkingLevel: 'OFF'`, `maxOutputTokens: 1024`) bajo acción explícita; `SecureStorageService` añade caché en memoria concurrente y separa preferencias no secretas en `SharedPreferences`.
+- **Android nativo, ML Kit bundled y R8:** `ImageTransformHandler.kt` (`BitmapFactory` + `ExifInterface`), `VoiceRecorderHandler.kt` en `ExecutorService`, `MediaStoreHandler.kt` (pool de 2 hilos + borrado API 29+), `AnalysisForegroundService.kt` (`WIFI_MODE_FULL` + `PendingIntent` cacheado), `SpeechRecognizerHandler.kt` (voz en 2 etapas `EXTRA_PREFER_OFFLINE` + `LocalSpeechMealParser`), `MlKitHandler.kt` + `BarcodeScannerActivity.kt` (`com.google.mlkit:text-recognition:16.0.1`, `barcode-scanning:17.3.0`, CameraX 1.3.4, 100 % offline desde el arranque) y R8 (`minifyEnabled true`, `shrinkResources true`, `minSdk = 23`, `proguard-rules.pro`).
+- **Exports en isolate y updater seguro:** PDF/CSV/`ChangelogParser` ejecutan en `Isolate.run` con `RegExp` hoisteadas; `AppUpdateService` / `ReleasesCacheStore` implementan `ETag`/`If-None-Match` (`304`), SHA-256 en streaming, poda de APKs viejos y cierre de `http.Client`.
 
 ## Flujos clave
 

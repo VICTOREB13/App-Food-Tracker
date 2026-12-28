@@ -16,29 +16,29 @@ Documentos relacionados: [Arquitectura](./architecture.md) · [Sistema de Diseñ
 
 ## Índice
 
-- [Persistencia Local SQLite v7 y Puertos](./api/sqlite_persistence.md)
+- [Persistencia Local SQLite v8 y Puertos](./api/sqlite_persistence.md)
 - [Gemini REST API y Decision Gate](./api/gemini_ai.md)
 - [Servicios Externos y Canales Nativos](./api/external_services.md)
 
 ## Dominios
 
-### Persistencia Local SQLite v7 y Puertos
+### Persistencia Local SQLite v8 y Puertos
 
-- [Persistencia Local SQLite v7 y Puertos](./api/sqlite_persistence.md): esquema relacional SQLite versión 7 con 10 tablas (`meal_images` y `analysis_queue` v7 con metadatos persistentes de recuperación), rangos DST-safe `[startOfDay, nextDayStart)`, propagación real de errores en DAOs, `PRAGMA busy_timeout = 5000`, `DailyMacroAggregate`, mantenimiento WAL y Backup v3 de 8 tablas.
-- Migraciones incrementales (`oldVersion < 2` hasta `< 6`), modelos de dominio inmutables (`MealImage`, `DailyMacroAggregate`, `BackupMetadata` v3) y los 5 puertos hexagonales (`highDetail` en `IAiVisionPort`).
+- [Persistencia Local SQLite v8 y Puertos](./api/sqlite_persistence.md): esquema relacional SQLite versión 8 con 13 tablas (incluyendo `barcode_cache`, `food_correction_memory` y `ai_cache`), columnas `meal_items.estimated_grams` y `meals.image_dhash`, `PRAGMA temp_store = MEMORY` y `cache_size = -8000`, drop de índices duplicados, rangos DST-safe `[startOfDay, nextDayStart)`, mantenimiento WAL y Backup v3 de 8 tablas.
+- Migraciones incrementales (`oldVersion < 2` hasta `< 8`), modelos de dominio inmutables (`MealImage`, `DailyMacroAggregate`, `CorrectionMemoryEntry`, `BackupMetadata` v3) y los 5 puertos hexagonales (`highDetail` y `skipDecisionGate` en visión).
 - Contratos internos de claves seguras, respaldo JSON v3 y localización.
 
 ### Gemini REST API y Decision Gate
 
 - [Gemini REST API y Decision Gate](./api/gemini_ai.md): cliente `GeminiRestClient` sobre `https://generativelanguage.googleapis.com/v1beta` con streaming SSE y respaldo unario.
-- Decision Gate con `gemini-decision-2` (solo Gemini en modo `AUTO`), `highDetail` sin doble recompresión, etiquetas posicionales multiángulo (`multiAngleFrameLabel`), `MealBreakdownCodec`, `CorrectionMemoryService` y ranking de despensa (`getRelevantPantryPromptContext`).
+- Decision Gate con `gemini-decision-2` (solo Gemini en modo `AUTO`, respetando `skipDecisionGate`), `JpegHeaderReader`, `ImageQualityAnalyzer` (`dHash` 64-bit), `AiPersistentCache` (`L1 + L2`), firma `GeminiCacheService` en `SharedPreferences`, `/models` 24h y `DietAdvisorDeterministicBuilder` (`<10 ms / 0 tokens`).
 - Proveedores BYOK compatibles con OpenAI (`OpenRouter`, `OpenCode Go` y `OpenCode API`) vía `OpenAiCompatibleRestClient`.
 - Cola de análisis `AnalysisQueueService`, resiliencia con hasta 3 intentos y asesor longitudinal de patrones.
 
 ### Servicios Externos y Canales Nativos
 
-- [Servicios Externos y Canales Nativos](./api/external_services.md): USDA FoodData Central, Open Food Facts y GitHub Releases con actualización APK reanudable.
-- Widgets nativos con deep links `foodtracker://`, notificaciones locales, exportación clínica PDF/CSV y canales `MethodChannel`.
+- [Servicios Externos y Canales Nativos](./api/external_services.md): USDA FoodData Central, Open Food Facts (`barcode_cache` 90d/14d) y GitHub Releases con `ETag`/`304`, SHA-256 en streaming y descarga APK reanudable.
+- Widgets nativos con deep links `foodtracker://`, notificaciones locales, exportación clínica PDF/CSV en `Isolate.run` y canales `MethodChannel` (`image_transform`, `speech_recognizer`, `mlkit`, `media_store`, `voice_recorder`, `background_analysis`, `app_installer`).
 
 ### Referencias relacionadas
 

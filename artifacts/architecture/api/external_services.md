@@ -10,7 +10,7 @@ tags: [api_spec, usda, open-food-facts, github-releases, method-channel, widgets
 
 Contratos de las APIs externas consumidas bajo demanda (USDA FoodData Central, Open Food Facts y GitHub Releases) y de los canales nativos de plataforma (widgets, notificaciones, exportación clínica y `MethodChannel`). La aplicación no expone servidor HTTP/RPC entrante.
 
-Documentos relacionados: [Índice de API](../api_spec.md) · [Arquitectura](../architecture.md) · [Persistencia Local SQLite v4 y Puertos](./sqlite_persistence.md) · [Gemini REST API y Decision Gate](./gemini_ai.md).
+Documentos relacionados: [Índice de API](../api_spec.md) · [Arquitectura](../architecture.md) · [Persistencia Local SQLite v8 y Puertos](./sqlite_persistence.md) · [Gemini REST API y Decision Gate](./gemini_ai.md).
 
 ## Modelos
 
@@ -56,7 +56,7 @@ Servicio: `OpenFoodFactsService` (`lib/core/services/nutrition/open_food_facts_s
 | `GET https://world.openfoodfacts.org/api/v2/product/{barcode}.json` | `fetchProductByBarcode(barcode)` con timeout de 10 s. Requiere `status == 1` y objeto `product`. Mapea `product_name_es`, `product_name`, `generic_name_es`, `generic_name`, `brands`, primera `categories` y `nutriments` (`energy-kcal_100g`, `energy-kcal`, `energy-kcal_serving`, `proteins_*`, `carbohydrates_*`, `fat_*`). |
 | `GET https://world.openfoodfacts.org/cgi/search.pl?search_terms={encoded}&search_simple=1&action=process&json=1&page_size={n}` | `searchProductsByText(query, {pageSize = 8})` con timeout de 8 s. Mapea fibra, sodio en mg (`sodium * 1000` o `salt * 400`), azúcar y código de barras. |
 
-`BarcodeLookupService` (`lib/features/food_entry/services/barcode_lookup_service.dart`) orquesta la cascada USDA → Open Food Facts y devuelve `BarcodeLookupResult{item, source}` con `BarcodeSource.usda` o `BarcodeSource.openFoodFacts`.
+`BarcodeLookupService` (`lib/features/food_entry/services/barcode_lookup_service.dart`) consulta primero `barcode_cache` en SQLite (90 días para hits, 14 días para caché negativa) y luego orquesta la cascada USDA → Open Food Facts preservando `barcode`, `brand`, `fiber`, `sodium` y `sugar`. `NutritionCatalogAdapter.lookupBarcode` delega en `BarcodeLookupService` sin saltarse la caché local.
 
 ### GitHub Releases y actualización APK
 
@@ -64,7 +64,7 @@ Servicio: `AppUpdateService` (`lib/core/services/platform/app_update_service.dar
 
 | Método y ruta | Contrato |
 | --- | --- |
-| `GET https://api.github.com/repos/VICTOREB13/App-Food-Tracker/releases/latest` | Cabeceras `Accept: application/vnd.github.v3+json` y `User-Agent: VictorEngineer-FoodTracker`. Caché local 24h (`forceRefresh`), timeout `10s`, descarga por chunk `30s`; `GitHubReleaseModel.fromJson` prioriza el APK universal sobre variantes `--split-per-abi`. |
+| `GET https://api.github.com/repos/VICTOREB13/App-Food-Tracker/releases/latest` | Cabeceras `Accept: application/vnd.github.v3+json`, `User-Agent: VictorEngineer-FoodTracker` e `If-None-Match` (`ETag` / `304 Not Modified`). Caché persistida en archivo (`ReleasesCacheStore`), timeout `10s`, descarga por chunk `30s`, verificación SHA-256 en streaming y poda de APKs viejos; `GitHubReleaseModel.fromJson` prioriza el APK universal sobre variantes `--split-per-abi`. |
 
 - `isUpdateAvailable` compara versiones semánticas tras eliminar prefijos `v`/`V` y sufijos `+build`/`-prerelease`.
 - `downloadApk({downloadUrl, versionTag, onProgress, client, destinationDirectory})` guarda en `<temp>/updates/update_v<tagSaneado>.apk` con archivo parcial `.part`:
@@ -115,3 +115,29 @@ Canal `com.victorengineer.foodtracker/background_analysis` (`BackgroundAnalysisH
 | `stop` | ninguno | `bool` | `BackgroundAnalysisService` |
 | `isMeteredNetwork` | ninguno | `bool` | `BackgroundAnalysisService` |
 | `isOnline` | ninguno | `bool` | `BackgroundAnalysisService` |
+
+Canal `com.victorengineer.foodtracker/image_transform` (`ImageTransformHandler.kt`):
+
+| Método | Parámetros | Retorno | Consumidor |
+| --- | --- | --- | --- |
+| `transformFile` | `{inputPath, maxDimension, quality, thumbnailMaxDimension?, outputPath?}` | `Map` (bytes/rutas y dimensiones) | `NativeImageTransformBridge` |
+| `transformBytes` | `{bytes, maxDimension, quality, thumbnailMaxDimension?}` | `Map` (bytes/dimensiones) | `NativeImageTransformBridge` |
+
+Canal `com.victorengineer.foodtracker/speech_recognizer` (`SpeechRecognizerHandler.kt`, `EXTRA_PREFER_OFFLINE`):
+
+| Método | Parámetros | Retorno | Consumidor |
+| --- | --- | --- | --- |
+| `isAvailable` | ninguno | `bool` | `SpeechRecognitionService` |
+| `startListening` | `{language, preferOffline, timeoutMs}` | `String?` (transcripción + `onPartialResult`) | `SpeechRecognitionService` |
+| `stopListening` | ninguno | `bool` | `SpeechRecognitionService` |
+| `cancel` | ninguno | `bool` | `SpeechRecognitionService` |
+
+Canal `com.victorengineer.foodtracker/mlkit` (`MlKitHandler.kt`, ML Kit bundled 100 % offline + `BarcodeScannerActivity.kt`):
+
+| Método | Parámetros | Retorno | Consumidor |
+| --- | --- | --- | --- |
+| `isAvailable` | ninguno | `bool` | `MlKitService` |
+| `ocrFromPath` | `{path}` | `{text, blocks}` | `MlKitService` |
+| `ocrFromBytes` | `{bytes}` | `{text, blocks}` | `MlKitService` |
+| `scanBarcodeFromPath` | `{path}` | `String?` | `MlKitService` |
+| `scanBarcodeFromCamera` | ninguno | `String?` (`RESULT_OK` / `null` manual) | `MlKitService` |

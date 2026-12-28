@@ -10,7 +10,7 @@ tags: [api_spec, gemini, decision-gate, vision, streaming, cache, prompts]
 
 Contratos de consumo del cliente Gemini REST para análisis multimodal de comidas, Decision Gate, caché de contexto, inferencia resiliente y asesor longitudinal de patrones. La aplicación no expone servidor HTTP/RPC entrante: todos los endpoints de este dominio son APIs externas consumidas bajo demanda.
 
-Documentos relacionados: [Índice de API](../api_spec.md) · [Arquitectura](../architecture.md) · [Persistencia Local SQLite v6 y Puertos](./sqlite_persistence.md).
+Documentos relacionados: [Índice de API](../api_spec.md) · [Arquitectura](../architecture.md) · [Persistencia Local SQLite v8 y Puertos](./sqlite_persistence.md).
 
 ## Modelos
 
@@ -41,7 +41,7 @@ Las respuestas se leen del mapa `answers` (`DecisionGateResult.fromDecisionsAnsw
 - `prompt_feedback`: si `answers` llega vacío y `prompt_feedback.block_reason` (o `blockReason`) no está vacío, falla abierto con el código `DecisionGateReason.blocked`.
 - `score`: `DecisionGateResult.extractScore` extrae valores numéricos para respuestas `type: 'score'`.
 
-Cualquier fallo (clave ausente, timeout > 6000 ms, bloqueo de seguridad, error HTTP/red o parseo) devuelve `DecisionGateResult.failOpen(reason: DecisionGateReason.<code>)` para no bloquear el registro de comidas ni persistir JSON o excepciones crudas. `DecisionGateReason.formatForDisplay` (`lib/core/services/ai/decision_gate_reason.dart`) traduce códigos canónicos y cadenas legadas ya guardadas en SQLite a una frase breve ES/EN en `MealReasoningCard` y en el tooltip de `MealAiValidationChips`. Cuando el usuario define un nivel de pensamiento manual (distinto de `AUTO`), `GeminiVisionService` omite la llamada redundante al Decision Gate y aplica dicho nivel directamente. En modo `AUTO`, el resultado alimenta `recommendedThinkingLevel` y se reutiliza como `precomputedDecision`.
+Cualquier fallo (clave ausente, timeout > 6000 ms, bloqueo de seguridad, error HTTP/red o parseo) devuelve `DecisionGateResult.failOpen(reason: DecisionGateReason.<code>)` para no bloquear el registro de comidas ni persistir JSON o excepciones crudas. `DecisionGateReason.formatForDisplay` (`lib/core/services/ai/decision_gate_reason.dart`) traduce códigos canónicos y cadenas legadas ya guardadas en SQLite a una frase breve ES/EN en `MealReasoningCard` y en el tooltip de `MealAiValidationChips`. Cuando el usuario define un nivel de pensamiento manual (distinto de `AUTO`), o cuando se pasa `skipDecisionGate: true` (redes medidas y reanálisis en `MealDetailView`), `GeminiVisionService` omite la llamada al Decision Gate aunque `precomputedDecision` sea `null`. Las respuestas válidas de inferencia y `/models` se persisten en SQLite `ai_cache` (`AiPersistentCache`, TTL 24h para catálogos y `evaluatePhoto`, 14d para OCR de etiquetas) y la firma de `GeminiCacheService` se persiste en `SharedPreferences`. `DietAdvisorDeterministicBuilder` genera el resumen local en `<10 ms / 0 tokens`; la síntesis LLM opcional usa `thinkingLevel: 'OFF'` y `maxOutputTokens: 1024`.
 
 ### Caché de contexto, caché local y telemetría
 
