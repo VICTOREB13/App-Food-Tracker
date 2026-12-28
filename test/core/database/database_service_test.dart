@@ -68,7 +68,8 @@ void main() {
       expect(indexNames, contains('idx_pantry_brand'));
       expect(indexNames, contains('idx_pantry_barcode'));
       expect(indexNames, contains('idx_pantry_search_text'));
-      expect(indexNames, contains('idx_fasting_logs_active'));
+      expect(indexNames, isNot(contains('idx_fasting_logs_active')));
+      expect(indexNames, isNot(contains('idx_calibrated_dishware_default')));
       expect(indexNames, contains('idx_fasting_logs_single_active'));
       expect(indexNames, contains('idx_dishware_single_default'));
       expect(indexNames, contains('idx_analysis_queue_status_created'));
