@@ -108,9 +108,7 @@ class NutritionLabelTextParser {
       if (carbs == null) 'carbs',
       if (fat == null) 'fat',
     ];
-    final hasCoreMacros = missing.isEmpty;
-
-    if (!hasCoreMacros) {
+    if (calories == null || protein == null || carbs == null || fat == null) {
       return NutritionLabelParseResult(
         item: null,
         hasCoreMacros: false,
