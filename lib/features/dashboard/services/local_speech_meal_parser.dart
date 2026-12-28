@@ -88,6 +88,7 @@ class LocalSpeechMealParser {
   }) {
     final cleanedTranscript = transcript
         .trim()
+        .replaceAllMapped(RegExp(r'(\d),(\d)'), (m) => '${m[1]}.${m[2]}')
         .replaceAll(_leadingFillerRe, '')
         .replaceAll(_trailingMealContextRe, '')
         .trim();

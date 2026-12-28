@@ -45,11 +45,11 @@ class NutritionLabelTextParser {
     caseSensitive: false,
   );
   static final RegExp _carbsRe = RegExp(
-    r'(?:carbohidratos(?:\s+totales)?|hidratos\s+de\s+carbono|total\s+carb(?:ohydrate)?s?|carbs?)\s*[:\-]?\s*(\d+(?:[.,]\d+)?)\s*g?\b',
+    r'(?:carbohidratos(?:\s+total(?:es)?)?|hidratos\s+de\s+carbono|total\s+carb(?:ohydrate)?s?|carbs?)\s*[:\-]?\s*(\d+(?:[.,]\d+)?)\s*g?\b',
     caseSensitive: false,
   );
   static final RegExp _fatRe = RegExp(
-    r'(?:grasas?(?:\s+totales?)?|total\s+fat|l[ií]pidos)(?!\s*(?:saturad|trans|mono|poli))\s*[:\-]?\s*(\d+(?:[.,]\d+)?)\s*g?\b',
+    r'(?:grasas?(?:\s+total(?:es)?)?|total\s+fat|l[ií]pidos)(?!\s*(?:saturad|trans|mono|poli))\s*[:\-]?\s*(\d+(?:[.,]\d+)?)\s*g?\b',
     caseSensitive: false,
   );
   static final RegExp _fiberRe = RegExp(
@@ -57,7 +57,7 @@ class NutritionLabelTextParser {
     caseSensitive: false,
   );
   static final RegExp _sugarRe = RegExp(
-    r'(?:az[uú]cares(?:\s+totales)?|total\s+sugars?|sugars?)\s*[:\-]?\s*(\d+(?:[.,]\d+)?)\s*g?\b',
+    r'(?:az[uú]cares(?:\s+total(?:es)?)?|total\s+sugars?|sugars?)\s*[:\-]?\s*(\d+(?:[.,]\d+)?)\s*g?\b',
     caseSensitive: false,
   );
   static final RegExp _sodiumRe = RegExp(
