@@ -10,12 +10,14 @@ import 'package:food_tracker/core/errors/result.dart';
 import 'package:food_tracker/core/interfaces/database_service_interface.dart';
 import 'package:food_tracker/core/interfaces/image_processing_service_interface.dart';
 import 'package:food_tracker/core/database/database_service.dart';
+import 'package:food_tracker/features/food_entry/services/image_quality_analyzer.dart';
 import 'package:food_tracker/features/food_entry/services/jpeg_header_reader.dart';
 import 'package:food_tracker/features/food_entry/services/meal_image_file_namer.dart';
 import 'package:food_tracker/features/food_entry/services/meal_image_storage_resolver.dart';
 import 'package:food_tracker/features/food_entry/services/native_image_transform_bridge.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
 
+export 'image_quality_analyzer.dart';
 export 'meal_image_file_namer.dart';
 export 'meal_image_storage_resolver.dart';
 export 'native_image_transform_bridge.dart';
@@ -111,6 +113,12 @@ class ImageProcessingService implements IImageProcessingService {
     return Uint8List.fromList(img.encodeJpg(processed, quality: quality));
   }
 
+  /// Runs single-decode quality/dHash analysis and compression inside `Isolate.run`.
+  Future<({Uint8List bytes, ImageQualityReport? quality})> compressAndAnalyzeAsync(
+    Uint8List rawBytes, {int targetMaxDimension = maxDimension, int quality = jpegQuality}) =>
+      Isolate.run(() => ImageQualityAnalyzer.compressAndAnalyze(
+        rawBytes, targetMaxDimension: targetMaxDimension, quality: quality, compactBytesLimit: compactJpegBytesLimit));
+
   @override
   Future<Uint8List> compressAndResizeAsync(
     Uint8List rawBytes, {
@@ -133,35 +141,16 @@ class ImageProcessingService implements IImageProcessingService {
         nativeOutput!.primaryBytes!.isNotEmpty) {
       return nativeOutput.primaryBytes!;
     }
-    return await Isolate.run(
-      () => compressAndResize(
-        rawBytes,
-        targetMaxDimension: targetMaxDimension,
-        quality: quality,
-      ),
-    );
+    return await Isolate.run(() => compressAndResize(rawBytes, targetMaxDimension: targetMaxDimension, quality: quality));
   }
-
-  /// Transforms a photo directly from disk on Android using two-pass
-  /// `BitmapFactory` decode + `ExifInterface`, optionally returning a gate thumbnail.
+  /// Transforms a photo directly from disk on Android using two-pass `BitmapFactory` decode.
   Future<NativeImageTransformOutput?> compressAndResizeFileAsync(
-    String inputPath, {
-    int targetMaxDimension = maxDimension,
-    int quality = jpegQuality,
-    int? thumbnailMaxDimension,
-    int thumbnailQuality = 70,
-    String? outputPath,
-    String? thumbnailOutputPath,
-  }) =>
-      NativeImageTransformBridge.transformFile(
-        inputPath: inputPath,
-        maxDimension: targetMaxDimension,
-        quality: quality,
-        thumbnailMaxDimension: thumbnailMaxDimension,
-        thumbnailQuality: thumbnailQuality,
-        outputPath: outputPath,
-        thumbnailOutputPath: thumbnailOutputPath,
-      );
+    String inputPath, {int targetMaxDimension = maxDimension, int quality = jpegQuality,
+    int? thumbnailMaxDimension, int thumbnailQuality = 70, String? outputPath, String? thumbnailOutputPath,
+  }) => NativeImageTransformBridge.transformFile(
+    inputPath: inputPath, maxDimension: targetMaxDimension, quality: quality,
+    thumbnailMaxDimension: thumbnailMaxDimension, thumbnailQuality: thumbnailQuality,
+    outputPath: outputPath, thumbnailOutputPath: thumbnailOutputPath);
 
   @override
   Future<String> saveMealImage(

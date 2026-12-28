@@ -4,15 +4,20 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:food_tracker/core/errors/gemini_api_exception.dart';
 import 'package:food_tracker/core/models/gemini_model_info.dart';
+import 'package:food_tracker/core/services/ai/ai_persistent_cache.dart';
 import 'package:food_tracker/core/services/ai/gemini_vision_filter.dart';
+import 'package:food_tracker/core/services/ai/sha256_util.dart';
 
 export 'package:food_tracker/core/errors/gemini_api_exception.dart';
 
 class GeminiModelService {
   final http.Client _client;
+  final AiPersistentCache _persistentCache;
   static const String _baseUrl = 'https://generativelanguage.googleapis.com/v1beta/models';
 
-  GeminiModelService({http.Client? client}) : _client = client ?? http.Client();
+  GeminiModelService({http.Client? client, AiPersistentCache? persistentCache})
+      : _client = client ?? http.Client(),
+        _persistentCache = persistentCache ?? AiPersistentCache.instance;
 
   static final GeminiModelService instance = GeminiModelService();
 
@@ -107,10 +112,12 @@ class GeminiModelService {
     return config;
   }
 
-  /// Queries Google Generative Language API and returns sorted, filtered models
+  /// Queries Google Generative Language API (with 24h persistent `ai_cache`)
+  /// and returns sorted, filtered vision models.
   Future<List<GeminiModelInfo>> fetchAvailableModels(
     String apiKey, {
     Duration timeout = const Duration(seconds: 10),
+    bool forceRefresh = false,
   }) async {
     final sanitizedKey = apiKey.trim();
     if (sanitizedKey.isEmpty) {
@@ -118,6 +125,19 @@ class GeminiModelService {
         statusCode: 400,
         message: 'La API Key de Gemini está vacía.',
       );
+    }
+
+    final keyHash = sha256String(sanitizedKey).substring(0, 12);
+    final cacheKey = 'models_catalog:gemini:$keyHash';
+    if (!forceRefresh) {
+      final cached = await _persistentCache.getJson(cacheKey);
+      if (cached is List && cached.isNotEmpty) {
+        final list = cached
+            .whereType<Map<String, dynamic>>()
+            .map(GeminiModelInfo.fromJson)
+            .toList();
+        if (list.isNotEmpty) return list;
+      }
     }
 
     final uri = Uri.parse(_baseUrl).replace(queryParameters: {
@@ -135,7 +155,17 @@ class GeminiModelService {
       ).timeout(timeout);
 
       if (response.statusCode == 200) {
-        return parseModelsResponse(response.body);
+        final parsed = parseModelsResponse(response.body);
+        if (parsed.isNotEmpty) {
+          await _persistentCache.putJson(
+            cacheKey: cacheKey,
+            namespace: 'models_catalog',
+            value: parsed.map((m) => m.toJson()).toList(),
+            modelId: 'gemini_models_list',
+            ttl: AiPersistentCache.modelsCatalogTtl,
+          );
+        }
+        return parsed;
       }
 
       String errorMessage = 'Error al consultar modelos (${response.statusCode})';

@@ -2,8 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:food_tracker/core/interfaces/decision_gate_service_interface.dart';
+import 'package:food_tracker/core/services/ai/ai_persistent_cache.dart';
 import 'package:food_tracker/core/services/ai/decision_gate_reason.dart';
 import 'package:food_tracker/core/services/ai/gemini_rest_client.dart';
+import 'package:food_tracker/core/services/ai/sha256_util.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
 import 'package:food_tracker/features/food_entry/services/image_processing_service.dart';
 import 'package:food_tracker/features/food_entry/services/jpeg_header_reader.dart';
@@ -17,8 +19,10 @@ class DecisionGateService implements IDecisionGateService {
   final GeminiRestClient _restClient;
   final SecureStorageService _secureStorage;
   final ImageProcessingService _imageProcessor;
+  final AiPersistentCache _persistentCache;
 
   static const String decisionModel = 'gemini-decision-2';
+  static const String promptVersion = 'v1';
   static const Duration timeoutDuration = Duration(milliseconds: 8000);
   static const int _compactJpegMaxBytes = 64 * 1024;
   static const String _defaultResolution = 'low';
@@ -67,9 +71,11 @@ class DecisionGateService implements IDecisionGateService {
     GeminiRestClient? restClient,
     SecureStorageService? secureStorage,
     ImageProcessingService? imageProcessor,
+    AiPersistentCache? persistentCache,
   })  : _restClient = restClient ?? GeminiRestClient.instance,
         _secureStorage = secureStorage ?? SecureStorageService.instance,
-        _imageProcessor = imageProcessor ?? ImageProcessingService.instance;
+        _imageProcessor = imageProcessor ?? ImageProcessingService.instance,
+        _persistentCache = persistentCache ?? AiPersistentCache.instance;
 
   static final DecisionGateService instance = DecisionGateService();
 
@@ -78,6 +84,18 @@ class DecisionGateService implements IDecisionGateService {
     required Uint8List photoBytes,
     String? userNotes,
   }) async {
+    final cacheKey = AiPersistentCache.buildHashKey('decision_gate', [
+      decisionModel,
+      promptVersion,
+      sha256Hex(photoBytes),
+      (userNotes ?? '').trim(),
+    ]);
+    final cached = await _persistentCache.getJson(cacheKey);
+    if (cached is Map<String, dynamic>) {
+      final restored = DecisionGateResult.fromJson(cached);
+      if (!restored.failOpen) return restored;
+    }
+
     final apiKey = await _secureStorage.getGeminiApiKey();
     if (apiKey == null || apiKey.trim().isEmpty) {
       debugPrint('DecisionGateService: API key not configured, failing open');
@@ -101,7 +119,18 @@ class DecisionGateService implements IDecisionGateService {
         timeout: timeoutDuration,
       );
 
-      return _parseDecisionResponse(response);
+      final result = _parseDecisionResponse(response);
+      if (!result.failOpen) {
+        await _persistentCache.putJson(
+          cacheKey: cacheKey,
+          namespace: 'decision_gate',
+          value: result.toJson(),
+          modelId: decisionModel,
+          promptVersion: promptVersion,
+          ttl: AiPersistentCache.decisionGateTtl,
+        );
+      }
+      return result;
     } on TimeoutException {
       debugPrint('DecisionGateService: [${DecisionGateReason.timeout}] exceeded ${timeoutDuration.inMilliseconds}ms');
       return DecisionGateResult.failOpen(reason: DecisionGateReason.timeout);

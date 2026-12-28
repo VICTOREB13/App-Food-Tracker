@@ -152,7 +152,7 @@ class OpenAiCompatibleVisionService implements IVisionModelProvider {
     required Uint8List rawImageBytes,
     String? userContext, String? overrideModel, String? overrideMasterPrompt,
     double? dishwareDiameterCm, double? dishDepthCm, String? dishShape, String? pantryContext,
-    DecisionGateResult? precomputedDecision, String? thinkingLevel, int? maxOutputTokens,
+    DecisionGateResult? precomputedDecision, bool skipDecisionGate = false, String? thinkingLevel, int? maxOutputTokens,
     String language = 'es', bool highDetail = false,
   }) async {
     try {
@@ -260,7 +260,7 @@ class OpenAiCompatibleVisionService implements IVisionModelProvider {
   Future<MealAnalysisResult> analyzeVideoFramesMeal({
     required List<Uint8List> frameBytesList, String? userNotes,
     double? dishwareDiameterCm, double? dishDepthCm, String? dishShape, String? pantryContext,
-    String? overrideModel, DecisionGateResult? precomputedDecision,
+    String? overrideModel, DecisionGateResult? precomputedDecision, bool skipDecisionGate = false,
     String? thinkingLevel, int? maxOutputTokens, String language = 'es', bool highDetail = false,
   }) async {
     if (frameBytesList.isEmpty) throw ArgumentError('frameBytesList must not be empty');

@@ -127,6 +127,7 @@ void main() {
 
       final instruction = GeminiResilienceHelper.baseSystemInstruction;
       expect(instruction, contains('PIPELINE DE RAZONAMIENTO DESACOPLADO'));
+      expect(instruction, isNot(contains('PIPELINE CAUSAL ESTRICTO')));
       expect(instruction, contains('razonamiento_volumetrico'));
       expect(instruction, contains('plato'));
       expect(instruction, contains('items'));
@@ -137,6 +138,7 @@ void main() {
 
       final instructionEn = GeminiResilienceHelper.baseSystemInstructionEn;
       expect(instructionEn, contains('DECOUPLED REASONING PIPELINE'));
+      expect(instructionEn, isNot(contains('STRICT CAUSAL PIPELINE')));
       expect(instructionEn, contains('razonamiento_volumetrico'));
       expect(instructionEn, contains('items'));
       expect(instructionEn, contains('FORBIDDEN to give dietary advice'));

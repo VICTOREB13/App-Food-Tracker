@@ -33,6 +33,7 @@ class _AiDietPatternSheetState extends State<AiDietPatternSheet> {
   DietPatternInsight? _insight;
   bool _isLoading = true;
   bool _isRefreshing = false;
+  bool _isPersonalizedAi = false;
 
   @override
   void initState() {
@@ -41,7 +42,7 @@ class _AiDietPatternSheetState extends State<AiDietPatternSheet> {
     _loadInsight();
   }
 
-  Future<void> _loadInsight({bool forceRefresh = false}) async {
+  Future<void> _loadInsight({bool forceRefresh = false, bool useLlm = false}) async {
     if (_insight == null || _selectedDays != _insight!.daysAnalyzed) {
       setState(() => _isLoading = true);
     } else {
@@ -49,9 +50,19 @@ class _AiDietPatternSheetState extends State<AiDietPatternSheet> {
     }
     try {
       final s = widget.service ?? DietAdvisorService.instance;
-      final res = await s.getDietPatternInsights(days: _selectedDays, forceRefresh: forceRefresh);
+      final DietPatternInsight res;
+      if (!useLlm && s is DietAdvisorService) {
+        res = await s.getLocalDietPatternInsights(days: _selectedDays);
+      } else {
+        res = await s.getDietPatternInsights(days: _selectedDays, forceRefresh: forceRefresh);
+      }
       if (mounted) {
-        setState(() { _insight = res; _isLoading = false; _isRefreshing = false; });
+        setState(() {
+          _insight = res;
+          _isLoading = false;
+          _isRefreshing = false;
+          _isPersonalizedAi = useLlm || s is! DietAdvisorService;
+        });
       }
     } catch (_) {
       if (mounted) {
@@ -82,7 +93,7 @@ class _AiDietPatternSheetState extends State<AiDietPatternSheet> {
                 if (_isRefreshing)
                   const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.aiAccent))
                 else
-                  IconButton(icon: const Icon(Icons.refresh, size: 20), tooltip: l10n.aiRefreshAuditTooltip, onPressed: () => _loadInsight(forceRefresh: true)),
+                  IconButton(icon: const Icon(Icons.refresh, size: 20), tooltip: l10n.aiRefreshAuditTooltip, onPressed: () => _loadInsight(forceRefresh: true, useLlm: _isPersonalizedAi)),
                 IconButton(icon: const Icon(Icons.close, size: 20), tooltip: l10n.closeAction, onPressed: () => Navigator.of(context).pop()),
               ],
             ),
@@ -156,6 +167,24 @@ class _AiDietPatternSheetState extends State<AiDietPatternSheet> {
                             ),
                             const SizedBox(height: 10),
                             _buildSwapsCard(l10n),
+                            if (!_isPersonalizedAi) ...[
+                              const SizedBox(height: 12),
+                              SizedBox(
+                                width: double.infinity,
+                                child: OutlinedButton.icon(
+                                  key: const Key('diet_advisor_llm_button'),
+                                  onPressed: _isRefreshing ? null : () => _loadInsight(forceRefresh: true, useLlm: true),
+                                  icon: const Icon(Icons.auto_awesome, size: 18),
+                                  label: Text(l10n.aiPersonalizedSummaryAction),
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: aiText,
+                                    side: const BorderSide(color: AppColors.aiAccent),
+                                    minimumSize: const Size.fromHeight(44),
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                       ),
@@ -190,7 +219,10 @@ class _AiDietPatternSheetState extends State<AiDietPatternSheet> {
       borderRadius: 16,
       leadingIcon: Icons.psychology_outlined,
       title: l10n.aiSummaryHeader,
-      trailing: Text(l10n.periodDays('${_insight!.daysAnalyzed}'), style: AppTypography.numeric(fontSize: 11, color: AppColors.textMuted(context))),
+      trailing: Text(
+        _isPersonalizedAi ? l10n.periodDays('${_insight!.daysAnalyzed}') : l10n.aiLocalDiagnosisBadge,
+        style: AppTypography.numeric(fontSize: 11, color: AppColors.textMuted(context)),
+      ),
       child: Text(_insight!.generalSummary, style: AppTypography.body(fontSize: 12, height: 1.4, color: AppColors.textPrimary(context), fontWeight: FontWeight.w500)),
     );
   }

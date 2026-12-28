@@ -74,7 +74,7 @@ class _SpyVision extends Fake implements GeminiVisionService {
   Future<MealAnalysisResult> analyzeMealPhoto({
     required Uint8List rawImageBytes, String? userContext, String? overrideModel, String? overrideMasterPrompt,
     double? dishwareDiameterCm, double? dishDepthCm, String? dishShape, String? pantryContext,
-    DecisionGateResult? precomputedDecision, String? thinkingLevel, int? maxOutputTokens,
+    DecisionGateResult? precomputedDecision, bool skipDecisionGate = false, String? thinkingLevel, int? maxOutputTokens,
     String language = 'es', bool highDetail = false,
   }) async {
     lastHighDetail = highDetail;
@@ -87,7 +87,7 @@ class _SpyVision extends Fake implements GeminiVisionService {
   Future<MealAnalysisResult> analyzeVideoFramesMeal({
     required List<Uint8List> frameBytesList, String? userNotes, double? dishwareDiameterCm,
     double? dishDepthCm, String? dishShape, String? pantryContext, String? overrideModel,
-    DecisionGateResult? precomputedDecision, String? thinkingLevel, int? maxOutputTokens,
+    DecisionGateResult? precomputedDecision, bool skipDecisionGate = false, String? thinkingLevel, int? maxOutputTokens,
     String language = 'es', bool highDetail = false,
   }) async {
     lastHighDetail = highDetail;

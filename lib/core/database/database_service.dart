@@ -92,22 +92,16 @@ class DatabaseService implements IDatabaseService {
 
   @override
   IMealDao get mealDao => _mealDao;
-
   @override
   IWeightLogDao get weightLogDao => _weightLogDao;
-
   @override
   IUserProfileDao get userProfileDao => _userProfileDao;
-
   @override
   IPantryDao get pantryDao => _pantryDao;
-
   @override
   IDishwareDao get dishwareDao => _dishwareDao;
-
   @override
   IMealTemplateDao get mealTemplateDao => _mealTemplateDao;
-
   @override
   IFastingDao get fastingDao => _fastingDao;
 
@@ -188,6 +182,12 @@ class DatabaseService implements IDatabaseService {
     final dao = _mealDao;
     if (dao is MealDao) return dao.getDailyMacroAggregates(start, end);
     throw UnsupportedError('Configured IMealDao does not support SQL daily aggregates.');
+  }
+  Future<({Meal meal, int distance})?> findSimilarMealByDhash(
+    String dhash, {int maxHamming = 6, int limit = 60, Duration maxAge = const Duration(days: 30)},
+  }) async {
+    final dao = _mealDao;
+    return dao is MealDao ? dao.findSimilarMealByDhash(dhash, maxHamming: maxHamming, limit: limit, maxAge: maxAge) : null;
   }
 
   @override

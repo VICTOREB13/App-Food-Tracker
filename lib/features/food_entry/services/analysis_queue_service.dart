@@ -18,6 +18,7 @@ import 'package:food_tracker/core/services/platform/notification_service.dart';
 import 'package:food_tracker/features/food_entry/services/analysis_provider_helper.dart';
 import 'package:food_tracker/features/food_entry/services/analysis_queue_context_helper.dart';
 import 'package:food_tracker/features/food_entry/services/analysis_queue_persistence_helper.dart';
+import 'package:food_tracker/features/food_entry/services/image_quality_analyzer.dart';
 import 'package:food_tracker/features/food_entry/widgets/meal_analysis_pacing.dart';
 
 /// Background task orchestrator managing meal photo optimization, AI analysis, and retries.
@@ -141,7 +142,8 @@ class AnalysisQueueService extends ChangeNotifier {
       final extraBytes = extras.bytes;
       if (extras.paths.length != task.extraImagePaths.length) task.extraImagePaths = extras.paths;
       final isMetered = await BackgroundAnalysisService.instance.isMeteredNetwork();
-      if (config.shouldRunDecisionGate && !isMetered && !task.forceAnalyze && task.decisionResult == null) {
+      final skipGate = isMetered || !config.shouldRunDecisionGate || task.forceAnalyze;
+      if (!skipGate && task.decisionResult == null) {
         await _updateProgress(task, 0.40, l10n.queueEvaluatingImage);
         final gate = await (decisionGateOverride ?? DecisionGateService.instance).evaluatePhoto(photoBytes: bytes, userNotes: task.userContext);
         task.decisionResult = gate;
@@ -151,6 +153,7 @@ class AnalysisQueueService extends ChangeNotifier {
           await _persistTaskToDb(task); notifyListeners(); return;
         }
       }
+      final imageDhash = ImageQualityAnalyzer.analyzeBytes(bytes)?.dHash;
       final analysisBytes = await AnalysisQueueContextHelper.maybeUpgradePrimaryToHighDetail(currentBytes: bytes, originalRawBytes: rawPrimary, decision: task.decisionResult);
       task.rawImageBytes = null;
       final isHighDetail = AnalysisQueueContextHelper.isHighDetailDecision(task.decisionResult);
@@ -172,15 +175,15 @@ class AnalysisQueueService extends ChangeNotifier {
                 frameBytesList: [analysisBytes, ...extraBytes], userNotes: effectiveUserContext,
                 dishwareDiameterCm: plate.diameter, dishDepthCm: plate.depth, dishShape: plate.shape,
                 pantryContext: plate.pantry, precomputedDecision: task.decisionResult,
-                thinkingLevel: config.thinkingLevel, maxOutputTokens: config.maxOutputTokens,
-                language: config.language, highDetail: isHighDetail,
+                skipDecisionGate: skipGate, thinkingLevel: config.thinkingLevel,
+                maxOutputTokens: config.maxOutputTokens, language: config.language, highDetail: isHighDetail,
               )
             : await visionProvider.analyzeMealPhoto(
                 rawImageBytes: analysisBytes, userContext: effectiveUserContext,
                 dishwareDiameterCm: plate.diameter, dishDepthCm: plate.depth, dishShape: plate.shape,
                 pantryContext: plate.pantry, precomputedDecision: task.decisionResult,
-                thinkingLevel: config.thinkingLevel, maxOutputTokens: config.maxOutputTokens,
-                language: config.language, highDetail: isHighDetail,
+                skipDecisionGate: skipGate, thinkingLevel: config.thinkingLevel,
+                maxOutputTokens: config.maxOutputTokens, language: config.language, highDetail: isHighDetail,
               );
       } finally { pacingTimer?.cancel(); }
       task.extraFrameBytes = null;
@@ -189,7 +192,8 @@ class AnalysisQueueService extends ChangeNotifier {
       final meal = Meal(
         id: task.resultMeal?.id ?? existingMeal?.id ?? task.id,
         name: analysis.dishName, mealType: task.mealType, date: task.date,
-        imagePath: task.imagePath, extraImagePaths: extras.paths,
+        imagePath: task.imagePath, imageDhash: imageDhash ?? existingMeal?.imageDhash,
+        extraImagePaths: extras.paths,
         calories: analysis.totalCalories, protein: analysis.totalProtein, carbs: analysis.totalCarbs, fat: analysis.totalFat,
         notes: AnalysisQueueContextHelper.formatIngredientsSummary(analysis.items, l10n),
         items: analysis.items, aiBreakdownJson: json.encode(analysis.toMap()),
@@ -260,16 +264,11 @@ class AnalysisQueueService extends ChangeNotifier {
     if (candidates.isEmpty) return;
     final l10n = AnalysisQueueContextHelper.currentL10n();
     for (final task in candidates) {
-      task.retryCount += 1;
-      task.status = AnalysisStatus.queued;
-      task.error = null;
-      task.errorCode = null;
-      task.progress = 0.05;
-      task.stage = l10n.queueRetrying;
+      task.retryCount += 1; task.status = AnalysisStatus.queued;
+      task.error = null; task.errorCode = null; task.progress = 0.05; task.stage = l10n.queueRetrying;
       await _persistTaskToDb(task);
     }
-    notifyListeners();
-    _triggerWorker();
+    notifyListeners(); _triggerWorker();
   }
 
   Future<void> _persistTaskToDb(AnalysisTask task) => AnalysisQueuePersistenceHelper.persistTask(task);

@@ -1,30 +1,41 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:food_tracker/core/services/ai/gemini_rest_client.dart';
 import 'package:food_tracker/core/services/ai/sha256_util.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
 
 /// Model-aware Context Caching service for Gemini v1beta.
 /// Preserves `systemInstruction` alongside canonical `masterPrompt + pantryContext`
-/// so explicit caching never drops clinical rules. Falls back inline below threshold.
+/// and persists cache metadata in `SharedPreferences` across app restarts.
 class GeminiCacheService {
   final GeminiRestClient _restClient;
   final SecureStorageService _secureStorage;
   final int? _configuredMinTokens;
+  final Future<SharedPreferences> Function() _prefsProvider;
 
   static const int apiMinTokenThreshold = 32768;
   static const int gemini3MinTokenThreshold = 4096;
   static const int gemini25MinTokenThreshold = 2048;
 
+  static const String _prefNameKey = 'gemini_ctx_cache_name';
+  static const String _prefExpiresAtKey = 'gemini_ctx_cache_expires_at';
+  static const String _prefSignatureKey = 'gemini_ctx_cache_signature';
+
   String? _activeCacheName;
   DateTime? _activeCacheExpiresAt;
   String? _activeCacheSignature;
+  bool _hydrated = false;
 
   GeminiCacheService({
-    GeminiRestClient? restClient, SecureStorageService? secureStorage, int? minTokensForCache,
+    GeminiRestClient? restClient,
+    SecureStorageService? secureStorage,
+    int? minTokensForCache,
+    Future<SharedPreferences> Function()? prefsProvider,
   })  : _restClient = restClient ?? GeminiRestClient.instance,
         _secureStorage = secureStorage ?? SecureStorageService.instance,
-        _configuredMinTokens = minTokensForCache;
+        _configuredMinTokens = minTokensForCache,
+        _prefsProvider = prefsProvider ?? SharedPreferences.getInstance;
 
   static final GeminiCacheService instance = GeminiCacheService();
 
@@ -43,11 +54,51 @@ class GeminiCacheService {
   /// Normalizes line endings and surrounding whitespace for stable cache signatures.
   static String canonicalizeContext(String? raw) => (raw ?? '').replaceAll('\r\n', '\n').trim();
 
+  Future<void> _hydrateIfNeeded() async {
+    if (_hydrated) return;
+    _hydrated = true;
+    try {
+      final prefs = await _prefsProvider();
+      final name = prefs.getString(_prefNameKey);
+      final expIso = prefs.getString(_prefExpiresAtKey);
+      final sig = prefs.getString(_prefSignatureKey);
+      if (name != null && name.isNotEmpty && expIso != null && sig != null && sig.isNotEmpty) {
+        final exp = DateTime.tryParse(expIso);
+        if (exp != null && DateTime.now().isBefore(exp)) {
+          _activeCacheName = name;
+          _activeCacheExpiresAt = exp;
+          _activeCacheSignature = sig;
+        } else {
+          await _clearPersistedMetadata();
+        }
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _persistMetadata(String name, DateTime expiresAt, String signature) async {
+    try {
+      final prefs = await _prefsProvider();
+      await prefs.setString(_prefNameKey, name);
+      await prefs.setString(_prefExpiresAtKey, expiresAt.toIso8601String());
+      await prefs.setString(_prefSignatureKey, signature);
+    } catch (_) {}
+  }
+
+  Future<void> _clearPersistedMetadata() async {
+    try {
+      final prefs = await _prefsProvider();
+      await prefs.remove(_prefNameKey);
+      await prefs.remove(_prefExpiresAtKey);
+      await prefs.remove(_prefSignatureKey);
+    } catch (_) {}
+  }
+
   String? get activeCacheName {
     if (_activeCacheExpiresAt != null && DateTime.now().isAfter(_activeCacheExpiresAt!)) {
       _activeCacheName = null;
       _activeCacheExpiresAt = null;
       _activeCacheSignature = null;
+      unawaited(_clearPersistedMetadata());
     }
     return _activeCacheName;
   }
@@ -66,6 +117,7 @@ class GeminiCacheService {
     required String model, required String masterPrompt, String? pantryContext,
     String? systemInstruction, String language = 'es', Duration ttl = const Duration(minutes: 60),
   }) async {
+    await _hydrateIfNeeded();
     final cleanModel = GeminiRestClient.normalizeModelId(model);
     final canonicalSystem = canonicalizeContext(systemInstruction);
     final canonicalMaster = canonicalizeContext(masterPrompt);
@@ -107,9 +159,11 @@ class GeminiCacheService {
       final cacheName = response['name'] as String?;
       if (cacheName != null && cacheName.isNotEmpty) {
         final previousCache = _activeCacheName;
+        final expiresAt = DateTime.now().add(ttl);
         _activeCacheName = cacheName;
-        _activeCacheExpiresAt = DateTime.now().add(ttl);
+        _activeCacheExpiresAt = expiresAt;
         _activeCacheSignature = signature;
+        await _persistMetadata(cacheName, expiresAt, signature);
         debugPrint('GeminiCacheService: Created cached content $cacheName for $cleanModel');
         if (previousCache != null && previousCache != cacheName) {
           unawaited(_safeDeleteCache(apiKey.trim(), previousCache));
@@ -128,6 +182,7 @@ class GeminiCacheService {
     _activeCacheName = null;
     _activeCacheExpiresAt = null;
     _activeCacheSignature = null;
+    await _clearPersistedMetadata();
     if (name == null) return;
     final apiKey = await _secureStorage.getGeminiApiKey();
     if (apiKey != null && apiKey.trim().isNotEmpty) {
