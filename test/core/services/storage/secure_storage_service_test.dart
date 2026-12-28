@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:food_tracker/core/models/daily_goals.dart';
 import 'package:food_tracker/core/models/storage_mode.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
@@ -11,6 +12,7 @@ void main() {
     late SecureStorageService service;
 
     setUp(() {
+      SharedPreferences.setMockInitialValues({});
       fakeStorage = FakeSecureStorage();
       service = SecureStorageService.withStorage(fakeStorage);
       SecureStorageService.setMockInstance(service);

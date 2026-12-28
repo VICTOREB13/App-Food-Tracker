@@ -17,14 +17,15 @@ void main() {
     SecureStorageService.resetInstance();
   });
 
-  test('setStorageMode caches mode in SharedPreferences under storage_mode_cache', () async {
+  test('setStorageMode stores mode in SharedPreferences without writing to Keystore', () async {
     final service = SecureStorageService.withStorage(fakeStorage);
 
     await service.setStorageMode(StorageMode.private);
 
     final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('storage_mode'), equals('private'));
     expect(prefs.getString('storage_mode_cache'), equals('private'));
-    expect(fakeStorage.data['storage_mode'], equals('private'));
+    expect(fakeStorage.data.containsKey('storage_mode'), isFalse);
     expect(await service.getStorageMode(), equals(StorageMode.private));
   });
 
@@ -47,14 +48,14 @@ void main() {
     expect(await service.getStorageMode(), equals(StorageMode.private));
   });
 
-  test('successful getStorageMode read refreshes SharedPreferences cache', () async {
+  test('successful getStorageMode lazily migrates legacy Keystore value into SharedPreferences', () async {
     fakeStorage.data['storage_mode'] = 'private';
     final service = SecureStorageService.withStorage(fakeStorage);
 
     expect(await service.getStorageMode(), equals(StorageMode.private));
 
     final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString('storage_mode_cache'), equals('private'));
+    expect(prefs.getString('storage_mode'), equals('private'));
   });
 
   test('getStorageMode defaults to public when neither Keystore nor cache has a value', () async {

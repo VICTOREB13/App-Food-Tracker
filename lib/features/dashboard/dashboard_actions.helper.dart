@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:food_tracker/core/constants/app_constants.dart';
+import 'package:food_tracker/core/database/database_service.dart';
 import 'package:food_tracker/core/di/service_locator.dart';
 import 'package:food_tracker/core/interfaces/app_update_service_interface.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
@@ -14,6 +15,7 @@ import 'package:food_tracker/features/dashboard/widgets/recommendations/what_to_
 import 'package:food_tracker/features/food_entry/food_entry.dart';
 import 'package:food_tracker/features/food_entry/services/analysis_queue_service.dart';
 import 'package:food_tracker/features/food_entry/services/image_processing_service.dart';
+import 'package:food_tracker/features/food_entry/widgets/duplicate_meal_dialog.dart';
 import 'package:food_tracker/features/food_entry/widgets/meal_image_picker.dart';
 import 'package:food_tracker/features/pantry_inventory/models/pantry_item.dart';
 import 'package:food_tracker/features/settings_profile/widgets/in_app_update_dialog.dart';
@@ -87,9 +89,35 @@ abstract final class DashboardActionsHelper {
       if (file == null || !context.mounted) return;
       final bytes = await file.readAsBytes();
       if (!context.mounted) return;
+      final mealType = ImageProcessingService.inferMealTypeByTime();
+      final preflight = await ImageProcessingService.instance.compressAndAnalyzeAsync(bytes);
+      final quality = preflight.quality;
+      if (quality != null && context.mounted) {
+        final match = await DatabaseService.instance.findSimilarMealByDhash(quality.dHash);
+        if (match != null && context.mounted) {
+          final choice = await showDuplicateMealDialog(context, match: match.meal, distance: match.distance);
+          if (!context.mounted) return;
+          if (choice == DuplicateMealChoice.reuse) {
+            final reused = cloneMealForReuse(
+              match.meal,
+              date: controller.selectedDate,
+              mealType: mealType,
+              imageDhash: quality.dHash,
+            );
+            await controller.saveMeal(reused);
+            if (context.mounted) {
+              _showSnack(context, AppLocalizations.of(context).duplicateMealReusedSnack(reused.name), bg: AppColors.success, seconds: 3);
+            }
+            return;
+          }
+        }
+        if (quality.hasSoftWarning && context.mounted) {
+          _showSnack(context, formatImageQualityWarnings(AppLocalizations.of(context), quality), seconds: 3);
+        }
+      }
       await AnalysisQueueService.instance.enqueueMealAnalysis(
         rawImageBytes: bytes,
-        mealType: ImageProcessingService.inferMealTypeByTime(),
+        mealType: mealType,
         date: controller.selectedDate,
       );
       if (context.mounted) _showSnack(context, AppLocalizations.of(context).analyzingMealBackground, bg: AppColors.primary, seconds: 3);

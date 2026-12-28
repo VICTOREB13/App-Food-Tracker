@@ -57,7 +57,8 @@ class _RecordingVision extends Fake implements IVisionModelProvider {
     required Uint8List rawImageBytes, String? userContext, String? overrideModel,
     String? overrideMasterPrompt, double? dishwareDiameterCm, double? dishDepthCm,
     String? dishShape, String? pantryContext, DecisionGateResult? precomputedDecision,
-    String? thinkingLevel, int? maxOutputTokens, String language = 'es', bool highDetail = false,
+    bool skipDecisionGate = false, String? thinkingLevel, int? maxOutputTokens,
+    String language = 'es', bool highDetail = false,
   }) async {
     photoCalls++;
     if (errorToThrow != null) throw errorToThrow!;

@@ -197,7 +197,8 @@ void main() {
       expect(prompt, contains('Prohibición por utensilios manchados'));
       expect(prompt, isNot(contains('5g y 10g adicionales de grasa')));
       expect(prompt, contains('Porciones compartidas'));
-      expect(prompt, contains('PIPELINE CAUSAL ESTRICTO'));
+      expect(prompt, contains('PIPELINE DE RAZONAMIENTO DESACOPLADO'));
+      expect(prompt, isNot(contains('PIPELINE CAUSAL ESTRICTO')));
       expect(prompt, contains('Desglose obligatorio de ingredientes en \'items\''));
       expect(prompt, contains('PROHIBIDO fijar 200g genéricos'));
     });

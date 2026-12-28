@@ -247,6 +247,21 @@ class MealDao implements IMealDao {
   Future<List<DailyMacroAggregate>> getDailyMacroAggregates(DateTime start, DateTime end) async =>
       MealDaoQueries.getDailyMacroAggregates(await _getDatabase(), start, end);
 
+  /// Finds the closest recent meal matching perceptual [dhash] within [maxHamming] bits.
+  Future<({Meal meal, int distance})?> findSimilarMealByDhash(
+    String dhash, {
+    int maxHamming = 6,
+    int limit = 60,
+    Duration maxAge = const Duration(days: 30),
+  }) async =>
+      MealDaoQueries.findSimilarMealByDhash(
+        await _getDatabase(),
+        dhash,
+        maxHamming: maxHamming,
+        limit: limit,
+        maxAge: maxAge,
+      );
+
   @override
   Future<Result<int, DatabaseFailure>> upsertMealResult(Meal meal) async {
     try { return Result.ok(await upsertMeal(meal)); }

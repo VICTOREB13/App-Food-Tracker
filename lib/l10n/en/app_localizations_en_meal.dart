@@ -197,4 +197,16 @@ abstract class AppLocalizationsEnMeal extends AppLocalizationsEnDashboard {
   @override String get aiDecisionGateNotice => 'Pre-gate skipped: default analysis used.';
   @override String get reanalyzeHighDetailAction => 'High detail';
   @override String useUsualPortionChip(String grams) => 'Use usual portion ($grams g)';
+  @override String get aiPersonalizedSummaryAction => 'Personalized summary';
+  @override String get aiLocalDiagnosisBadge => 'Local · 0 tokens';
+  @override String get duplicateMealDialogTitle => 'Similar photo found';
+  @override String duplicateMealDialogBody(String dishName, int distance) => 'Matches "$dishName" ($distance-bit diff).';
+  @override String get duplicateMealReuseAction => 'Reuse analysis (0 tokens)';
+  @override String get duplicateMealReanalyzeAction => 'Analyze again';
+  @override String duplicateMealReusedSnack(String dishName) => 'Reused analysis: $dishName (0 tokens).';
+  @override String imageQualitySoftWarning(String issues) => 'Quality note ($issues). Continuing analysis.';
+  @override String get imageQualityLowRes => 'low resolution';
+  @override String get imageQualityBlurry => 'blurry';
+  @override String get imageQualityOverexposed => 'overexposed';
+  @override String get imageQualityDark => 'low light';
 }

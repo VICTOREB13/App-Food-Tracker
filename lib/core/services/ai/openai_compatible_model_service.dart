@@ -1,14 +1,20 @@
 import 'package:food_tracker/core/models/ai_inference_provider.dart';
 import 'package:food_tracker/core/models/gemini_model_info.dart';
+import 'package:food_tracker/core/services/ai/ai_persistent_cache.dart';
 import 'package:food_tracker/core/services/ai/openai_compatible_rest_client.dart';
+import 'package:food_tracker/core/services/ai/sha256_util.dart';
 
 /// Lists and filters vision-capable models for OpenAI-compatible BYOK providers,
 /// reusing [GeminiModelInfo] so the Settings model picker works uniformly across providers.
 class OpenAiCompatibleModelService {
   final OpenAiCompatibleRestClient _restClient;
+  final AiPersistentCache _persistentCache;
 
-  OpenAiCompatibleModelService({OpenAiCompatibleRestClient? restClient})
-      : _restClient = restClient ?? OpenAiCompatibleRestClient.instance;
+  OpenAiCompatibleModelService({
+    OpenAiCompatibleRestClient? restClient,
+    AiPersistentCache? persistentCache,
+  })  : _restClient = restClient ?? OpenAiCompatibleRestClient.instance,
+        _persistentCache = persistentCache ?? AiPersistentCache.instance;
 
   static final OpenAiCompatibleModelService instance = OpenAiCompatibleModelService();
 
@@ -100,16 +106,31 @@ class OpenAiCompatibleModelService {
     return true;
   }
 
-  /// Fetches live models from `provider.modelsUrl`, filters by vision support,
-  /// sorts curated entries first, and falls back gracefully on error or empty response.
+  /// Fetches live models from `provider.modelsUrl` (with 24h persistent `ai_cache`),
+  /// filters by vision support, sorts curated entries first, and falls back gracefully.
   Future<List<GeminiModelInfo>> fetchAvailableModels({
     required AiInferenceProvider provider,
     String? apiKey,
     Duration timeout = const Duration(seconds: 15),
+    bool forceRefresh = false,
   }) async {
     if (!provider.isOpenAiCompatible) return const <GeminiModelInfo>[];
     final fallback = fallbackModelsFor(provider);
     final curatedById = {for (final m in fallback) m.name.toLowerCase(): m};
+    final keyScope = (apiKey != null && apiKey.trim().isNotEmpty)
+        ? sha256String(apiKey.trim()).substring(0, 12)
+        : 'anon';
+    final cacheKey = 'models_catalog:${provider.storageValue}:$keyScope';
+    if (!forceRefresh) {
+      final cached = await _persistentCache.getJson(cacheKey);
+      if (cached is List && cached.isNotEmpty) {
+        final list = cached
+            .whereType<Map<String, dynamic>>()
+            .map(GeminiModelInfo.fromJson)
+            .toList();
+        if (list.isNotEmpty) return list;
+      }
+    }
 
     try {
       final rawModels = await _restClient.listModels(
@@ -153,6 +174,13 @@ class OpenAiCompatibleModelService {
         return a.displayName.compareTo(b.displayName);
       });
 
+      await _persistentCache.putJson(
+        cacheKey: cacheKey,
+        namespace: 'models_catalog',
+        value: parsed.map((m) => m.toJson()).toList(),
+        modelId: '${provider.storageValue}_models_list',
+        ttl: AiPersistentCache.modelsCatalogTtl,
+      );
       return parsed;
     } catch (_) {
       return fallback;

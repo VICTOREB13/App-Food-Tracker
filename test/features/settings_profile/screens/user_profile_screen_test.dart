@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:food_tracker/features/settings_profile/settings_profile.dart';
 import 'package:food_tracker/core/database/database_service.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
@@ -67,6 +68,7 @@ void main() {
   late FakeFlutterSecureStorage fakeStorage;
 
   setUp(() async {
+    SharedPreferences.setMockInitialValues({});
     fakeStorage = FakeFlutterSecureStorage();
     SecureStorageService.setMockInstance(SecureStorageService.withStorage(fakeStorage));
 

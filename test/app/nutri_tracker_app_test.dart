@@ -1,6 +1,7 @@
 import 'dart:ui';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:food_tracker/main.dart';
 import 'package:food_tracker/features/dashboard/dashboard.dart';
 import 'package:food_tracker/features/settings_profile/settings_profile.dart';
@@ -67,6 +68,7 @@ void main() {
   late _FakeSecureStorage fakeStorage;
 
   setUp(() async {
+    SharedPreferences.setMockInitialValues({});
     testDb = await databaseFactoryFfiNoIsolate.openDatabase(
       inMemoryDatabasePath,
       options: OpenDatabaseOptions(

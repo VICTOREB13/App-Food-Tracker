@@ -65,6 +65,7 @@ class _CountingGate extends Fake implements DecisionGateService {
 
 class _FakeVision extends Fake implements GeminiVisionService {
   String? lastUserContext;
+  bool? lastSkipDecisionGate;
   @override
   Future<MealAnalysisResult> analyzeMealPhoto({
     required Uint8List rawImageBytes,
@@ -76,12 +77,14 @@ class _FakeVision extends Fake implements GeminiVisionService {
     String? dishShape,
     String? pantryContext,
     DecisionGateResult? precomputedDecision,
+    bool skipDecisionGate = false,
     String? thinkingLevel,
     int? maxOutputTokens,
     String language = 'es',
     bool highDetail = false,
   }) async {
     lastUserContext = userContext;
+    lastSkipDecisionGate = skipDecisionGate;
     return MealAnalysisResult(
       dishName: 'Almuerzo',
       items: [FoodItem(name: 'Pollo', estimatedGrams: 120, calories: 200, protein: 30, carbs: 0, fat: 8)],
@@ -173,6 +176,7 @@ void main() {
       await waitSettled(task);
       expect(task.status, equals(AnalysisStatus.completed));
       expect(gate.calls, equals(0));
+      expect(vision.lastSkipDecisionGate, isTrue);
       expect(processor.dimensions, equals([768]));
     });
 
@@ -186,6 +190,7 @@ void main() {
       await waitSettled(task);
       expect(task.status, equals(AnalysisStatus.completed));
       expect(gate.calls, equals(1));
+      expect(vision.lastSkipDecisionGate, isFalse);
       expect(processor.dimensions, equals([768, 1024]));
     });
 

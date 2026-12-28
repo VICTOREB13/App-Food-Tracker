@@ -6,6 +6,7 @@ import 'package:food_tracker/core/interfaces/diet_advisor_service_interface.dart
 import 'package:food_tracker/core/models/models.dart';
 import 'package:food_tracker/core/services/ai/ai_cache_telemetry.dart';
 import 'package:food_tracker/core/services/ai/ai_response_cache.dart';
+import 'package:food_tracker/core/services/ai/diet_advisor_deterministic_builder.dart';
 import 'package:food_tracker/core/services/ai/diet_advisor_prompt_builder.dart';
 import 'package:food_tracker/core/services/ai/gemini_rest_client.dart';
 import 'package:food_tracker/core/services/ai/openai_compatible_rest_client.dart';
@@ -76,10 +77,12 @@ class DietAdvisorService implements IDietAdvisorService {
     return 'es';
   }
 
-  @override
-  Future<DietPatternInsight> getDietPatternInsights({
+  static const int synthesisMaxOutputTokens = 1024;
+  static const String synthesisThinkingLevel = 'OFF';
+
+  /// Deterministic local insight computed in `<10 ms` with `0` API tokens.
+  Future<DietPatternInsight> getLocalDietPatternInsights({
     int days = 7,
-    bool forceRefresh = false,
     String? language,
   }) async {
     final effectiveLanguage = _resolveLanguage(language);
@@ -89,6 +92,33 @@ class DietAdvisorService implements IDietAdvisorService {
       final end = DateTime(now.year, now.month, now.day, 23, 59, 59);
       final meals = await _db.getMealsByRange(start, end);
       final profile = await _db.getUserProfile();
+      return DietAdvisorDeterministicBuilder.buildLocalInsight(
+        meals: meals,
+        days: days,
+        profile: profile,
+        language: effectiveLanguage,
+      );
+    } catch (e) {
+      debugPrint('DietAdvisorService: Local insight error ($e), returning default fallback');
+      return DietPatternInsight.fallback(days: days, language: effectiveLanguage);
+    }
+  }
+
+  @override
+  Future<DietPatternInsight> getDietPatternInsights({
+    int days = 7,
+    bool forceRefresh = false,
+    String? language,
+  }) async {
+    final effectiveLanguage = _resolveLanguage(language);
+    List<Meal> meals = const [];
+    UserProfile? profile;
+    try {
+      final now = DateTime.now();
+      final start = DateTime(now.year, now.month, now.day - days);
+      final end = DateTime(now.year, now.month, now.day, 23, 59, 59);
+      meals = await _db.getMealsByRange(start, end);
+      profile = await _db.getUserProfile();
       if (meals.isEmpty) {
         return DietPatternInsight.fallback(days: days, language: effectiveLanguage);
       }
@@ -96,7 +126,12 @@ class DietAdvisorService implements IDietAdvisorService {
       final provider = await _storage.getAiInferenceProvider();
       final apiKey = await _storage.getApiKeyForProvider(provider);
       if (apiKey == null || apiKey.trim().isEmpty) {
-        return DietPatternInsight.fallback(days: days, language: effectiveLanguage);
+        return DietAdvisorDeterministicBuilder.buildLocalInsight(
+          meals: meals,
+          days: days,
+          profile: profile,
+          language: effectiveLanguage,
+        );
       }
 
       final savedModel = await _storage.getModelForProvider(provider);
@@ -156,7 +191,7 @@ class DietAdvisorService implements IDietAdvisorService {
               ],
               responseFormat: const {'type': 'json_object'},
               temperature: 0.4,
-              maxOutputTokens: 4096,
+              maxOutputTokens: synthesisMaxOutputTokens,
               timeout: const Duration(seconds: 40),
               operation: '${provider.storageValue}_diet_advisor',
             )
@@ -167,9 +202,9 @@ class DietAdvisorService implements IDietAdvisorService {
               contents: [{'role': 'user', 'parts': [{'text': prompt}]}],
               generationConfig: GeminiRestClient.buildGenerationConfig(
                 model: model,
-                thinkingLevel: 'LOW',
+                thinkingLevel: synthesisThinkingLevel,
                 temperature: 1.0,
-                maxOutputTokens: 4096,
+                maxOutputTokens: synthesisMaxOutputTokens,
                 responseMimeType: 'application/json',
                 responseSchema: _insightSchema,
               ),
@@ -180,8 +215,13 @@ class DietAdvisorService implements IDietAdvisorService {
       _responseCache.put<DietPatternInsight>(cacheKey, insight, ttl: AiResponseCache.dietAdvisorTtl);
       return insight;
     } catch (e) {
-      debugPrint('DietAdvisorService: Error analyzing patterns ($e), using deterministic fallback');
-      return DietPatternInsight.fallback(days: days, language: effectiveLanguage);
+      debugPrint('DietAdvisorService: Error analyzing patterns ($e), using deterministic insight');
+      return DietAdvisorDeterministicBuilder.buildLocalInsight(
+        meals: meals,
+        days: days,
+        profile: profile,
+        language: effectiveLanguage,
+      );
     }
   }
 

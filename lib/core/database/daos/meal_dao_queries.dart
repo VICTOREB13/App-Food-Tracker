@@ -2,6 +2,7 @@ import 'package:sqflite/sqflite.dart';
 import 'package:food_tracker/core/database/daos/database_schema.dart';
 import 'package:food_tracker/core/models/daily_macro_aggregate.dart';
 import 'package:food_tracker/features/food_entry/models/meal.dart';
+import 'package:food_tracker/features/food_entry/services/image_quality_analyzer.dart';
 
 /// Read-only analytical and media-path query helpers extracted from [MealDao].
 class MealDaoQueries {
@@ -77,5 +78,55 @@ class MealDaoQueries {
       [startIso, endExclusive],
     );
     return rows.map(DailyMacroAggregate.fromSqliteMap).toList();
+  }
+
+  /// Finds the closest recent meal matching perceptual [dhash] within [maxHamming] bits.
+  /// Queries only indexed non-null `image_dhash` rows (`idx_meals_image_dhash`) — no full scan.
+  static Future<({Meal meal, int distance})?> findSimilarMealByDhash(
+    Database db,
+    String dhash, {
+    int maxHamming = ImageQualityAnalyzer.defaultDuplicateHammingThreshold,
+    int limit = 60,
+    Duration maxAge = const Duration(days: 30),
+  }) async {
+    final normalized = dhash.trim().toLowerCase();
+    if (normalized.length != 16) return null;
+    final cols = await DatabaseSchema.getTableColumns(db, db, 'meals');
+    if (!cols.contains('image_dhash')) return null;
+
+    // Fast exact hit on partial index idx_meals_image_dhash.
+    final exact = await db.query(
+      'meals',
+      where: 'image_dhash = ?',
+      whereArgs: [normalized],
+      orderBy: 'date DESC',
+      limit: 1,
+    );
+    if (exact.isNotEmpty) {
+      return (meal: Meal.fromSqliteMap(exact.first), distance: 0);
+    }
+
+    final cutoff = DateTime.now().subtract(maxAge).toIso8601String();
+    final rows = await db.query(
+      'meals',
+      where: "image_dhash IS NOT NULL AND image_dhash != '' AND date >= ?",
+      whereArgs: [cutoff],
+      orderBy: 'date DESC',
+      limit: limit,
+    );
+    final threshold = maxHamming.clamp(0, ImageQualityAnalyzer.maxDuplicateHammingThreshold);
+    Map<String, Object?>? bestRow;
+    int bestDistance = threshold + 1;
+    for (final row in rows) {
+      final candidate = row['image_dhash']?.toString();
+      final dist = ImageQualityAnalyzer.hammingDistance(normalized, candidate);
+      if (dist <= threshold && dist < bestDistance) {
+        bestDistance = dist;
+        bestRow = row;
+        if (dist == 0) break;
+      }
+    }
+    if (bestRow == null) return null;
+    return (meal: Meal.fromSqliteMap(bestRow), distance: bestDistance);
   }
 }

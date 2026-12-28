@@ -197,4 +197,16 @@ abstract class AppLocalizationsEsMeal extends AppLocalizationsEsDashboard {
   @override String get aiDecisionGateNotice => 'Gate omitido: se usó análisis estándar.';
   @override String get reanalyzeHighDetailAction => 'Alta resolución';
   @override String useUsualPortionChip(String grams) => 'Usar porción habitual ($grams g)';
+  @override String get aiPersonalizedSummaryAction => 'Síntesis personalizada';
+  @override String get aiLocalDiagnosisBadge => 'Local · 0 tokens';
+  @override String get duplicateMealDialogTitle => 'Foto similar encontrada';
+  @override String duplicateMealDialogBody(String dishName, int distance) => 'Se parece a "$dishName" (dif. $distance bits).';
+  @override String get duplicateMealReuseAction => 'Reutilizar análisis (0 tokens)';
+  @override String get duplicateMealReanalyzeAction => 'Analizar de nuevo';
+  @override String duplicateMealReusedSnack(String dishName) => 'Análisis reutilizado: $dishName (0 tokens).';
+  @override String imageQualitySoftWarning(String issues) => 'Aviso de calidad ($issues). Se analizará igual.';
+  @override String get imageQualityLowRes => 'baja resolución';
+  @override String get imageQualityBlurry => 'desenfoque';
+  @override String get imageQualityOverexposed => 'mucha luz';
+  @override String get imageQualityDark => 'poca luz';
 }

@@ -2,8 +2,10 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:food_tracker/core/interfaces/nutrition_label_scanner_service_interface.dart';
 import 'package:food_tracker/features/pantry_inventory/models/pantry_item.dart';
+import 'package:food_tracker/core/services/ai/ai_persistent_cache.dart';
 import 'package:food_tracker/core/services/ai/gemini_resilience_helper.dart';
 import 'package:food_tracker/core/services/ai/gemini_rest_client.dart';
+import 'package:food_tracker/core/services/ai/sha256_util.dart';
 import 'package:food_tracker/core/services/nutrition/ml_kit_service.dart';
 import 'package:food_tracker/core/services/nutrition/nutrition_label_text_parser.dart';
 import 'package:food_tracker/features/food_entry/services/image_processing_service.dart';
@@ -18,6 +20,7 @@ class NutritionLabelScannerService implements INutritionLabelScannerService {
   final SecureStorageService _secureStorage;
   final GeminiRestClient _restClient;
   final MlKitService _mlKitService;
+  final AiPersistentCache _persistentCache;
 
   static NutritionLabelScannerService? _mockInstance;
   static final NutritionLabelScannerService _defaultInstance = NutritionLabelScannerService();
@@ -32,10 +35,12 @@ class NutritionLabelScannerService implements INutritionLabelScannerService {
     SecureStorageService? secureStorageService,
     GeminiRestClient? restClient,
     MlKitService? mlKitService,
+    AiPersistentCache? persistentCache,
   })  : _apiKey = apiKey,
         _secureStorage = secureStorageService ?? SecureStorageService.instance,
         _restClient = restClient ?? GeminiRestClient.instance,
-        _mlKitService = mlKitService ?? MlKitService.instance;
+        _mlKitService = mlKitService ?? MlKitService.instance,
+        _persistentCache = persistentCache ?? AiPersistentCache.instance;
 
   static const String defaultModel = 'gemini-3.8-flash';
   static const String fallbackModel = 'gemini-3.6-flash';
@@ -75,22 +80,29 @@ class NutritionLabelScannerService implements INutritionLabelScannerService {
     },
   };
 
+  Future<PantryItem?> _readCachedItem(String key) async {
+    final json = await _persistentCache.getJson(key);
+    if (json is! Map<String, dynamic>) return null;
+    try { return PantryItem.fromJson(json); } catch (_) { return null; }
+  }
+
   @override
   Future<PantryItem?> scanNutritionLabel({
     required Uint8List imageBytes,
     String? brandHint,
   }) async {
+    final imgCacheKey = AiPersistentCache.buildHashKey('nutrition_label', [
+      defaultModel, 'img', sha256Hex(imageBytes), (brandHint ?? '').trim().toLowerCase(),
+    ]);
+    final imgHit = await _readCachedItem(imgCacheKey);
+    if (imgHit != null) return imgHit;
+
     // Stage 1: On-device bundled ML Kit OCR + pure-Dart Atwater validation.
     final ocrResult = await _mlKitService.ocrFromBytes(imageBytes);
     final ocrText = ocrResult?.text.trim() ?? '';
     if (ocrText.isNotEmpty) {
-      final localParsed = NutritionLabelTextParser.parse(
-        ocrText,
-        brandHint: brandHint,
-      );
-      if (localParsed.isConfident) {
-        return localParsed.item;
-      }
+      final localParsed = NutritionLabelTextParser.parse(ocrText, brandHint: brandHint);
+      if (localParsed.isConfident) return localParsed.item;
     }
 
     final apiKey = _apiKey ?? await _secureStorage.getGeminiApiKey();
@@ -104,52 +116,51 @@ class NutritionLabelScannerService implements INutritionLabelScannerService {
 
     // Stage 2: Text-only LLM fallback (zero image tokens) when OCR text exists.
     if (ocrText.isNotEmpty) {
+      final ocrCacheKey = AiPersistentCache.buildHashKey('nutrition_label', [
+        defaultModel, 'ocr', ocrText.toLowerCase(), (brandHint ?? '').trim().toLowerCase(),
+      ]);
+      final ocrHit = await _readCachedItem(ocrCacheKey);
+      if (ocrHit != null) return ocrHit;
       final textParsed = await _parseOcrTextWithGemini(
-        apiKey: apiKey,
-        ocrText: ocrText,
-        brandNote: brandNote,
-        brandHint: brandHint,
+        apiKey: apiKey, ocrText: ocrText, brandNote: brandNote, brandHint: brandHint,
       );
-      if (textParsed != null) return textParsed;
+      if (textParsed != null) {
+        await _persistentCache.putJson(
+          cacheKey: ocrCacheKey, namespace: 'nutrition_label', value: textParsed.toJson(),
+          modelId: defaultModel, ttl: AiPersistentCache.nutritionLabelTtl,
+        );
+        await _persistentCache.putJson(
+          cacheKey: imgCacheKey, namespace: 'nutrition_label', value: textParsed.toJson(),
+          modelId: defaultModel, ttl: AiPersistentCache.nutritionLabelTtl,
+        );
+        return textParsed;
+      }
     }
 
     // Stage 3: Full vision fallback when ML Kit is unavailable or text parsing failed.
     final compressedBytes = _isCompactJpeg(imageBytes)
         ? imageBytes
         : await ImageProcessingService.instance.compressAndResizeAsync(
-            imageBytes,
-            targetMaxDimension: 768,
-            quality: 85,
+            imageBytes, targetMaxDimension: 768, quality: 85,
           );
-
-    final promptText = '''
-Eres un experto en lectura clínica y análisis OCR de etiquetas nutricionales comerciales (Nutrition Facts / Información Nutricional).
-Analiza detalladamente la tabla nutricional y empaque de la foto.
-Extrae con máxima precisión los valores por porción declarada.
-Calcula o infiere palabras clave de preparaciones habituales derivadas para asociar en la despensa (ej. para Harina PAN: arepa, masa, empanada, bollo).$brandNote
-''';
-
+    final promptText =
+        'Eres un experto en lectura clínica y análisis OCR de etiquetas nutricionales comerciales.\n'
+        'Analiza la tabla nutricional y empaque de la foto. Extrae valores por porción declarada '
+        'e infiere palabras clave habituales para asociar en la despensa.$brandNote';
     final contents = [
-      {
-        'parts': [
-          {'text': promptText},
-          {
-            'inlineData': {
-              'mimeType': 'image/jpeg',
-              'data': base64Encode(compressedBytes),
-            }
-          },
-        ]
-      }
+      {'parts': [{'text': promptText}, {'inlineData': {'mimeType': 'image/jpeg', 'data': base64Encode(compressedBytes)}}]},
     ];
-
-    return _invokeGeminiLabelExtraction(
-      apiKey: apiKey,
-      contents: contents,
-      brandHint: brandHint,
-      mediaResolution: 'MEDIA_RESOLUTION_HIGH',
-      operation: 'nutrition_label_scan',
+    final result = await _invokeGeminiLabelExtraction(
+      apiKey: apiKey, contents: contents, brandHint: brandHint,
+      mediaResolution: 'MEDIA_RESOLUTION_HIGH', operation: 'nutrition_label_scan',
     );
+    if (result != null) {
+      await _persistentCache.putJson(
+        cacheKey: imgCacheKey, namespace: 'nutrition_label', value: result.toJson(),
+        modelId: defaultModel, ttl: AiPersistentCache.nutritionLabelTtl,
+      );
+    }
+    return result;
   }
 
   Future<PantryItem?> _parseOcrTextWithGemini({

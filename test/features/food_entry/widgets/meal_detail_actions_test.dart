@@ -60,6 +60,7 @@ class _FakeVision extends Fake implements IVisionModelProvider {
   String? shape, pantry, language, thinking;
   int? maxTokens;
   bool? lastHighDetail;
+  bool? lastSkipDecisionGate;
   int videoCalls = 0;
   int lastFramesCount = 0;
 
@@ -74,6 +75,7 @@ class _FakeVision extends Fake implements IVisionModelProvider {
     String? dishShape,
     String? pantryContext,
     DecisionGateResult? precomputedDecision,
+    bool skipDecisionGate = false,
     String? thinkingLevel,
     int? maxOutputTokens,
     String language = 'es',
@@ -87,6 +89,7 @@ class _FakeVision extends Fake implements IVisionModelProvider {
     maxTokens = maxOutputTokens;
     this.language = language;
     lastHighDetail = highDetail;
+    lastSkipDecisionGate = skipDecisionGate;
     return MealAnalysisResult(
       dishName: 'Sopa',
       items: [FoodItem(name: 'Caldo', estimatedGrams: 300, calories: 120, protein: 8, carbs: 12, fat: 4)],
@@ -108,6 +111,7 @@ class _FakeVision extends Fake implements IVisionModelProvider {
     String? pantryContext,
     String? overrideModel,
     DecisionGateResult? precomputedDecision,
+    bool skipDecisionGate = false,
     String? thinkingLevel,
     int? maxOutputTokens,
     String language = 'es',
@@ -116,6 +120,7 @@ class _FakeVision extends Fake implements IVisionModelProvider {
     videoCalls++;
     lastFramesCount = frameBytesList.length;
     this.language = language;
+    lastSkipDecisionGate = skipDecisionGate;
     return MealAnalysisResult(
       dishName: 'Sopa 3D',
       items: [FoodItem(name: 'Caldo', estimatedGrams: 300, calories: 120, protein: 8, carbs: 12, fat: 4)],
@@ -240,6 +245,7 @@ void main() {
       expect(vision.maxTokens, equals(4096));
       expect(vision.language, equals('en'));
       expect(vision.lastHighDetail, isFalse);
+      expect(vision.lastSkipDecisionGate, isTrue);
     });
 
     testWidgets('forwards highDetail: true when requested', (tester) async {
@@ -312,6 +318,7 @@ void main() {
       expect(result?.dishName, equals('Sopa 3D'));
       expect(vision.videoCalls, equals(1));
       expect(vision.lastFramesCount, equals(2));
+      expect(vision.lastSkipDecisionGate, isTrue);
     });
 
     testWidgets('shows active non-Gemini provider name when API key is missing', (tester) async {
