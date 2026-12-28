@@ -13,7 +13,10 @@ class OpenFoodFactsService {
 
   final http.Client _client;
 
-  static const String _fieldsParam =
+  static const String _productFieldsParam =
+      'fields=product_name_es,product_name,generic_name_es,generic_name,'
+      'brands,categories,nutriments';
+  static const String _searchFieldsParam =
       'fields=code,product_name_es,product_name,generic_name_es,generic_name,'
       'brands,categories,nutriments';
 
@@ -89,7 +92,7 @@ class OpenFoodFactsService {
     if (sanitizedBarcode.isEmpty) return null;
 
     final uri = Uri.parse(
-      'https://world.openfoodfacts.org/api/v2/product/$sanitizedBarcode.json?$_fieldsParam',
+      'https://world.openfoodfacts.org/api/v2/product/$sanitizedBarcode.json?$_productFieldsParam',
     );
 
     try {
@@ -126,7 +129,7 @@ class OpenFoodFactsService {
     if (sanitizedQuery.isEmpty) return const [];
 
     final uri = Uri.parse(
-      'https://world.openfoodfacts.org/cgi/search.pl?search_terms=${Uri.encodeComponent(sanitizedQuery)}&search_simple=1&action=process&json=1&page_size=$pageSize&$_fieldsParam',
+      'https://world.openfoodfacts.org/cgi/search.pl?search_terms=${Uri.encodeComponent(sanitizedQuery)}&search_simple=1&action=process&json=1&page_size=$pageSize&$_searchFieldsParam',
     );
 
     try {

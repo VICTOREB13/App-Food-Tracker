@@ -60,8 +60,9 @@ void main() {
       expect(indexNames, contains('idx_meals_date'));
       expect(indexNames, contains('idx_meals_date_key'));
       expect(indexNames, contains('idx_meals_meal_type'));
-      expect(indexNames, contains('idx_meals_date_type'));
+      expect(indexNames, isNot(contains('idx_meals_date_type')));
       expect(indexNames, contains('idx_meals_image_path'));
+      expect(indexNames, contains('idx_meals_image_dhash'));
       expect(indexNames, contains('idx_meal_images_meal_order'));
       expect(indexNames, contains('idx_pantry_name'));
       expect(indexNames, contains('idx_pantry_brand'));

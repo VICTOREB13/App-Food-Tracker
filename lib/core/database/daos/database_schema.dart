@@ -286,7 +286,7 @@ class DatabaseSchema {
           await createAnalysisQueueTable(db);
         }
       }
-      if (oldVersion < 8) {
+      if (oldVersion < 8 && newVersion >= 8) {
         await DatabaseSchemaV8.applyV8Upgrade(db);
       }
     } finally {
