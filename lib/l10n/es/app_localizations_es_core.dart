@@ -206,4 +206,6 @@ abstract class AppLocalizationsEsCore extends AppLocalizations {
   @override String get wavelogsTranscriptHint => 'Ej. 2 huevos, 1 tostada y café';
   @override String get mealAnalysisQuotaTitle => 'Cuota de tokens agotada';
   @override String get mealAnalysisQuotaFallback => 'Te has quedado sin cuota o tokens disponibles. Revisa tu plan o clave en Ajustes.';
+  @override String get scanBarcodeWithCamera => 'Escanear con cámara';
+  @override String get wavelogsLocalParsedNotice => 'Guardado local (sin IA)';
 }

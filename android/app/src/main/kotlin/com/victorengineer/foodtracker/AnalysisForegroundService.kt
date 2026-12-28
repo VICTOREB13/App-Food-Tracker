@@ -51,6 +51,7 @@ class AnalysisForegroundService : Service() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var wakeLock: PowerManager.WakeLock? = null
     private var wifiLock: WifiManager.WifiLock? = null
+    private var cachedContentIntent: PendingIntent? = null
     private val timeoutRunnable = Runnable { stopAndRelease() }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -150,16 +151,21 @@ class AnalysisForegroundService : Service() {
         manager.createNotificationChannel(channel)
     }
 
-    private fun buildNotification(title: String, text: String): Notification {
-        val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
+    private fun getOrCreateContentIntent(): PendingIntent? {
+        cachedContentIntent?.let { return it }
+        val launchIntent = packageManager.getLaunchIntentForPackage(packageName) ?: return null
         val pendingFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         } else {
             PendingIntent.FLAG_UPDATE_CURRENT
         }
-        val contentIntent = launchIntent?.let {
-            PendingIntent.getActivity(this, 0, it, pendingFlags)
+        return PendingIntent.getActivity(this, 0, launchIntent, pendingFlags).also {
+            cachedContentIntent = it
         }
+    }
+
+    private fun buildNotification(title: String, text: String): Notification {
+        val contentIntent = getOrCreateContentIntent()
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
@@ -203,12 +209,7 @@ class AnalysisForegroundService : Service() {
             if (wifiLock?.isHeld == true) return
             val wifiManager = applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
                 ?: return
-            val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                WifiManager.WIFI_MODE_FULL_LOW_LATENCY
-            } else {
-                WifiManager.WIFI_MODE_FULL_HIGH_PERF
-            }
-            val lock = wifiManager.createWifiLock(mode, WIFI_LOCK_TAG)
+            val lock = wifiManager.createWifiLock(WifiManager.WIFI_MODE_FULL, WIFI_LOCK_TAG)
                 .apply { setReferenceCounted(false) }
             lock.acquire()
             wifiLock = lock

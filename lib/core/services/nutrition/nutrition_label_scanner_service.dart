@@ -4,14 +4,20 @@ import 'package:food_tracker/core/interfaces/nutrition_label_scanner_service_int
 import 'package:food_tracker/features/pantry_inventory/models/pantry_item.dart';
 import 'package:food_tracker/core/services/ai/gemini_resilience_helper.dart';
 import 'package:food_tracker/core/services/ai/gemini_rest_client.dart';
+import 'package:food_tracker/core/services/nutrition/ml_kit_service.dart';
+import 'package:food_tracker/core/services/nutrition/nutrition_label_text_parser.dart';
 import 'package:food_tracker/features/food_entry/services/image_processing_service.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
 
-/// Service specialized in OCR parsing of commercial Nutrition Facts labels using Gemini Vision.
+/// Service specialized in OCR parsing of commercial Nutrition Facts labels.
+/// Stage 1 uses bundled on-device ML Kit OCR + local regex/Atwater validation.
+/// Stage 2 falls back to text-only Gemini parsing (zero image tokens).
+/// Stage 3 falls back to Gemini Vision only when ML Kit yields no usable text.
 class NutritionLabelScannerService implements INutritionLabelScannerService {
   final String? _apiKey;
   final SecureStorageService _secureStorage;
   final GeminiRestClient _restClient;
+  final MlKitService _mlKitService;
 
   static NutritionLabelScannerService? _mockInstance;
   static final NutritionLabelScannerService _defaultInstance = NutritionLabelScannerService();
@@ -25,9 +31,11 @@ class NutritionLabelScannerService implements INutritionLabelScannerService {
     String? apiKey,
     SecureStorageService? secureStorageService,
     GeminiRestClient? restClient,
+    MlKitService? mlKitService,
   })  : _apiKey = apiKey,
         _secureStorage = secureStorageService ?? SecureStorageService.instance,
-        _restClient = restClient ?? GeminiRestClient.instance;
+        _restClient = restClient ?? GeminiRestClient.instance,
+        _mlKitService = mlKitService ?? MlKitService.instance;
 
   static const String defaultModel = 'gemini-3.8-flash';
   static const String fallbackModel = 'gemini-3.6-flash';
@@ -72,11 +80,40 @@ class NutritionLabelScannerService implements INutritionLabelScannerService {
     required Uint8List imageBytes,
     String? brandHint,
   }) async {
+    // Stage 1: On-device bundled ML Kit OCR + pure-Dart Atwater validation.
+    final ocrResult = await _mlKitService.ocrFromBytes(imageBytes);
+    final ocrText = ocrResult?.text.trim() ?? '';
+    if (ocrText.isNotEmpty) {
+      final localParsed = NutritionLabelTextParser.parse(
+        ocrText,
+        brandHint: brandHint,
+      );
+      if (localParsed.isConfident) {
+        return localParsed.item;
+      }
+    }
+
     final apiKey = _apiKey ?? await _secureStorage.getGeminiApiKey();
     if (apiKey == null || apiKey.trim().isEmpty) {
       throw Exception('Configura tu API Key de Gemini en Ajustes para escanear etiquetas.');
     }
 
+    final brandNote = (brandHint != null && brandHint.trim().isNotEmpty)
+        ? '\nPista de marca proporcionada por el usuario: "${brandHint.trim()}". Úsala para identificar el producto con precisión.'
+        : '';
+
+    // Stage 2: Text-only LLM fallback (zero image tokens) when OCR text exists.
+    if (ocrText.isNotEmpty) {
+      final textParsed = await _parseOcrTextWithGemini(
+        apiKey: apiKey,
+        ocrText: ocrText,
+        brandNote: brandNote,
+        brandHint: brandHint,
+      );
+      if (textParsed != null) return textParsed;
+    }
+
+    // Stage 3: Full vision fallback when ML Kit is unavailable or text parsing failed.
     final compressedBytes = _isCompactJpeg(imageBytes)
         ? imageBytes
         : await ImageProcessingService.instance.compressAndResizeAsync(
@@ -84,10 +121,6 @@ class NutritionLabelScannerService implements INutritionLabelScannerService {
             targetMaxDimension: 768,
             quality: 85,
           );
-
-    final brandNote = (brandHint != null && brandHint.trim().isNotEmpty)
-        ? '\nPista de marca proporcionada por el usuario: "${brandHint.trim()}". Úsala para identificar el producto con precisión.'
-        : '';
 
     final promptText = '''
 Eres un experto en lectura clínica y análisis OCR de etiquetas nutricionales comerciales (Nutrition Facts / Información Nutricional).
@@ -110,6 +143,50 @@ Calcula o infiere palabras clave de preparaciones habituales derivadas para asoc
       }
     ];
 
+    return _invokeGeminiLabelExtraction(
+      apiKey: apiKey,
+      contents: contents,
+      brandHint: brandHint,
+      mediaResolution: 'MEDIA_RESOLUTION_HIGH',
+      operation: 'nutrition_label_scan',
+    );
+  }
+
+  Future<PantryItem?> _parseOcrTextWithGemini({
+    required String apiKey,
+    required String ocrText,
+    required String brandNote,
+    String? brandHint,
+  }) async {
+    try {
+      final contents = [
+        {
+          'parts': [
+            {
+              'text': 'Extrae la información nutricional por porción desde este texto OCR de etiqueta comercial.$brandNote\n\nTEXTO OCR:\n$ocrText',
+            }
+          ]
+        }
+      ];
+      return await _invokeGeminiLabelExtraction(
+        apiKey: apiKey,
+        contents: contents,
+        brandHint: brandHint,
+        operation: 'nutrition_label_ocr_text_fallback',
+      );
+    } catch (e) {
+      debugPrint('NutritionLabelScannerService: text-only fallback failed: $e');
+      return null;
+    }
+  }
+
+  Future<PantryItem?> _invokeGeminiLabelExtraction({
+    required String apiKey,
+    required List<Map<String, dynamic>> contents,
+    String? brandHint,
+    String? mediaResolution,
+    required String operation,
+  }) {
     final systemInstruction = {
       'parts': [
         {
@@ -118,7 +195,7 @@ Calcula o infiere palabras clave de preparaciones habituales derivadas para asoc
       ]
     };
 
-    return await GeminiResilienceHelper.executeWithRetry<PantryItem?>(
+    return GeminiResilienceHelper.executeWithRetry<PantryItem?>(
       primaryModel: defaultModel,
       secondaryModel: fallbackModel,
       action: (attempt, currentModel) async {
@@ -128,7 +205,7 @@ Calcula o infiere palabras clave de preparaciones habituales derivadas para asoc
           temperature: 1.0,
           responseMimeType: 'application/json',
           responseSchema: _labelSchema,
-          mediaResolution: 'MEDIA_RESOLUTION_HIGH',
+          mediaResolution: mediaResolution,
         );
 
         final text = await _restClient.generateContent(
@@ -138,13 +215,10 @@ Calcula o infiere palabras clave de preparaciones habituales derivadas para asoc
           systemInstruction: systemInstruction,
           generationConfig: generationConfig,
           timeout: const Duration(seconds: 30),
-          operation: 'nutrition_label_scan',
+          operation: operation,
         );
 
-        if (text.trim().isEmpty) {
-          return null;
-        }
-
+        if (text.trim().isEmpty) return null;
         return parsePantryItemJson(text, brandHint: brandHint);
       },
     );

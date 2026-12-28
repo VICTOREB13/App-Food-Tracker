@@ -1,19 +1,25 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:food_tracker/core/services/nutrition/ml_kit_service.dart';
 import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/features/pantry_inventory/models/pantry_item.dart';
 import 'package:food_tracker/features/food_entry/services/barcode_lookup_service.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 
-Future<PantryItem?> showBarcodeScannerDialog(BuildContext context) {
+Future<PantryItem?> showBarcodeScannerDialog(
+  BuildContext context, {
+  MlKitService? mlKitService,
+}) {
   return showDialog<PantryItem>(
     context: context,
-    builder: (dialogContext) => const _BarcodeScannerDialog(),
+    builder: (dialogContext) => _BarcodeScannerDialog(mlKitService: mlKitService),
   );
 }
 
 class _BarcodeScannerDialog extends StatefulWidget {
-  const _BarcodeScannerDialog();
+  final MlKitService? mlKitService;
+
+  const _BarcodeScannerDialog({this.mlKitService});
 
   @override
   State<_BarcodeScannerDialog> createState() => _BarcodeScannerDialogState();
@@ -23,6 +29,16 @@ class _BarcodeScannerDialogState extends State<_BarcodeScannerDialog> {
   final TextEditingController _codeController = TextEditingController();
   bool _isLoading = false;
   String? _errorMessage;
+
+  MlKitService get _mlKit => widget.mlKitService ?? MlKitService.instance;
+
+  Future<void> _scanWithCamera() async {
+    if (_isLoading) return;
+    final code = await _mlKit.scanBarcodeFromCamera();
+    if (!mounted || code == null || code.trim().isEmpty) return;
+    _codeController.text = code;
+    await _searchBarcode(code);
+  }
 
   @override
   void dispose() {
@@ -105,6 +121,21 @@ class _BarcodeScannerDialogState extends State<_BarcodeScannerDialog> {
               ),
             ),
             onSubmitted: _searchBarcode,
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              key: const Key('barcode_camera_scan_button'),
+              onPressed: _isLoading ? null : _scanWithCamera,
+              icon: const Icon(Icons.photo_camera_outlined, size: 18),
+              label: Text(
+                l10n.scanBarcodeWithCamera,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.body(fontWeight: FontWeight.w600),
+              ),
+            ),
           ),
           if (_isLoading) ...[
             const SizedBox(height: 16),

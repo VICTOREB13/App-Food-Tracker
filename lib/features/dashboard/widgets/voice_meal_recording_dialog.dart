@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:food_tracker/core/services/ai/gemini_vision_service.dart';
+import 'package:food_tracker/features/dashboard/services/speech_recognition_service.dart';
 import 'package:food_tracker/features/dashboard/services/voice_audio_recorder_service.dart';
 import 'package:food_tracker/features/dashboard/widgets/voice/wavelogs_bottom_sheet.dart';
 
@@ -12,12 +13,14 @@ Future<void> showVoiceMealRecordingDialog(
   GeminiVisionService? visionService,
   VoiceVisionFactory? visionFactory,
   IVoiceAudioRecorder? recorder,
+  ISpeechRecognitionService? speechService,
 }) {
   return showWavelogsBottomSheet(
     context,
     visionService: visionService,
     visionFactory: visionFactory,
     recorder: recorder,
+    speechService: speechService,
   );
 }
 
@@ -26,12 +29,14 @@ class VoiceMealRecordingDialog extends StatelessWidget {
   final GeminiVisionService? visionService;
   final VoiceVisionFactory? visionFactory;
   final IVoiceAudioRecorder? recorder;
+  final ISpeechRecognitionService? speechService;
 
   const VoiceMealRecordingDialog({
     super.key,
     this.visionService,
     this.visionFactory,
     this.recorder,
+    this.speechService,
   });
 
   @override
@@ -40,6 +45,7 @@ class VoiceMealRecordingDialog extends StatelessWidget {
       visionService: visionService,
       visionFactory: visionFactory,
       recorder: recorder,
+      speechService: speechService,
     );
   }
 }
