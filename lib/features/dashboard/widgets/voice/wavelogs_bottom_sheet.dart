@@ -4,9 +4,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:food_tracker/core/services/ai/gemini_vision_service.dart';
 import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
+import 'package:food_tracker/features/dashboard/services/speech_recognition_service.dart';
 import 'package:food_tracker/features/dashboard/services/voice_audio_recorder_service.dart';
+import 'package:food_tracker/features/dashboard/widgets/voice/local_speech_meal_saver.dart';
 import 'package:food_tracker/features/dashboard/widgets/voice/voice_meal_analyzer.dart';
 import 'package:food_tracker/features/dashboard/widgets/voice/wavelogs_sheet_sections.dart';
+import 'package:food_tracker/features/dashboard/widgets/voice/wavelogs_voice_session.dart';
 import 'package:food_tracker/features/food_entry/food_entry.dart';
 import 'package:food_tracker/features/food_entry/services/image_processing_service.dart';
 import 'package:food_tracker/features/settings_profile/settings_profile.controller.dart';
@@ -19,6 +22,7 @@ Future<void> showWavelogsBottomSheet(
   GeminiVisionService? visionService,
   VoiceVisionFactory? visionFactory,
   IVoiceAudioRecorder? recorder,
+  ISpeechRecognitionService? speechService,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -31,6 +35,7 @@ Future<void> showWavelogsBottomSheet(
       visionService: visionService,
       visionFactory: visionFactory,
       recorder: recorder,
+      speechService: speechService,
     ),
   );
 }
@@ -39,12 +44,14 @@ class WavelogsBottomSheet extends StatefulWidget {
   final GeminiVisionService? visionService;
   final VoiceVisionFactory? visionFactory;
   final IVoiceAudioRecorder? recorder;
+  final ISpeechRecognitionService? speechService;
 
   const WavelogsBottomSheet({
     super.key,
     this.visionService,
     this.visionFactory,
     this.recorder,
+    this.speechService,
   });
 
   @override
@@ -55,7 +62,7 @@ class _WavelogsBottomSheetState extends State<WavelogsBottomSheet> {
   static const int _barCount = 28;
 
   final TextEditingController _textCtrl = TextEditingController();
-  late final IVoiceAudioRecorder _recorder;
+  late final WavelogsVoiceSession _session;
   StreamSubscription<double>? _amplitudeSub;
   StreamSubscription<Duration>? _elapsedSub;
   late String _selectedMealType;
@@ -68,22 +75,35 @@ class _WavelogsBottomSheetState extends State<WavelogsBottomSheet> {
   @override
   void initState() {
     super.initState();
-    _recorder = widget.recorder ?? PlatformChannelVoiceRecorder();
+    final recorder = widget.recorder ?? PlatformChannelVoiceRecorder();
+    final speechService = widget.speechService ?? SpeechRecognitionService();
+    _session = WavelogsVoiceSession(
+      recorder: recorder,
+      speechService: speechService,
+      preferSpeechToText: widget.recorder == null,
+    );
+    _session.attachTranscriptListener(_applyTranscript);
     _selectedMealType = ImageProcessingService.inferMealTypeByTime(
       MealController.instance.selectedDate,
     );
-    _isRecording = _recorder.isRecording;
-    _amplitudeSub = _recorder.amplitudeStream.listen(_onAmplitude);
-    _elapsedSub = _recorder.elapsedStream.listen(_onElapsed);
+    _isRecording = _session.isActive;
+    _amplitudeSub = recorder.amplitudeStream.listen(_onAmplitude);
+    _elapsedSub = recorder.elapsedStream.listen(_onElapsed);
   }
 
   @override
   void dispose() {
     _amplitudeSub?.cancel();
     _elapsedSub?.cancel();
-    _recorder.dispose();
+    _session.dispose();
     _textCtrl.dispose();
     super.dispose();
+  }
+
+  void _applyTranscript(String text) {
+    if (!mounted) return;
+    _textCtrl.text = text;
+    _textCtrl.selection = TextSelection.collapsed(offset: text.length);
   }
 
   void _onAmplitude(double sample) {
@@ -104,45 +124,69 @@ class _WavelogsBottomSheetState extends State<WavelogsBottomSheet> {
     return '$mins:$secs';
   }
 
+  String _currentLanguage() =>
+      SettingsProfileController.instance.currentLocale?.languageCode ??
+      Localizations.maybeLocaleOf(context)?.languageCode ??
+      'es';
+
   Future<void> _toggleRecording() async {
     if (_isProcessing) return;
-    if (_recorder.isRecording) {
-      final bytes = await _recorder.stop();
+    if (_session.isActive) {
+      final bytes = await _session.stop();
       if (mounted) {
         setState(() {
-          _isRecording = _recorder.isRecording;
+          _isRecording = _session.isActive;
           _recordedAudioBytes = (bytes != null && bytes.isNotEmpty) ? bytes : null;
         });
       }
       return;
     }
     _recordedAudioBytes = null;
-    final started = await _recorder.start();
-    if (mounted) setState(() => _isRecording = started && _recorder.isRecording);
+    final started = await _session.start(
+      language: _currentLanguage(),
+      onFinalTranscript: _applyTranscript,
+      onStateChanged: () {
+        if (mounted) setState(() => _isRecording = _session.isActive);
+      },
+    );
+    if (mounted) setState(() => _isRecording = started && _session.isActive);
+  }
+
+  void _showSnack(String message, Color color) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), backgroundColor: color),
+    );
   }
 
   Future<void> _processAudioOrText() async {
-    if (_recorder.isRecording) {
-      final bytes = await _recorder.stop();
+    if (_session.isActive) {
+      final bytes = await _session.stop();
       if (bytes != null && bytes.isNotEmpty) _recordedAudioBytes = bytes;
-      if (mounted) setState(() => _isRecording = _recorder.isRecording);
+      if (mounted) setState(() => _isRecording = _session.isActive);
     }
     final text = _textCtrl.text.trim();
     final audioBytes = _recordedAudioBytes;
     final hasAudio = audioBytes != null && audioBytes.isNotEmpty;
     if ((text.isEmpty && !hasAudio) || !mounted) return;
-
     final l10n = AppLocalizations.of(context);
-    final effectiveLanguage =
-        SettingsProfileController.instance.currentLocale?.languageCode ??
-            Localizations.maybeLocaleOf(context)?.languageCode ??
-            'es';
     setState(() => _isProcessing = true);
     try {
+      if (!hasAudio && text.isNotEmpty) {
+        final localMeal = await LocalSpeechMealSaver.tryParseAndSave(
+          transcript: text,
+          mealType: _selectedMealType,
+          voiceDictationLabel: l10n.voiceDictation,
+        );
+        if (localMeal != null && mounted) {
+          Navigator.of(context).pop();
+          _showSnack('${l10n.wavelogsLocalParsedNotice}: ${localMeal.name}', AppColors.success);
+          return;
+        }
+      }
       final meal = await VoiceMealAnalyzer.analyzeAndSave(
         text: text,
         mealType: _selectedMealType,
-        effectiveLanguage: effectiveLanguage,
+        effectiveLanguage: _currentLanguage(),
         voiceDictationLabel: l10n.voiceDictation,
         missingApiKeyMessage: l10n.voiceApiKeyMissingError,
         audioBytes: audioBytes,
@@ -153,22 +197,12 @@ class _WavelogsBottomSheetState extends State<WavelogsBottomSheet> {
       _recordedAudioBytes = null;
       if (mounted) {
         Navigator.of(context).pop();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(l10n.voiceMealAddedSuccess(meal.name)),
-            backgroundColor: AppColors.success,
-          ),
-        );
+        _showSnack(l10n.voiceMealAddedSuccess(meal.name), AppColors.success);
       }
     } catch (e) {
       if (mounted) {
         setState(() => _isProcessing = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(l10n.genericError('$e')),
-            backgroundColor: AppColors.primary,
-          ),
-        );
+        _showSnack(l10n.genericError('$e'), AppColors.primary);
       }
     }
   }
@@ -184,19 +218,14 @@ class _WavelogsBottomSheetState extends State<WavelogsBottomSheet> {
       child: Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
         child: ConstrainedBox(
-          constraints:
-              BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.92),
+          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.92),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                WavelogsSheetHeader(
-                  title: l10n.wavelogsTitle,
-                  closeTooltip: l10n.closeButton,
-                  onClose: () => Navigator.of(context).pop(),
-                ),
+                WavelogsSheetHeader(title: l10n.wavelogsTitle, closeTooltip: l10n.closeButton, onClose: () => Navigator.of(context).pop()),
                 const SizedBox(height: 8),
                 Flexible(
                   child: SingleChildScrollView(
@@ -209,7 +238,7 @@ class _WavelogsBottomSheetState extends State<WavelogsBottomSheet> {
                           elapsedLabel: _formatElapsed(_elapsed),
                           isRecording: _isRecording,
                           samples: List<double>.of(_samples),
-                          fallbackNotice: _recorder.supportsNativeCapture
+                          fallbackNotice: (_session.recorder.supportsNativeCapture || _session.isListeningStt)
                               ? null
                               : l10n.wavelogsDictationFallbackNotice,
                         ),
@@ -217,42 +246,28 @@ class _WavelogsBottomSheetState extends State<WavelogsBottomSheet> {
                         WavelogsRecordButton(
                           isRecording: _isRecording,
                           isProcessing: _isProcessing,
-                          label: _isRecording
-                              ? l10n.wavelogsStopAction
-                              : l10n.wavelogsStartAction,
+                          label: _isRecording ? l10n.wavelogsStopAction : l10n.wavelogsStartAction,
                           onPressed: _toggleRecording,
                         ),
                         const SizedBox(height: 10),
                         Wrap(
                           spacing: 6,
                           runSpacing: 6,
-                          children: Meal.validMealTypes.map((type) {
-                            return ChoiceChip(
-                              label: Text(
-                                type.toLocalizedMealType(context),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              selected: _selectedMealType == type,
-                              onSelected: _isProcessing
-                                  ? null
-                                  : (_) => setState(() => _selectedMealType = type),
-                            );
-                          }).toList(),
+                          children: Meal.validMealTypes
+                              .map((type) => ChoiceChip(
+                                    label: Text(type.toLocalizedMealType(context), maxLines: 1, overflow: TextOverflow.ellipsis),
+                                    selected: _selectedMealType == type,
+                                    onSelected: _isProcessing ? null : (_) => setState(() => _selectedMealType = type),
+                                  ))
+                              .toList(),
                         ),
                         const SizedBox(height: 10),
                         TextField(
                           controller: _textCtrl,
                           maxLines: 3,
                           minLines: 2,
-                          style: AppTypography.body(
-                            fontSize: 13,
-                            color: AppColors.textPrimary(context),
-                          ),
-                          decoration: InputDecoration(
-                            hintText: l10n.wavelogsTranscriptHint,
-                            contentPadding: const EdgeInsets.all(12),
-                          ),
+                          style: AppTypography.body(fontSize: 13, color: AppColors.textPrimary(context)),
+                          decoration: InputDecoration(hintText: l10n.wavelogsTranscriptHint, contentPadding: const EdgeInsets.all(12)),
                         ),
                       ],
                     ),

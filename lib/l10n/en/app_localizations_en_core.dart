@@ -206,4 +206,6 @@ abstract class AppLocalizationsEnCore extends AppLocalizations {
   @override String get wavelogsTranscriptHint => 'E.g. 2 eggs, 1 toast and coffee';
   @override String get mealAnalysisQuotaTitle => 'Token quota exhausted';
   @override String get mealAnalysisQuotaFallback => 'You have run out of quota or available tokens. Check your plan or key in Settings.';
+  @override String get scanBarcodeWithCamera => 'Scan with camera';
+  @override String get wavelogsLocalParsedNotice => 'Saved locally (no AI)';
 }
