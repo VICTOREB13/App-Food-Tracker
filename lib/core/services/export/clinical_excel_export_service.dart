@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:isolate';
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 import 'package:path/path.dart' as p;
@@ -166,9 +167,19 @@ class ClinicalExcelExportService implements IClinicalExcelExportService {
   }) async {
     final start = DateTime(startDate.year, startDate.month, startDate.day, 0, 0, 0);
     final end = DateTime(endDate.year, endDate.month, endDate.day, 23, 59, 59);
-    final meals = await _db.getMealsByRange(start, end);
-    return generateClinicalCsv(meals: meals);
+    final db = _db;
+    final meals = db is DatabaseService
+        ? await db.getMealsForExport(start, end, includeImages: false)
+        : await db.getMealsByRange(start, end);
+    final mealMaps = meals.map((m) => m.toSqliteMap()).toList(growable: false);
+    return Isolate.run(() {
+      final restored = mealMaps.map(Meal.fromSqliteMap).toList(growable: false);
+      return ClinicalExcelExportService._buildCsvSync(restored);
+    });
   }
+
+  static String _buildCsvSync(List<Meal> meals) =>
+      ClinicalExcelExportService().generateClinicalCsv(meals: meals);
 
   @override
   Future<File> exportClinicalCsvFile({

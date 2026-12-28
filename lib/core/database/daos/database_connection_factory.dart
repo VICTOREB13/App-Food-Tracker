@@ -51,7 +51,7 @@ class DatabaseConnectionFactory {
 
     return await openDatabase(
       dbPath,
-      version: 7,
+      version: 8,
       onConfigure: configurePragmas,
       onCreate: (db, version) => DatabaseSchema.createAllTables(db),
       onUpgrade: DatabaseSchema.onUpgrade,
@@ -81,6 +81,18 @@ class DatabaseConnectionFactory {
       await db.execute('PRAGMA foreign_keys = ON;');
     } catch (e) {
       debugPrint('Warning: Failed to set PRAGMA foreign_keys: $e');
+    }
+
+    try {
+      await db.execute('PRAGMA temp_store = MEMORY;');
+    } catch (e) {
+      debugPrint('Warning: Failed to set PRAGMA temp_store: $e');
+    }
+
+    try {
+      await db.execute('PRAGMA cache_size = -8000;');
+    } catch (e) {
+      debugPrint('Warning: Failed to set PRAGMA cache_size: $e');
     }
   }
 }

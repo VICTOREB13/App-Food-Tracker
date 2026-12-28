@@ -1,5 +1,6 @@
 import 'package:sqflite/sqflite.dart';
 import 'package:food_tracker/core/database/daos/database_schema.dart';
+import 'package:food_tracker/core/database/daos/meal_dao_queries.dart';
 import 'package:food_tracker/core/errors/failures.dart';
 import 'package:food_tracker/core/errors/result.dart';
 import 'package:food_tracker/core/interfaces/daos_interfaces.dart';
@@ -46,20 +47,21 @@ class MealDao implements IMealDao {
       final itemColumns = await DatabaseSchema.getTableColumns(db, txn, 'meal_items');
       if (itemColumns.isNotEmpty) {
         await txn.delete('meal_items', where: 'meal_id = ?', whereArgs: [meal.id]);
-        for (final item in meal.items) {
-          final itemMap = <String, dynamic>{
-            'id': item.id,
-            'meal_id': meal.id,
-            'name': item.name,
-            'calories': item.calories,
-            'protein': item.protein,
-            'carbs': item.carbs,
-            'fat': item.fat,
-            if (itemColumns.contains('fiber')) 'fiber': item.fiber,
-            if (itemColumns.contains('sodium')) 'sodium': item.sodium,
-            if (itemColumns.contains('sugar')) 'sugar': item.sugar,
-          };
-          await txn.insert('meal_items', itemMap, conflictAlgorithm: ConflictAlgorithm.replace);
+        if (meal.items.isNotEmpty) {
+          final batch = txn.batch();
+          for (final item in meal.items) {
+            final itemMap = <String, dynamic>{
+              'id': item.id, 'meal_id': meal.id, 'name': item.name,
+              if (itemColumns.contains('estimated_grams')) 'estimated_grams': item.estimatedGrams,
+              'calories': item.calories, 'protein': item.protein,
+              'carbs': item.carbs, 'fat': item.fat,
+              if (itemColumns.contains('fiber')) 'fiber': item.fiber,
+              if (itemColumns.contains('sodium')) 'sodium': item.sodium,
+              if (itemColumns.contains('sugar')) 'sugar': item.sugar,
+            };
+            batch.insert('meal_items', itemMap, conflictAlgorithm: ConflictAlgorithm.replace);
+          }
+          await batch.commit(noResult: true);
         }
       }
 
@@ -160,18 +162,23 @@ class MealDao implements IMealDao {
   }
 
   @override
-  Future<List<Meal>> getMealsByRange(DateTime start, DateTime end) async {
+  Future<List<Meal>> getMealsByRange(DateTime start, DateTime end) =>
+      getMealsForExport(start, end, includeImages: true);
+
+  /// Queries meals across inclusive days [start]..[end], optionally skipping image hydration.
+  Future<List<Meal>> getMealsForExport(
+    DateTime start,
+    DateTime end, {
+    bool includeImages = false,
+  }) async {
     final db = await _getDatabase();
-    final startIso = DateTime(start.year, start.month, start.day).toIso8601String();
-    final endExclusive = DateTime(end.year, end.month, end.day + 1).toIso8601String();
-    final results = await db.query(
-      'meals',
-      where: 'date >= ? AND date < ?',
-      whereArgs: [startIso, endExclusive],
-      orderBy: 'date ASC',
-    );
-    return _hydrateExtraImages(db, results.map(Meal.fromSqliteMap).toList());
+    final meals = await MealDaoQueries.getMealsForRange(db, start, end, includeImages: includeImages);
+    return includeImages ? _hydrateExtraImages(db, meals) : meals;
   }
+
+  /// Queries only persisted image paths across `meals` and `meal_images`.
+  Future<Set<String>> getReferencedImagePaths() async =>
+      MealDaoQueries.getReferencedImagePaths(await _getDatabase());
 
   @override
   Future<Meal?> getMealByImagePath(String imagePath) async {
@@ -196,7 +203,12 @@ class MealDao implements IMealDao {
     final db = await _getDatabase();
     final mealColumns = await DatabaseSchema.getTableColumns(db, db, 'meals');
     final sql = mealColumns.contains('date_key')
-        ? "SELECT DISTINCT COALESCE(NULLIF(date_key, ''), substr(date, 1, 10)) AS meal_date FROM meals ORDER BY meal_date DESC"
+        ? '''SELECT DISTINCT date_key AS meal_date FROM meals
+             WHERE date_key IS NOT NULL AND date_key != ''
+             UNION
+             SELECT DISTINCT substr(date, 1, 10) AS meal_date FROM meals
+             WHERE date_key IS NULL OR date_key = ''
+             ORDER BY meal_date DESC'''
         : 'SELECT DISTINCT substr(date, 1, 10) AS meal_date FROM meals ORDER BY meal_date DESC';
     final results = await db.rawQuery(sql);
     return results.map((r) => r['meal_date'] as String?).whereType<String>().toList();
@@ -232,25 +244,8 @@ class MealDao implements IMealDao {
   }
 
   /// Aggregates daily macro/micro totals in SQL across inclusive calendar days [start]..[end].
-  Future<List<DailyMacroAggregate>> getDailyMacroAggregates(DateTime start, DateTime end) async {
-    final db = await _getDatabase();
-    final cols = await DatabaseSchema.getTableColumns(db, db, 'meals');
-    final dateKeyExpr = cols.contains('date_key') ? "COALESCE(NULLIF(date_key, ''), substr(date, 1, 10))" : 'substr(date, 1, 10)';
-    final fiberExpr = cols.contains('fiber') ? 'COALESCE(SUM(fiber), 0.0)' : '0.0';
-    final sodiumExpr = cols.contains('sodium') ? 'COALESCE(SUM(sodium), 0.0)' : '0.0';
-    final sugarExpr = cols.contains('sugar') ? 'COALESCE(SUM(sugar), 0.0)' : '0.0';
-    final startIso = DateTime(start.year, start.month, start.day).toIso8601String();
-    final endExclusive = DateTime(end.year, end.month, end.day + 1).toIso8601String();
-    final rows = await db.rawQuery(
-      '''SELECT $dateKeyExpr AS date_key, COUNT(*) AS meal_count,
-        COALESCE(SUM(calories), 0.0) AS calories, COALESCE(SUM(protein), 0.0) AS protein,
-        COALESCE(SUM(carbs), 0.0) AS carbs, COALESCE(SUM(fat), 0.0) AS fat,
-        $fiberExpr AS fiber, $sodiumExpr AS sodium, $sugarExpr AS sugar
-      FROM meals WHERE date >= ? AND date < ? GROUP BY 1 ORDER BY 1 ASC''',
-      [startIso, endExclusive],
-    );
-    return rows.map(DailyMacroAggregate.fromSqliteMap).toList();
-  }
+  Future<List<DailyMacroAggregate>> getDailyMacroAggregates(DateTime start, DateTime end) async =>
+      MealDaoQueries.getDailyMacroAggregates(await _getDatabase(), start, end);
 
   @override
   Future<Result<int, DatabaseFailure>> upsertMealResult(Meal meal) async {

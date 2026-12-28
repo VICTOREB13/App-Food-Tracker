@@ -199,6 +199,7 @@ abstract class AppLocalizationsMeal extends AppLocalizationsDashboard {
   String get queueUnknownError;
   String get aiDecisionGateNotice;
   String get reanalyzeHighDetailAction;
+  String useUsualPortionChip(String grams);
 }
 
 /// Extension to localize invariant meal keys ('Desayuno', 'Almuerzo', 'Cena', 'Snack', 'Otro')

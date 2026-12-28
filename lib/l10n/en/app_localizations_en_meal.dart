@@ -196,4 +196,5 @@ abstract class AppLocalizationsEnMeal extends AppLocalizationsEnDashboard {
   @override String get queueUnknownError => 'Unknown error';
   @override String get aiDecisionGateNotice => 'Pre-gate skipped: default analysis used.';
   @override String get reanalyzeHighDetailAction => 'High detail';
+  @override String useUsualPortionChip(String grams) => 'Use usual portion ($grams g)';
 }

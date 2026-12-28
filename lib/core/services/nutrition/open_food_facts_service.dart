@@ -20,6 +20,73 @@ class OpenFoodFactsService {
       'fields=code,product_name_es,product_name,generic_name_es,generic_name,'
       'brands,categories,nutriments';
 
+  PantryItem? _parseProductMap(
+    Map<String, dynamic> product, {
+    String? fallbackBarcode,
+    String fallbackName = '',
+  }) {
+    final nutriments = (product['nutriments'] as Map<String, dynamic>?) ?? {};
+    final name = (product['product_name_es'] ??
+            product['product_name'] ??
+            product['generic_name_es'] ??
+            product['generic_name'] ??
+            fallbackName)
+        .toString()
+        .trim();
+    if (name.isEmpty) return null;
+
+    final brand = product['brands']?.toString();
+    final category = product['categories']?.toString().split(',').first.trim();
+    final calories = ModelSanitizer.clampDouble(
+      nutriments['energy-kcal_100g'] ??
+          nutriments['energy-kcal'] ??
+          nutriments['energy-kcal_serving'],
+    );
+    final protein = ModelSanitizer.clampDouble(
+      nutriments['proteins_100g'] ??
+          nutriments['proteins'] ??
+          nutriments['proteins_serving'],
+    );
+    final carbs = ModelSanitizer.clampDouble(
+      nutriments['carbohydrates_100g'] ??
+          nutriments['carbohydrates'] ??
+          nutriments['carbohydrates_serving'],
+    );
+    final fat = ModelSanitizer.clampDouble(
+      nutriments['fat_100g'] ??
+          nutriments['fat'] ??
+          nutriments['fat_serving'],
+    );
+    final fiber = ModelSanitizer.clampDouble(
+      nutriments['fiber_100g'] ?? nutriments['fiber'],
+    );
+    final rawSodium = nutriments['sodium_100g'] ?? nutriments['sodium'];
+    final sodium = ModelSanitizer.clampDouble(
+      rawSodium != null
+          ? (ModelSanitizer.clampDouble(rawSodium) * 1000.0)
+          : (ModelSanitizer.clampDouble(nutriments['salt_100g'] ?? nutriments['salt']) * 400.0),
+    );
+    final sugar = ModelSanitizer.clampDouble(
+      nutriments['sugars_100g'] ?? nutriments['sugars'],
+    );
+    final rawCode = product['code']?.toString().trim();
+    final barcode = (rawCode != null && rawCode.isNotEmpty) ? rawCode : fallbackBarcode;
+
+    return PantryItem(
+      name: ModelSanitizer.truncate(name, 255, fallback: 'Alimento escaneado'),
+      brand: brand,
+      category: category,
+      calories: calories,
+      protein: protein,
+      carbs: carbs,
+      fat: fat,
+      fiber: fiber,
+      sodium: sodium,
+      sugar: sugar,
+      barcode: barcode,
+    );
+  }
+
   Future<PantryItem?> fetchProductByBarcode(String barcode) async {
     final sanitizedBarcode = barcode.trim();
     if (sanitizedBarcode.isEmpty) return null;
@@ -46,50 +113,10 @@ class OpenFoodFactsService {
       }
 
       final product = data['product'] as Map<String, dynamic>;
-      final nutriments = (product['nutriments'] as Map<String, dynamic>?) ?? {};
-
-      final name = (product['product_name_es'] ??
-              product['product_name'] ??
-              product['generic_name_es'] ??
-              product['generic_name'] ??
-              'Alimento escaneado')
-          .toString();
-
-      final brand = product['brands']?.toString();
-      final category = product['categories']?.toString().split(',').first.trim();
-
-      final calories = ModelSanitizer.clampDouble(
-        nutriments['energy-kcal_100g'] ??
-            nutriments['energy-kcal'] ??
-            nutriments['energy-kcal_serving'],
-      );
-
-      final protein = ModelSanitizer.clampDouble(
-        nutriments['proteins_100g'] ??
-            nutriments['proteins'] ??
-            nutriments['proteins_serving'],
-      );
-
-      final carbs = ModelSanitizer.clampDouble(
-        nutriments['carbohydrates_100g'] ??
-            nutriments['carbohydrates'] ??
-            nutriments['carbohydrates_serving'],
-      );
-
-      final fat = ModelSanitizer.clampDouble(
-        nutriments['fat_100g'] ??
-            nutriments['fat'] ??
-            nutriments['fat_serving'],
-      );
-
-      return PantryItem(
-        name: ModelSanitizer.truncate(name, 255, fallback: 'Alimento escaneado'),
-        brand: brand,
-        category: category,
-        calories: calories,
-        protein: protein,
-        carbs: carbs,
-        fat: fat,
+      return _parseProductMap(
+        product,
+        fallbackBarcode: sanitizedBarcode,
+        fallbackName: 'Alimento escaneado',
       );
     } catch (_) {
       return null;
@@ -124,65 +151,8 @@ class OpenFoodFactsService {
       final items = <PantryItem>[];
       for (final raw in products) {
         if (raw is! Map<String, dynamic>) continue;
-        final nutriments = (raw['nutriments'] as Map<String, dynamic>?) ?? {};
-
-        final name = (raw['product_name_es'] ??
-                raw['product_name'] ??
-                raw['generic_name_es'] ??
-                raw['generic_name'] ??
-                '')
-            .toString()
-            .trim();
-        if (name.isEmpty) continue;
-
-        final brand = raw['brands']?.toString();
-        final category = raw['categories']?.toString().split(',').first.trim();
-
-        final calories = ModelSanitizer.clampDouble(
-          nutriments['energy-kcal_100g'] ??
-              nutriments['energy-kcal'] ??
-              nutriments['energy-kcal_serving'],
-        );
-        final protein = ModelSanitizer.clampDouble(
-          nutriments['proteins_100g'] ??
-              nutriments['proteins'] ??
-              nutriments['proteins_serving'],
-        );
-        final carbs = ModelSanitizer.clampDouble(
-          nutriments['carbohydrates_100g'] ??
-              nutriments['carbohydrates'] ??
-              nutriments['carbohydrates_serving'],
-        );
-        final fat = ModelSanitizer.clampDouble(
-          nutriments['fat_100g'] ??
-              nutriments['fat'] ??
-              nutriments['fat_serving'],
-        );
-        final fiber = ModelSanitizer.clampDouble(
-          nutriments['fiber_100g'] ?? nutriments['fiber'],
-        );
-        final sodium = ModelSanitizer.clampDouble(
-          (nutriments['sodium_100g'] ?? nutriments['sodium']) != null
-              ? (ModelSanitizer.clampDouble(nutriments['sodium_100g'] ?? nutriments['sodium']) * 1000.0)
-              : (ModelSanitizer.clampDouble(nutriments['salt_100g'] ?? nutriments['salt']) * 400.0),
-        );
-        final sugar = ModelSanitizer.clampDouble(
-          nutriments['sugars_100g'] ?? nutriments['sugars'],
-        );
-
-        items.add(PantryItem(
-          name: ModelSanitizer.truncate(name, 255, fallback: 'Alimento escaneado'),
-          brand: brand,
-          category: category,
-          calories: calories,
-          protein: protein,
-          carbs: carbs,
-          fat: fat,
-          fiber: fiber,
-          sodium: sodium,
-          sugar: sugar,
-          barcode: raw['code']?.toString(),
-        ));
+        final item = _parseProductMap(raw);
+        if (item != null) items.add(item);
       }
       return items;
     } catch (_) {

@@ -1,4 +1,5 @@
 import 'package:sqflite/sqflite.dart';
+import 'package:food_tracker/core/database/daos/database_schema_v8.dart';
 import 'package:food_tracker/core/utils/text_normalizer.dart';
 
 /// Database schema definitions, DDL migrations, cached metadata, and indices.
@@ -42,13 +43,14 @@ class DatabaseSchema {
     await createMealTemplatesTable(db);
     await createFastingLogsTable(db);
     await createAnalysisQueueTable(db);
+    await DatabaseSchemaV8.createV8Tables(db);
     await createIndices(db);
   }
 
   static Future<void> createMealsTable(DatabaseExecutor db) async {
     await db.execute('''CREATE TABLE IF NOT EXISTS meals (
       id TEXT PRIMARY KEY, name TEXT NOT NULL, meal_type TEXT NOT NULL,
-      date TEXT NOT NULL, date_key TEXT, image_path TEXT,
+      date TEXT NOT NULL, date_key TEXT, image_path TEXT, image_dhash TEXT,
       calories REAL NOT NULL, protein REAL NOT NULL, carbs REAL NOT NULL,
       fat REAL NOT NULL, fiber REAL NOT NULL DEFAULT 0.0,
       sodium REAL NOT NULL DEFAULT 0.0, sugar REAL NOT NULL DEFAULT 0.0,
@@ -58,6 +60,7 @@ class DatabaseSchema {
   static Future<void> createMealItemsTable(DatabaseExecutor db) async {
     await db.execute('''CREATE TABLE IF NOT EXISTS meal_items (
       id TEXT PRIMARY KEY, meal_id TEXT NOT NULL, name TEXT NOT NULL,
+      estimated_grams REAL,
       calories REAL NOT NULL, protein REAL NOT NULL, carbs REAL NOT NULL,
       fat REAL NOT NULL, fiber REAL NOT NULL DEFAULT 0.0,
       sodium REAL NOT NULL DEFAULT 0.0, sugar REAL NOT NULL DEFAULT 0.0,
@@ -141,8 +144,8 @@ class DatabaseSchema {
     await db.execute('CREATE INDEX IF NOT EXISTS idx_meals_date ON meals(date);');
     await db.execute('CREATE INDEX IF NOT EXISTS idx_meals_date_key ON meals(date_key);');
     await db.execute('CREATE INDEX IF NOT EXISTS idx_meals_meal_type ON meals(meal_type);');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_meals_date_type ON meals(date, meal_type);');
     await db.execute('CREATE INDEX IF NOT EXISTS idx_meals_image_path ON meals(image_path) WHERE image_path IS NOT NULL;');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_meals_image_dhash ON meals(image_dhash) WHERE image_dhash IS NOT NULL;');
     await db.execute('CREATE INDEX IF NOT EXISTS idx_pantry_name ON pantry_items(name COLLATE NOCASE);');
     await db.execute('CREATE INDEX IF NOT EXISTS idx_pantry_brand ON pantry_items(brand COLLATE NOCASE);');
     await db.execute('CREATE INDEX IF NOT EXISTS idx_pantry_category ON pantry_items(category);');
@@ -150,11 +153,9 @@ class DatabaseSchema {
     await db.execute('CREATE INDEX IF NOT EXISTS idx_pantry_favorite ON pantry_items(is_favorite);');
     await db.execute('CREATE INDEX IF NOT EXISTS idx_pantry_search_text ON pantry_items(search_text);');
     await db.execute('CREATE INDEX IF NOT EXISTS idx_weight_logs_date ON weight_logs(date);');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_calibrated_dishware_default ON calibrated_dishware(is_default);');
     await db.execute('CREATE UNIQUE INDEX IF NOT EXISTS idx_dishware_single_default ON calibrated_dishware(is_default) WHERE is_default = 1;');
     await db.execute('CREATE INDEX IF NOT EXISTS idx_meal_templates_meal_type ON meal_templates(meal_type);');
     await db.execute('CREATE INDEX IF NOT EXISTS idx_fasting_logs_start ON fasting_logs(start_time);');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_fasting_logs_active ON fasting_logs(is_active);');
     await db.execute('CREATE UNIQUE INDEX IF NOT EXISTS idx_fasting_logs_single_active ON fasting_logs(is_active) WHERE is_active = 1;');
   }
 
@@ -234,16 +235,11 @@ class DatabaseSchema {
           final info = await db.rawQuery('PRAGMA table_info(pantry_items);');
           final cols = info.map((r) => r['name']?.toString() ?? '').toSet();
           final selectCols = [
-            'id',
-            'name',
+            'id', 'name',
             if (cols.contains('brand')) 'brand',
             if (cols.contains('match_keywords')) 'match_keywords',
           ];
-          final rows = await db.query(
-            'pantry_items',
-            columns: selectCols,
-            where: "search_text IS NULL OR search_text = ''",
-          );
+          final rows = await db.query('pantry_items', columns: selectCols, where: "search_text IS NULL OR search_text = ''");
           if (rows.isNotEmpty) {
             final batch = db.batch();
             for (final row in rows) {
@@ -289,6 +285,9 @@ class DatabaseSchema {
         } else {
           await createAnalysisQueueTable(db);
         }
+      }
+      if (oldVersion < 8 && newVersion >= 8) {
+        await DatabaseSchemaV8.applyV8Upgrade(db);
       }
     } finally {
       invalidateTableCache(db);

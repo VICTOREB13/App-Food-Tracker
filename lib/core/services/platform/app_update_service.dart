@@ -4,18 +4,19 @@ import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:food_tracker/core/interfaces/app_update_service_interface.dart';
 import 'package:food_tracker/core/models/github_release_model.dart';
+import 'app_update_security_helper.dart';
 import 'releases_cache_store.dart';
 
-/// Service responsible for checking GitHub Releases for updates and
-/// streaming binary APK downloads to the local cache directory.
+/// Service responsible for checking GitHub Releases for updates (with ETag / 304)
+/// and streaming SHA-256 verified APK downloads to the local cache directory.
 class AppUpdateService implements IAppUpdateService {
   static AppUpdateService? _instance;
   static AppUpdateService get instance => _instance ??= AppUpdateService();
 
   final http.Client _client;
+  final bool _ownsClient;
   final String _repository;
   final Future<Directory> Function()? _baseDirectoryProvider;
   final ReleasesCacheStore _cacheStore;
@@ -29,6 +30,9 @@ class AppUpdateService implements IAppUpdateService {
   static const Duration _latestReleaseCacheTtl = Duration(hours: 24);
   static const String _latestReleaseCacheKey = 'latest_release_cache_json';
   static const String _latestReleaseCacheTsKey = 'latest_release_cache_ts';
+  static const String _latestReleaseEtagKey = 'latest_release_cache_etag';
+  static final RegExp _leadingV = RegExp(r'^[vV]');
+  static final RegExp _leadingDigits = RegExp(r'^\d+');
 
   AppUpdateService({
     http.Client? client,
@@ -38,33 +42,49 @@ class AppUpdateService implements IAppUpdateService {
     Duration latestReleaseTimeout = const Duration(seconds: 10),
     Duration downloadChunkTimeout = const Duration(seconds: 30),
   })  : _client = client ?? http.Client(),
+        _ownsClient = client == null,
         _repository = repository,
         _baseDirectoryProvider = baseDirectoryProvider,
-        _cacheStore = ReleasesCacheStore(prefsProvider: prefsProvider),
+        _cacheStore = ReleasesCacheStore(
+          prefsProvider: prefsProvider,
+          cacheDirectoryProvider: baseDirectoryProvider,
+        ),
         _prefsProvider = prefsProvider ?? SharedPreferences.getInstance,
         _latestReleaseTimeout = latestReleaseTimeout,
         _downloadChunkTimeout = downloadChunkTimeout;
 
-  Map<String, String> get _githubHeaders => const {
+  /// Closes the underlying HTTP client if owned by this service instance.
+  void dispose() {
+    if (_ownsClient) _client.close();
+  }
+
+  Map<String, String> _githubHeaders({String? etag}) => {
         'Accept': 'application/vnd.github.v3+json',
         'User-Agent': defaultUserAgent,
+        if (etag != null && etag.trim().isNotEmpty) 'If-None-Match': etag.trim(),
       };
 
   @override
   Future<GitHubReleaseModel?> checkLatestRelease({bool forceRefresh = false}) async {
-    if (!forceRefresh) {
-      final cached = await _readCachedLatestRelease();
-      if (cached != null) return cached;
+    final cachedEntry = await _readCachedLatestRelease(ignoreTtl: true);
+    if (!forceRefresh && cachedEntry.release != null && cachedEntry.isFresh) {
+      return cachedEntry.release;
     }
 
     final uri = Uri.parse('https://api.github.com/repos/$_repository/releases/latest');
-    final response = await _client.get(uri, headers: _githubHeaders).timeout(_latestReleaseTimeout);
+    final response = await _client
+        .get(uri, headers: _githubHeaders(etag: forceRefresh ? null : cachedEntry.etag))
+        .timeout(_latestReleaseTimeout);
 
+    if (response.statusCode == 304 && cachedEntry.release != null) {
+      await _touchLatestReleaseTimestamp(etag: response.headers['etag']);
+      return cachedEntry.release;
+    }
     if (response.statusCode == 200) {
       final dynamic decoded = json.decode(response.body);
       if (decoded is Map<String, dynamic>) {
         final release = GitHubReleaseModel.fromJson(decoded);
-        await _writeCachedLatestRelease(release);
+        await _writeCachedLatestRelease(release, etag: response.headers['etag']);
         return release;
       }
       return null;
@@ -76,26 +96,49 @@ class AppUpdateService implements IAppUpdateService {
     );
   }
 
-  Future<GitHubReleaseModel?> _readCachedLatestRelease() async {
+  Future<({GitHubReleaseModel? release, String? etag, bool isFresh})>
+      _readCachedLatestRelease({bool ignoreTtl = false}) async {
     try {
       final prefs = await _prefsProvider();
+      final etag = prefs.getString(_latestReleaseEtagKey);
       final rawTs = prefs.getInt(_latestReleaseCacheTsKey);
       final rawJson = prefs.getString(_latestReleaseCacheKey);
-      if (rawTs == null || rawJson == null || rawJson.isEmpty) return null;
-      final age = DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(rawTs));
-      if (age.isNegative || age >= _latestReleaseCacheTtl) return null;
+      if (rawJson == null || rawJson.isEmpty) {
+        return (release: null, etag: etag, isFresh: false);
+      }
       final dynamic decoded = json.decode(rawJson);
-      return decoded is Map<String, dynamic> ? GitHubReleaseModel.fromCacheJson(decoded) : null;
+      final release = decoded is Map<String, dynamic>
+          ? GitHubReleaseModel.fromCacheJson(decoded)
+          : null;
+      if (release == null) return (release: null, etag: etag, isFresh: false);
+      final isFresh = rawTs != null &&
+          !DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(rawTs)).isNegative &&
+          DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(rawTs)) < _latestReleaseCacheTtl;
+      if (!ignoreTtl && !isFresh) return (release: null, etag: etag, isFresh: false);
+      return (release: release, etag: etag, isFresh: isFresh);
     } catch (_) {
-      return null;
+      return (release: null, etag: null, isFresh: false);
     }
   }
 
-  Future<void> _writeCachedLatestRelease(GitHubReleaseModel release) async {
+  Future<void> _writeCachedLatestRelease(GitHubReleaseModel release, {String? etag}) async {
     try {
       final prefs = await _prefsProvider();
       await prefs.setString(_latestReleaseCacheKey, json.encode(release.toJson()));
       await prefs.setInt(_latestReleaseCacheTsKey, DateTime.now().millisecondsSinceEpoch);
+      if (etag != null && etag.trim().isNotEmpty) {
+        await prefs.setString(_latestReleaseEtagKey, etag.trim());
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _touchLatestReleaseTimestamp({String? etag}) async {
+    try {
+      final prefs = await _prefsProvider();
+      await prefs.setInt(_latestReleaseCacheTsKey, DateTime.now().millisecondsSinceEpoch);
+      if (etag != null && etag.trim().isNotEmpty) {
+        await prefs.setString(_latestReleaseEtagKey, etag.trim());
+      }
     } catch (_) {}
   }
 
@@ -110,12 +153,18 @@ class AppUpdateService implements IAppUpdateService {
     }
     final uri = Uri.parse('https://api.github.com/repos/$_repository/releases?per_page=$perPage');
     try {
-      final response = await _client.get(uri, headers: _githubHeaders).timeout(_requestTimeout);
+      final response = await _client
+          .get(uri, headers: _githubHeaders(etag: forceRefresh ? null : cached.etag))
+          .timeout(_requestTimeout);
+      if (response.statusCode == 304 && cached.isNotEmpty) {
+        await _cacheStore.touchTimestamp(etag: response.headers['etag']);
+        return cached.releases;
+      }
       if (response.statusCode == 200) {
         final dynamic decoded = json.decode(response.body);
         if (decoded is! List) return cached.releases;
         final releases = decoded.whereType<Map<String, dynamic>>().map(GitHubReleaseModel.fromJson).toList();
-        await _cacheStore.write(releases);
+        await _cacheStore.write(releases, etag: response.headers['etag']);
         return List.unmodifiable(releases);
       }
       if (response.statusCode == 404) return const [];
@@ -147,10 +196,11 @@ class AppUpdateService implements IAppUpdateService {
     UpdateDownloadProgressCallback? onProgress,
     http.Client? client,
     Directory? destinationDirectory,
+    String? expectedSha256,
   }) async {
     final activeClient = client ?? _client;
     final cacheDir = destinationDirectory ?? await _getUpdatesDirectory();
-    final sanitizedTag = versionTag.trim().replaceFirst(RegExp(r'^[vV]'), '');
+    final sanitizedTag = versionTag.trim().replaceFirst(_leadingV, '');
     final fileName = 'update_v$sanitizedTag.apk';
     final targetFile = File(path.join(cacheDir.path, fileName));
     final partFile = File(path.join(cacheDir.path, '$fileName.part'));
@@ -203,6 +253,8 @@ class AppUpdateService implements IAppUpdateService {
     }
     if (await targetFile.exists()) await targetFile.delete();
     await partFile.rename(targetFile.path);
+    await AppUpdateSecurityHelper.verifyApkIntegrity(targetFile, expectedSha256);
+    await AppUpdateSecurityHelper.pruneOldApks(cacheDir, keepFileName: fileName);
     return targetFile;
   }
 
@@ -224,7 +276,7 @@ class AppUpdateService implements IAppUpdateService {
     final numbers = text.split('.').map((part) {
       final parsed = int.tryParse(part);
       if (parsed != null) return parsed;
-      final numericMatch = RegExp(r'^\d+').firstMatch(part);
+      final numericMatch = _leadingDigits.firstMatch(part);
       return numericMatch != null ? int.parse(numericMatch.group(0)!) : 0;
     }).toList();
     while (numbers.length < 3) {

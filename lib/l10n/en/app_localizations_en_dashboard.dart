@@ -78,5 +78,9 @@ abstract class AppLocalizationsEnDashboard extends AppLocalizationsEnCore {
   @override String get mealNoticeHighCaloriesAndFat => 'High caloric density and fat content in this meal.';
   @override String mealNoticeHighCalories(String calories) => 'High caloric density in this meal ($calories kcal).';
   @override String mealNoticeHighFat(String fat) => 'High fat content in this meal ($fat g).';
+  @override String get quickLogTemplatesLabel => 'Templates';
+  @override String get quickLogFrequentLabel => 'Frequent';
+  @override String get quickLogSaveTemplateAction => 'Save template';
+  @override String get quickLogTemplateSaved => 'Template saved';
 }
 

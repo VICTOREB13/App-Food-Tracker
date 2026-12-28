@@ -78,5 +78,9 @@ abstract class AppLocalizationsDashboard extends AppLocalizationsCore {
   String get mealNoticeHighCaloriesAndFat;
   String mealNoticeHighCalories(String calories);
   String mealNoticeHighFat(String fat);
+  String get quickLogTemplatesLabel;
+  String get quickLogFrequentLabel;
+  String get quickLogSaveTemplateAction;
+  String get quickLogTemplateSaved;
 }
 

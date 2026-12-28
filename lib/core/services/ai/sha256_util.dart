@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 /// Pure-Dart FIPS 180-4 SHA-256 digest helpers with zero external dependencies.
@@ -103,3 +104,95 @@ String sha256Hex(List<int> bytes) {
 
 /// Computes the lowercase 64-character hex SHA-256 digest of UTF-8 [input].
 String sha256String(String input) => sha256Hex(utf8.encode(input));
+
+/// Streaming SHA-256 accumulator for large files without buffering the full payload in RAM.
+class Sha256Accumulator {
+  int _h0 = 0x6a09e667, _h1 = 0xbb67ae85, _h2 = 0x3c6ef372, _h3 = 0xa54ff53a;
+  int _h4 = 0x510e527f, _h5 = 0x9b05688c, _h6 = 0x1f83d9ab, _h7 = 0x5be0cd19;
+  final Uint8List _buffer = Uint8List(64);
+  int _bufferLen = 0;
+  int _totalLen = 0;
+  final Uint32List _w = Uint32List(64);
+
+  void add(List<int> chunk) {
+    var i = 0;
+    final n = chunk.length;
+    _totalLen += n;
+    while (i < n) {
+      final take = (64 - _bufferLen) < (n - i) ? (64 - _bufferLen) : (n - i);
+      _buffer.setRange(_bufferLen, _bufferLen + take, chunk, i);
+      _bufferLen += take;
+      i += take;
+      if (_bufferLen == 64) {
+        _compressBlock(_buffer);
+        _bufferLen = 0;
+      }
+    }
+  }
+
+  String finalize() {
+    final bitLength = _totalLen * 8;
+    _buffer[_bufferLen++] = 0x80;
+    if (_bufferLen > 56) {
+      _buffer.fillRange(_bufferLen, 64, 0);
+      _compressBlock(_buffer);
+      _bufferLen = 0;
+    }
+    _buffer.fillRange(_bufferLen, 56, 0);
+    final data = ByteData.sublistView(_buffer);
+    data.setUint32(56, bitLength ~/ 0x100000000, Endian.big);
+    data.setUint32(60, bitLength & 0xFFFFFFFF, Endian.big);
+    _compressBlock(_buffer);
+    final out = StringBuffer();
+    for (final word in [_h0, _h1, _h2, _h3, _h4, _h5, _h6, _h7]) {
+      out.write(word.toRadixString(16).padLeft(8, '0'));
+    }
+    return out.toString();
+  }
+
+  void _compressBlock(Uint8List block) {
+    final data = ByteData.sublistView(block);
+    for (var i = 0; i < 16; i++) {
+      _w[i] = data.getUint32(i * 4, Endian.big);
+    }
+    for (var i = 16; i < 64; i++) {
+      final w15 = _w[i - 15], w2 = _w[i - 2];
+      final s0 = _rotr32(w15, 7) ^ _rotr32(w15, 18) ^ (w15 >> 3);
+      final s1 = _rotr32(w2, 17) ^ _rotr32(w2, 19) ^ (w2 >> 10);
+      _w[i] = _w[i - 16] + s0 + _w[i - 7] + s1;
+    }
+    var a = _h0, b = _h1, c = _h2, d = _h3, e = _h4, f = _h5, g = _h6, h = _h7;
+    for (var i = 0; i < 64; i++) {
+      final s1 = _rotr32(e, 6) ^ _rotr32(e, 11) ^ _rotr32(e, 25);
+      final ch = (e & f) ^ ((~e & 0xFFFFFFFF) & g);
+      final t1 = (h + s1 + ch + _sha256K[i] + _w[i]) & 0xFFFFFFFF;
+      final s0 = _rotr32(a, 2) ^ _rotr32(a, 13) ^ _rotr32(a, 22);
+      final maj = (a & b) ^ (a & c) ^ (b & c);
+      final t2 = (s0 + maj) & 0xFFFFFFFF;
+      h = g; g = f; f = e; e = (d + t1) & 0xFFFFFFFF;
+      d = c; c = b; b = a; a = (t1 + t2) & 0xFFFFFFFF;
+    }
+    _h0 = (_h0 + a) & 0xFFFFFFFF; _h1 = (_h1 + b) & 0xFFFFFFFF;
+    _h2 = (_h2 + c) & 0xFFFFFFFF; _h3 = (_h3 + d) & 0xFFFFFFFF;
+    _h4 = (_h4 + e) & 0xFFFFFFFF; _h5 = (_h5 + f) & 0xFFFFFFFF;
+    _h6 = (_h6 + g) & 0xFFFFFFFF; _h7 = (_h7 + h) & 0xFFFFFFFF;
+  }
+}
+
+/// Computes SHA-256 hex digest of a file synchronously using fixed 64 KB chunks.
+String sha256FileSync(String filePath) {
+  final file = File(filePath);
+  final raf = file.openSync(mode: FileMode.read);
+  try {
+    final acc = Sha256Accumulator();
+    final chunk = Uint8List(65536);
+    while (true) {
+      final read = raf.readIntoSync(chunk);
+      if (read <= 0) break;
+      acc.add(read == chunk.length ? chunk : Uint8List.sublistView(chunk, 0, read));
+    }
+    return acc.finalize();
+  } finally {
+    raf.closeSync();
+  }
+}

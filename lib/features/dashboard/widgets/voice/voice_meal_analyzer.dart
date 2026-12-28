@@ -49,7 +49,9 @@ class VoiceMealAnalyzer {
     final config = await AnalysisProviderHelper.resolve(storage: storage);
     String? pantryCtx;
     try {
-      final raw = await DatabaseService.instance.pantryDao.getPantryPromptContext();
+      final raw = await DatabaseService.instance.getRelevantPantryPromptContext(
+        contextHint: trimmedText.isNotEmpty ? trimmedText : null,
+      );
       if (raw.trim().isNotEmpty) pantryCtx = raw;
     } catch (_) {}
 

@@ -59,14 +59,27 @@ class _InAppUpdateDialogState extends State<InAppUpdateDialog> {
         (getIt.isRegistered<IAppUpdateService>() ? getIt<IAppUpdateService>() : AppUpdateService.instance);
     _installerService = widget.installerService ??
         (getIt.isRegistered<IAppInstallerService>() ? getIt<IAppInstallerService>() : AppInstallerService.instance);
-    _parsedNotes = ChangelogParser.parse(widget.release.releaseNotes);
+    _initParsedNotes(widget.release.releaseNotes);
+  }
+
+  void _initParsedNotes(String notes) {
+    if (notes.length < 512) {
+      _parsedNotes = ChangelogParser.parse(notes);
+      return;
+    }
+    _parsedNotes = const ParsedChangelog(sections: []);
+    ChangelogParser.parseAsync(notes).then((parsed) {
+      if (mounted && widget.release.releaseNotes == notes) {
+        setState(() => _parsedNotes = parsed);
+      }
+    });
   }
 
   @override
   void didUpdateWidget(covariant InAppUpdateDialog oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.release.releaseNotes != widget.release.releaseNotes) {
-      _parsedNotes = ChangelogParser.parse(widget.release.releaseNotes);
+      _initParsedNotes(widget.release.releaseNotes);
     }
   }
 
@@ -119,14 +132,25 @@ class _InAppUpdateDialogState extends State<InAppUpdateDialog> {
     setState(() { _isDownloading = true; _errorMessage = null; _progressRatio = 0.0; });
 
     try {
-      final apkFile = await _updateService.downloadApk(
-        downloadUrl: apkUrl,
-        versionTag: widget.release.tagName,
-        client: _downloadClient,
-        onProgress: (ratio, rec, tot) {
-          if (mounted && !_isCancelled) setState(() { _progressRatio = ratio; _receivedBytes = rec; _totalBytes = tot; });
-        },
-      );
+      final service = _updateService;
+      final apkFile = service is AppUpdateService
+          ? await service.downloadApk(
+              downloadUrl: apkUrl,
+              versionTag: widget.release.tagName,
+              client: _downloadClient,
+              expectedSha256: widget.release.apkSha256,
+              onProgress: (ratio, rec, tot) {
+                if (mounted && !_isCancelled) setState(() { _progressRatio = ratio; _receivedBytes = rec; _totalBytes = tot; });
+              },
+            )
+          : await service.downloadApk(
+              downloadUrl: apkUrl,
+              versionTag: widget.release.tagName,
+              client: _downloadClient,
+              onProgress: (ratio, rec, tot) {
+                if (mounted && !_isCancelled) setState(() { _progressRatio = ratio; _receivedBytes = rec; _totalBytes = tot; });
+              },
+            );
       if (_isCancelled) return;
       _downloadedApkPath = apkFile.path;
       if (!mounted) return;
@@ -140,6 +164,7 @@ class _InAppUpdateDialogState extends State<InAppUpdateDialog> {
       final l10n = AppLocalizations.of(context);
       setState(() { _isDownloading = false; _isInstalling = false; _errorMessage = _isCancelled ? l10n.downloadCancelledByUser : _sanitizeErrorMessage(e, l10n); });
     } finally {
+      _downloadClient?.close();
       _downloadClient = null;
     }
   }
