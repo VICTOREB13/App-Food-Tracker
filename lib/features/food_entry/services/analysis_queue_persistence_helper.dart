@@ -10,6 +10,9 @@ import 'package:food_tracker/features/food_entry/services/analysis_queue_context
 import 'package:food_tracker/features/food_entry/services/image_processing_service.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 
+/// Tuple of compressed primary and extra JPEG bytes kept in memory to skip disk re-reads.
+typedef CompressedTaskFrames = ({Uint8List primary, List<Uint8List> extras});
+
 /// Persistence, crash-recovery, and image lifecycle helpers for [AnalysisTask].
 class AnalysisQueuePersistenceHelper {
   AnalysisQueuePersistenceHelper._();
@@ -18,22 +21,21 @@ class AnalysisQueuePersistenceHelper {
 
   /// Pre-saves compressed photos to disk before the worker runs so a crash
   /// cannot orphan an in-memory-only task. Keeps original raw bytes intact
-  /// for later high-detail recompression.
-  static Future<void> presaveImagesIfNeeded(AnalysisTask task) async {
+  /// for later high-detail recompression and returns compressed bytes for reuse.
+  static Future<CompressedTaskFrames?> presaveImagesIfNeeded(AnalysisTask task) async {
     final raw = task.rawImageBytes;
     if (task.imagePath.isNotEmpty || raw == null || raw.lengthInBytes <= 4) {
-      return;
+      return null;
     }
     try {
-      final compressed =
-          await ImageProcessingService.instance.compressAndResizeAsync(raw);
-      final compressedExtras = <Uint8List>[];
       final rawExtras = (task.extraFrameBytes ?? const <Uint8List>[]).take(2).toList();
-      for (final frame in rawExtras) {
-        compressedExtras.add(
-          await ImageProcessingService.instance.compressAndResizeAsync(frame),
-        );
-      }
+      final allCompressed = await Future.wait([
+        ImageProcessingService.instance.compressAndResizeAsync(raw),
+        for (final frame in rawExtras)
+          ImageProcessingService.instance.compressAndResizeAsync(frame),
+      ]);
+      final compressed = allCompressed.first;
+      final compressedExtras = allCompressed.sublist(1);
       final primaryPath = await ImageProcessingService.instance.saveMealImage(
         compressed,
         mealType: task.mealType,
@@ -54,30 +56,30 @@ class AnalysisQueuePersistenceHelper {
         task.extraImagePaths = savedExtras;
         if (savedExtras.length == rawExtras.length) task.extraFrameBytes = null;
       }
+      return (primary: compressed, extras: compressedExtras);
     } catch (e) {
       debugPrint('AnalysisQueueService: pre-save failed, worker will retry ($e)');
+      return null;
     }
   }
 
   /// Compresses and saves raw frames during normal worker processing.
-  static Future<void> compressAndSaveForProcessing(
+  static Future<CompressedTaskFrames?> compressAndSaveForProcessing(
     AnalysisTask task, {
     required AppLocalizations l10n,
     required Future<void> Function(AnalysisTask, double, String) onProgress,
   }) async {
     final rawPrimary = task.rawImageBytes;
-    if (task.imagePath.isNotEmpty || rawPrimary == null) return;
+    if (task.imagePath.isNotEmpty || rawPrimary == null) return null;
     await onProgress(task, 0.20, l10n.queueCompressingImage);
-    final compressed = await ImageProcessingService.instance
-        .compressAndResizeAsync(rawPrimary);
-    final compressedExtras = <Uint8List>[];
-    if (task.extraFrameBytes != null && task.extraFrameBytes!.isNotEmpty) {
-      for (final frame in task.extraFrameBytes!.take(2)) {
-        compressedExtras.add(
-          await ImageProcessingService.instance.compressAndResizeAsync(frame),
-        );
-      }
-    }
+    final rawExtras = (task.extraFrameBytes ?? const <Uint8List>[]).take(2).toList();
+    final allCompressed = await Future.wait([
+      ImageProcessingService.instance.compressAndResizeAsync(rawPrimary),
+      for (final frame in rawExtras)
+        ImageProcessingService.instance.compressAndResizeAsync(frame),
+    ]);
+    final compressed = allCompressed.first;
+    final compressedExtras = allCompressed.sublist(1);
     await onProgress(task, 0.35, l10n.queueSavingPhoto);
     task.imagePath = await ImageProcessingService.instance.saveMealImage(
       compressed,
@@ -97,6 +99,7 @@ class AnalysisQueuePersistenceHelper {
     task.extraImagePaths = savedExtras;
     task.extraFrameBytes = null;
     await persistTask(task);
+    return (primary: compressed, extras: compressedExtras);
   }
 
   /// Persists [task] against only the columns currently present in SQLite.

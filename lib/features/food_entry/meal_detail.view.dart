@@ -44,7 +44,8 @@ class _MealDetailViewState extends State<MealDetailView> {
   List<String> _extraImagePaths = [];
   double _calories = 0.0, _protein = 0.0, _carbs = 0.0, _fat = 0.0, _fiber = 0.0, _sodium = 0.0, _sugar = 0.0;
   String? _analysisStage;
-  double? _analysisProgress;
+  final ValueNotifier<double> _analysisProgressNotifier =
+      ValueNotifier<double>(MealAnalysisPacing.initialProgress);
   Timer? _progressTimer;
 
   @override
@@ -66,9 +67,9 @@ class _MealDetailViewState extends State<MealDetailView> {
       _calorieErrorMargin = meal.calorieErrorMargin;
       _aiBreakdownJson = meal.aiBreakdownJson;
       _isPartial = meal.isPartial;
-      final telemetry = MealTelemetry.parse(meal.aiBreakdownJson);
-      _modelUsed = meal.modelUsed ?? telemetry.modelUsed; _isFallback = meal.isFallback || telemetry.isFallback;
-      _thinkingLevel = meal.thinkingLevel ?? telemetry.thinkingLevel; _reasoning = telemetry.reasoning;
+      final telemetry = meal.telemetry;
+      _modelUsed = telemetry.modelUsed; _isFallback = telemetry.isFallback;
+      _thinkingLevel = telemetry.thinkingLevel; _reasoning = telemetry.reasoning;
       _decisionGateFailOpen = telemetry.decisionGateFailOpen; _decisionGateReason = telemetry.decisionGateReason;
     }
   }
@@ -76,6 +77,7 @@ class _MealDetailViewState extends State<MealDetailView> {
   @override
   void dispose() {
     _progressTimer?.cancel();
+    _analysisProgressNotifier.dispose();
     _nameController.dispose();
     _notesController.dispose();
     super.dispose();
@@ -92,21 +94,15 @@ class _MealDetailViewState extends State<MealDetailView> {
 
   void _startAnalysisProgress() {
     _progressTimer?.cancel();
-    final l10n = AppLocalizations.of(context);
-    _analysisProgress = MealAnalysisPacing.initialProgress;
-    _analysisStage = MealAnalysisPacing.getStageMessage(_analysisProgress!, l10n);
+    _analysisStage = null;
+    _analysisProgressNotifier.value = MealAnalysisPacing.initialProgress;
     _progressTimer = Timer.periodic(const Duration(milliseconds: 500), (t) {
       if (!mounted || !_isReanalyzing) {
         t.cancel();
         return;
       }
-      final cur = _analysisProgress ?? MealAnalysisPacing.initialProgress;
-      final next = MealAnalysisPacing.nextProgress(cur);
-      final currentL10n = AppLocalizations.of(context);
-      setState(() {
-        _analysisProgress = next;
-        _analysisStage = MealAnalysisPacing.getStageMessage(next, currentL10n);
-      });
+      _analysisProgressNotifier.value =
+          MealAnalysisPacing.nextProgress(_analysisProgressNotifier.value);
     });
   }
 
@@ -138,7 +134,8 @@ class _MealDetailViewState extends State<MealDetailView> {
       if (analysis != null && mounted) {
         _progressTimer?.cancel();
         final l10n = AppLocalizations.of(context);
-        setState(() { _analysisProgress = 1.0; _analysisStage = l10n.analysisStageComplete; });
+        _analysisStage = l10n.analysisStageComplete;
+        _analysisProgressNotifier.value = 1.0;
         await Future.delayed(const Duration(milliseconds: 350));
         if (!mounted) return;
         setState(() {
@@ -164,7 +161,10 @@ class _MealDetailViewState extends State<MealDetailView> {
       }
     } finally {
       _progressTimer?.cancel();
-      if (mounted) setState(() { _isReanalyzing = false; _analysisStage = null; _analysisProgress = null; });
+      if (mounted) {
+        _analysisProgressNotifier.value = MealAnalysisPacing.initialProgress;
+        setState(() { _isReanalyzing = false; _analysisStage = null; });
+      }
     }
   }
 
@@ -245,7 +245,20 @@ class _MealDetailViewState extends State<MealDetailView> {
       body: ListView(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
         children: [
-          MealImageCard(imagePath: _imagePath, extraImagePaths: _extraImagePaths, dishName: _nameController.text, onPickImage: _pickImage, isAnalyzing: _isReanalyzing, analysisStage: _analysisStage, analysisProgress: _analysisProgress),
+          ValueListenableBuilder<double>(
+            valueListenable: _analysisProgressNotifier,
+            builder: (context, progress, _) => MealImageCard(
+              imagePath: _imagePath,
+              extraImagePaths: _extraImagePaths,
+              dishName: _nameController.text,
+              onPickImage: _pickImage,
+              isAnalyzing: _isReanalyzing,
+              analysisStage: _isReanalyzing
+                  ? (_analysisStage ?? MealAnalysisPacing.getStageMessage(progress, l10n))
+                  : null,
+              analysisProgress: _isReanalyzing ? progress : null,
+            ),
+          ),
           if (_imagePath != null)
             Padding(padding: const EdgeInsets.only(top: 10), child: MealAiReanalyzeButton(isReanalyzing: _isReanalyzing, onPressed: () => _reanalyzeWithAi(), onHighDetailPressed: () => _reanalyzeWithAi(highDetail: true))),
           const SizedBox(height: 16),

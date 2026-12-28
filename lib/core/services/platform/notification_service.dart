@@ -23,6 +23,7 @@ class NotificationService implements INotificationService {
 
   final FlutterLocalNotificationsPlugin _notificationsPlugin;
   bool _isInitialized = false;
+  bool _timeZonesInitialized = false;
 
   NotificationService._internal({FlutterLocalNotificationsPlugin? plugin})
       : _notificationsPlugin = plugin ?? FlutterLocalNotificationsPlugin();
@@ -57,15 +58,19 @@ class NotificationService implements INotificationService {
     }
   }
 
-  @override
-  Future<void> init() async {
-    if (_isInitialized) return;
-
+  void _ensureTimeZonesInitialized() {
+    if (_timeZonesInitialized) return;
     try {
       tz.initializeTimeZones();
+      _timeZonesInitialized = true;
     } catch (e) {
       debugPrint('NotificationService: Timezone init warning: $e');
     }
+  }
+
+  @override
+  Future<void> init() async {
+    if (_isInitialized) return;
 
     try {
       const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
@@ -206,6 +211,7 @@ class NotificationService implements INotificationService {
       );
 
       final targetStr = targetHours.toStringAsFixed(0);
+      _ensureTimeZonesInitialized();
       final tzScheduled = tz.TZDateTime.from(scheduledTime, tz.local);
       final effTitle = title ?? _currentL10n.fastingCompletedTitle;
       final effBody = body ?? _currentL10n.fastingCompletedBody(targetStr);

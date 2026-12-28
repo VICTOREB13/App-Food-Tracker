@@ -24,6 +24,10 @@ class HomeWidgetService {
   StreamSubscription<Uri?>? _widgetClickedSubscription;
   bool _isInitialized = false;
   Locale _currentLocale = const Locale('es');
+  String? _lastSavedLocaleCode;
+
+  @visibleForTesting
+  static bool? platformSupportedOverride;
 
   /// Active locale currently utilized for widget string generation.
   Locale get currentLocale => _currentLocale;
@@ -35,7 +39,7 @@ class HomeWidgetService {
 
   /// Whether the host platform supports Android/iOS native home widgets.
   static bool get isPlatformSupported =>
-      !kIsWeb && (Platform.isAndroid || Platform.isIOS);
+      platformSupportedOverride ?? (!kIsWeb && (Platform.isAndroid || Platform.isIOS));
 
   /// Initializes deep link listeners, app group id, and syncs initial localized strings.
   Future<void> init({HomeWidgetDeepLinkHandler? onDeepLink}) async {
@@ -114,26 +118,33 @@ class HomeWidgetService {
   }
 
   /// Persists localized string resources to SharedPreferences for Android widgets.
-  Future<void> saveLocaleStrings([Locale? locale]) async {
+  /// Skips redundant platform channel writes when [locale] matches the last synced code.
+  Future<void> saveLocaleStrings([Locale? locale, bool force = false]) async {
     if (!isPlatformSupported) return;
     if (locale != null) {
       _currentLocale = locale;
     }
+    final localeCode = _currentLocale.languageCode;
+    if (!force && _lastSavedLocaleCode == localeCode) return;
     final strings = HomeWidgetStrings.fromLocale(_currentLocale);
     try {
       final futures = strings.toMap().entries.map(
         (e) => HomeWidget.saveWidgetData<String>(e.key, e.value),
       );
       await Future.wait(futures).timeout(const Duration(seconds: 4));
+      _lastSavedLocaleCode = localeCode;
     } catch (e) {
       debugPrint('HomeWidgetService: Failed saving widget locale strings: $e');
     }
   }
 
   /// Re-syncs all native widgets with active locale strings and updates their UI.
-  Future<void> syncAllWidgetsWithLocale(Locale locale) async {
+  /// Skips duplicate broadcasts when the locale has not changed unless [force] is true.
+  Future<void> syncAllWidgetsWithLocale(Locale locale, {bool force = false}) async {
+    final changed = _lastSavedLocaleCode != locale.languageCode;
     setActiveLocale(locale);
-    await saveLocaleStrings(locale);
+    if (!force && !changed) return;
+    await saveLocaleStrings(locale, force);
     await updateWidgets();
   }
 
@@ -256,5 +267,6 @@ class HomeWidgetService {
     _widgetClickedSubscription = null;
     _deepLinkHandler = null;
     _isInitialized = false;
+    _lastSavedLocaleCode = null;
   }
 }

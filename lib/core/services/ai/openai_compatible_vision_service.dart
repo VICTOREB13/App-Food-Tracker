@@ -12,6 +12,7 @@ import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
 import 'package:food_tracker/features/food_entry/models/food_item.dart';
 import 'package:food_tracker/features/food_entry/models/meal_analysis_result.dart';
 import 'package:food_tracker/features/food_entry/services/image_processing_service.dart';
+import 'package:food_tracker/features/food_entry/services/jpeg_header_reader.dart';
 
 /// Multimodal vision provider for OpenAI-compatible BYOK APIs (OpenRouter, OpenCode Go, OpenCode API).
 /// Intentionally never invokes Google Gemini's Decision Gate service.
@@ -47,12 +48,21 @@ class OpenAiCompatibleVisionService implements IVisionModelProvider {
           ? overrideTokens
           : await SecureStorageService.instance.getMaxOutputTokens() ?? 4096;
 
-  Future<Uint8List> _prepareImageBytes(Uint8List rawBytes, {bool highDetail = false}) =>
-      _imageProcessor.compressAndResizeAsync(
-        rawBytes,
-        targetMaxDimension: ImageProcessingService.resolveDimension(highDetail: highDetail),
-        quality: 85,
-      );
+  Future<Uint8List> _prepareImageBytes(Uint8List rawBytes, {bool highDetail = false}) async {
+    final maxDim = ImageProcessingService.resolveDimension(highDetail: highDetail);
+    if (JpegHeaderReader.isCompactUprightJpeg(
+      rawBytes,
+      maxDimension: maxDim,
+      maxBytes: ImageProcessingService.compactJpegBytesLimit,
+    )) {
+      return rawBytes;
+    }
+    return _imageProcessor.compressAndResizeAsync(
+      rawBytes,
+      targetMaxDimension: maxDim,
+      quality: 85,
+    );
+  }
 
   List<Map<String, dynamic>> _buildImageMessages(
     String system,

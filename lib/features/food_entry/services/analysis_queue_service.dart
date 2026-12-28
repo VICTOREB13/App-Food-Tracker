@@ -31,6 +31,7 @@ class AnalysisQueueService extends ChangeNotifier {
   @visibleForTesting IVisionModelProvider Function({required String apiKey, required String modelName, String? masterPrompt})? visionFactoryOverride;
 
   final List<AnalysisTask> _tasks = [];
+  final Map<String, CompressedTaskFrames> _compressedCache = {};
   bool _isWorkerRunning = false;
   String? _lastFgStage;
 
@@ -57,12 +58,11 @@ class AnalysisQueueService extends ChangeNotifier {
   }
 
   Future<AnalysisTask> _enqueue(AnalysisTask task) async {
-    await AnalysisQueuePersistenceHelper.presaveImagesIfNeeded(task);
+    final cached = await AnalysisQueuePersistenceHelper.presaveImagesIfNeeded(task);
+    if (cached != null) _compressedCache[task.id] = cached;
     _tasks.insert(0, task);
     await _persistTaskToDb(task);
-    notifyListeners();
-    _triggerWorker();
-    return task;
+    notifyListeners(); _triggerWorker(); return task;
   }
 
   Future<AnalysisTask> enqueueMealAnalysis({
@@ -128,16 +128,16 @@ class AnalysisQueueService extends ChangeNotifier {
     var l10n = AnalysisQueueContextHelper.currentL10n();
     final rawPrimary = task.rawImageBytes;
     try {
-      await AnalysisQueuePersistenceHelper.compressAndSaveForProcessing(
-        task, l10n: l10n, onProgress: _updateProgress,
-      );
+      final mem = _compressedCache.remove(task.id) ??
+          await AnalysisQueuePersistenceHelper.compressAndSaveForProcessing(task, l10n: l10n, onProgress: _updateProgress);
       final config = await AnalysisProviderHelper.resolve();
-      activeProvider = config.provider;
-      l10n = AnalysisQueueContextHelper.l10nFor(config.language);
+      activeProvider = config.provider; l10n = AnalysisQueueContextHelper.l10nFor(config.language);
       final file = File(task.imagePath);
-      if (!await file.exists()) throw Exception(l10n.queueImageMissingError);
-      final bytes = await file.readAsBytes();
-      final extras = await AnalysisQueueContextHelper.loadExtraFrames(extraImagePaths: task.extraImagePaths, inMemoryExtras: task.extraFrameBytes);
+      if (mem == null && !await file.exists()) throw Exception(l10n.queueImageMissingError);
+      final bytes = mem?.primary ?? await file.readAsBytes();
+      final extras = (mem != null && mem.extras.length == task.extraImagePaths.length)
+          ? (bytes: mem.extras, paths: task.extraImagePaths)
+          : await AnalysisQueueContextHelper.loadExtraFrames(extraImagePaths: task.extraImagePaths, inMemoryExtras: task.extraFrameBytes);
       final extraBytes = extras.bytes;
       if (extras.paths.length != task.extraImagePaths.length) task.extraImagePaths = extras.paths;
       final isMetered = await BackgroundAnalysisService.instance.isMeteredNetwork();
@@ -278,7 +278,7 @@ class AnalysisQueueService extends ChangeNotifier {
   }
 
   Future<void> dismissTask(String taskId) async {
-    final task = _findTask(taskId);
+    final task = _findTask(taskId); _compressedCache.remove(taskId);
     if (task != null) { task.rawImageBytes = null; task.extraFrameBytes = null; }
     _tasks.removeWhere((t) => t.id == taskId);
     notifyListeners();
@@ -293,5 +293,5 @@ class AnalysisQueueService extends ChangeNotifier {
   }
 
   @visibleForTesting void addTaskForTesting(AnalysisTask task) { _tasks.add(task); notifyListeners(); }
-  @visibleForTesting void clearAllTasksForTesting() { _tasks.clear(); notifyListeners(); }
+  @visibleForTesting void clearAllTasksForTesting() { _tasks.clear(); _compressedCache.clear(); notifyListeners(); }
 }

@@ -74,6 +74,16 @@ class _DummyImageProcessor extends Fake implements ImageProcessingService {
   }
 }
 
+Uint8List _minimalJpeg({required int width, required int height}) => Uint8List.fromList([
+      0xFF, 0xD8,
+      0xFF, 0xC0, 0x00, 0x0B, 0x08,
+      (height >> 8) & 0xFF, height & 0xFF,
+      (width >> 8) & 0xFF, width & 0xFF,
+      0x01, 0x01, 0x11, 0x00,
+      0xFF, 0xDA, 0x00, 0x02,
+      0xFF, 0xD9,
+    ]);
+
 void main() {
   group('DecisionGateService Unit Tests', () {
     late _FakeSecureStorage fakeStorage;
@@ -192,35 +202,29 @@ void main() {
       expect(result.recommendedThinkingLevel, equals('LOW'));
     });
 
-    test('Skips redundant recompression when photoBytes is already a compact JPEG', () async {
+    test('Skips redundant recompression when photoBytes is a compact <=512px JPEG and resizes >512px under 64KB', () async {
       await secureStorageService.setGeminiApiKey('AIzaSyValidKey');
-      final compactJpeg = Uint8List.fromList([0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3, 4]);
-
-      final mockClient = MockClient((request) async {
-        return http.Response(
-          jsonEncode({
-            'answers': {
-              'is_food': {'noul': 0.95},
-              'image_quality': {'choice': 'high'},
-              'dish_complexity': {'choice': 'extreme'},
-              'meal_category': {'choice': 'dinner'},
-            },
-          }),
-          200,
-        );
-      });
-
+      final compactJpeg = _minimalJpeg(width: 512, height: 384);
+      final hugeUnder64k = _minimalJpeg(width: 2048, height: 1536);
       final service = DecisionGateService(
-        restClient: GeminiRestClient(client: mockClient),
+        restClient: GeminiRestClient(client: MockClient((_) async => http.Response(
+          jsonEncode({'answers': {
+            'is_food': {'noul': 0.95}, 'image_quality': {'choice': 'high'},
+            'dish_complexity': {'choice': 'extreme'}, 'meal_category': {'choice': 'dinner'},
+          }}), 200,
+        ))),
         secureStorage: secureStorageService,
         imageProcessor: dummyImageProcessor,
       );
 
-      final result = await service.evaluatePhoto(photoBytes: compactJpeg);
-
+      final compactResult = await service.evaluatePhoto(photoBytes: compactJpeg);
       expect(dummyImageProcessor.callCount, equals(0));
-      expect(result.dishComplexity, equals('extreme'));
-      expect(result.recommendedThinkingLevel, equals('XHIGH'));
+      expect(compactResult.dishComplexity, equals('extreme'));
+      expect(compactResult.recommendedThinkingLevel, equals('XHIGH'));
+
+      await service.evaluatePhoto(photoBytes: hugeUnder64k);
+      expect(dummyImageProcessor.callCount, equals(1));
+      expect(dummyImageProcessor.recordedDimensions, equals([512]));
     });
 
     test('Candidate text with explanatory text surrounding json is parsed cleanly', () async {
