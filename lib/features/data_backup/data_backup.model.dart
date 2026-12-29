@@ -37,6 +37,7 @@ class BackupMetadata {
   final int fastingLogsCount;
   final int dishwareCount;
   final int templatesCount;
+  final int correctionMemoryCount;
 
   const BackupMetadata({
     required this.path,
@@ -51,6 +52,7 @@ class BackupMetadata {
     this.fastingLogsCount = 0,
     this.dishwareCount = 0,
     this.templatesCount = 0,
+    this.correctionMemoryCount = 0,
   });
 
   /// Human-readable file size in Kilobytes.
@@ -69,6 +71,7 @@ class BackupMetadata {
     int? fastingLogsCount,
     int? dishwareCount,
     int? templatesCount,
+    int? correctionMemoryCount,
   }) {
     return BackupMetadata(
       path: path ?? this.path,
@@ -85,6 +88,7 @@ class BackupMetadata {
       fastingLogsCount: fastingLogsCount ?? this.fastingLogsCount,
       dishwareCount: dishwareCount ?? this.dishwareCount,
       templatesCount: templatesCount ?? this.templatesCount,
+      correctionMemoryCount: correctionMemoryCount ?? this.correctionMemoryCount,
     );
   }
 
@@ -102,6 +106,7 @@ class BackupMetadata {
       fastingLogsCount: (map['fasting_logs_count'] as num?)?.toInt() ?? 0,
       dishwareCount: (map['calibrated_dishware_count'] as num?)?.toInt() ?? 0,
       templatesCount: (map['meal_templates_count'] as num?)?.toInt() ?? 0,
+      correctionMemoryCount: (map['food_correction_memory_count'] as num?)?.toInt() ?? 0,
     );
   }
 
@@ -118,6 +123,7 @@ class BackupMetadata {
         'fasting_logs_count': fastingLogsCount,
         'calibrated_dishware_count': dishwareCount,
         'meal_templates_count': templatesCount,
+        'food_correction_memory_count': correctionMemoryCount,
       };
 
   @override
@@ -136,7 +142,8 @@ class BackupMetadata {
           mealImagesCount == other.mealImagesCount &&
           fastingLogsCount == other.fastingLogsCount &&
           dishwareCount == other.dishwareCount &&
-          templatesCount == other.templatesCount;
+          templatesCount == other.templatesCount &&
+          correctionMemoryCount == other.correctionMemoryCount;
 
   @override
   int get hashCode => Object.hash(
@@ -152,6 +159,7 @@ class BackupMetadata {
         fastingLogsCount,
         dishwareCount,
         templatesCount,
+        correctionMemoryCount,
       );
 }
 

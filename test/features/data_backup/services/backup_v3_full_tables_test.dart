@@ -70,8 +70,8 @@ void main() {
 
       final exportedFile = await ctrl.exportBackup(customDirectoryPath: tempDir.path);
       final rawJson = json.decode(await exportedFile.readAsString()) as Map<String, dynamic>;
-      expect(rawJson['version'], equals('3.0.0'));
-      expect(rawJson['schema_version'], equals(3));
+      expect(rawJson['version'], equals('4.0.0'));
+      expect(rawJson['schema_version'], equals(4));
       expect(rawJson['meals_count'], equals(1));
       expect(rawJson['meal_images_count'], equals(2));
       expect(rawJson['pantry_count'], equals(1));
@@ -80,6 +80,9 @@ void main() {
       expect(rawJson['fasting_logs_count'], equals(2));
       expect(rawJson['calibrated_dishware_count'], equals(1));
       expect(rawJson['meal_templates_count'], equals(1));
+      expect(rawJson['food_correction_memory_count'], equals(0));
+      expect(rawJson.containsKey('ai_cache'), isFalse);
+      expect(rawJson.containsKey('barcode_cache'), isFalse);
 
       final meta = await ctrl.inspectBackupFile(exportedFile);
       expect(meta.mealsCount, equals(1));
@@ -90,6 +93,7 @@ void main() {
       expect(meta.fastingLogsCount, equals(2));
       expect(meta.dishwareCount, equals(1));
       expect(meta.templatesCount, equals(1));
+      expect(meta.correctionMemoryCount, equals(0));
 
       await DatabaseService.instance.closeForTesting();
 
@@ -144,7 +148,8 @@ void main() {
       final ctrl = DataBackupController(databasePort: SqfliteDatabaseAdapter());
 
       final exported = json.decode(await ctrl.exportToJsonString()) as Map<String, dynamic>;
-      expect(exported['schema_version'], equals(3));
+      expect(exported['schema_version'], equals(4));
+      expect(exported['version'], equals('4.0.0'));
       expect(exported['meals_count'], equals(1));
       expect(exported['meal_images'], isEmpty);
       expect(exported['pantry_items'], isEmpty);
@@ -154,6 +159,10 @@ void main() {
       expect(exported['fasting_logs'], isEmpty);
       expect(exported['calibrated_dishware'], isEmpty);
       expect(exported['meal_templates'], isEmpty);
+      expect(exported['food_correction_memory'], isEmpty);
+      expect(exported['food_correction_memory_count'], equals(0));
+      expect(exported.containsKey('ai_cache'), isFalse);
+      expect(exported.containsKey('barcode_cache'), isFalse);
     });
 
     test('restores cleanly into extended schema with extra columns (e.g. search_text)', () async {

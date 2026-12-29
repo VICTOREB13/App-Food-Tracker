@@ -9,27 +9,24 @@ import 'package:food_tracker/features/food_entry/models/meal_image.dart';
 import 'package:food_tracker/features/food_entry/models/meal_template.dart';
 import 'package:food_tracker/features/pantry_inventory/models/pantry_item.dart';
 import 'package:food_tracker/features/settings_profile/models/user_profile.dart';
+import 'backup_correction_memory_helper.dart';
 
-/// Transactional snapshot helper for Backup schema v3 export and restore
-/// across all 8 SQLite business tables (< 300 LoC budget).
+/// Transactional snapshot helper for Backup schema v4 export and restore across
+/// 9 SQLite business tables (strictly excluding ephemeral caches).
 class BackupSnapshotHelper {
   static const int _sqlChunkSize = 500;
 
-  /// Builds a schema v3 export payload from [db], safely returning empty lists
-  /// when optional or newer tables are absent in partial/older databases.
+  /// Builds a schema v4 export payload from [db], safely returning empty lists
+  /// when newer tables are absent and excluding `ai_cache`/`barcode_cache`.
   static Future<Map<String, dynamic>> buildExportSnapshot(Database db) async {
     final meals = await _exportList(db, 'meals', (c) => c.contains('date') ? 'date DESC' : null, (r) => Meal.fromSqliteMap(r).toJson());
-    final mealImages = await _exportList(
-      db,
-      'meal_images',
-      (c) => c.contains('meal_id') && c.contains('sort_order') ? 'meal_id ASC, sort_order ASC' : null,
-      (r) => MealImage.fromSqliteMap(r).toSqliteMap(),
-    );
+    final mealImages = await _exportList(db, 'meal_images', (c) => c.contains('meal_id') && c.contains('sort_order') ? 'meal_id ASC, sort_order ASC' : null, (r) => MealImage.fromSqliteMap(r).toSqliteMap());
     final pantry = await _exportList(db, 'pantry_items', (_) => null, (r) => PantryItem.fromSqliteMap(r).toJson());
     final weightLogs = await _exportList(db, 'weight_logs', (c) => c.contains('date') ? 'date DESC' : null, (r) => WeightLog.fromSqliteMap(r).toJson());
     final fastingLogs = await _exportList(db, 'fasting_logs', (c) => c.contains('start_time') ? 'start_time DESC' : null, (r) => FastingLog.fromMap(r).toJson());
     final dishware = await _exportList(db, 'calibrated_dishware', (c) => c.contains('created_at') ? 'created_at ASC' : null, (r) => CalibratedDishware.fromMap(r).toJson());
     final templates = await _exportList(db, 'meal_templates', (c) => c.contains('created_at') ? 'created_at DESC' : null, (r) => MealTemplate.fromMap(r).toJson());
+    final correctionMemory = await BackupCorrectionMemoryHelper.exportRows(db);
 
     final profileCols = await DatabaseSchema.getTableColumns(db, db, 'user_profile');
     Map<String, dynamic>? userProfile;
@@ -40,8 +37,8 @@ class BackupSnapshotHelper {
 
     return {
       'app': 'Victor Engineer Food Tracker',
-      'version': '3.0.0',
-      'schema_version': 3,
+      'version': '4.0.0',
+      'schema_version': 4,
       'export_date': DateTime.now().toIso8601String(),
       'meals_count': meals.length,
       'meal_images_count': mealImages.length,
@@ -51,6 +48,7 @@ class BackupSnapshotHelper {
       'fasting_logs_count': fastingLogs.length,
       'calibrated_dishware_count': dishware.length,
       'meal_templates_count': templates.length,
+      'food_correction_memory_count': correctionMemory.length,
       'meals': meals,
       'meal_images': mealImages,
       'pantry_items': pantry,
@@ -59,14 +57,15 @@ class BackupSnapshotHelper {
       'fasting_logs': fastingLogs,
       'calibrated_dishware': dishware,
       'meal_templates': templates,
+      'food_correction_memory': correctionMemory,
     };
   }
 
-  /// Restores a normalized v1/v2/v3 backup payload inside a single SQLite transaction.
-  /// Filters every row against live table columns and preserves FK and single-row invariants.
+  /// Restores a normalized v1/v2/v3/v4 backup payload inside a single SQLite transaction.
+  /// Preserves local `food_correction_memory` on legacy backups and ignores ephemeral caches.
   static Future<Map<String, int>> restoreSnapshot(Database db, Map<String, dynamic> normalized) async {
     int importedMeals = 0, importedMealImages = 0, importedPantry = 0, importedWeightLogs = 0;
-    int importedUserProfile = 0, importedFastingLogs = 0, importedDishware = 0, importedTemplates = 0;
+    int importedUserProfile = 0, importedFastingLogs = 0, importedDishware = 0, importedTemplates = 0, importedCorrectionMemory = 0;
 
     await db.transaction((txn) async {
       final mealCols = await DatabaseSchema.getTableColumns(db, txn, 'meals');
@@ -78,6 +77,7 @@ class BackupSnapshotHelper {
       final fastingCols = await DatabaseSchema.getTableColumns(db, txn, 'fasting_logs');
       final dishwareCols = await DatabaseSchema.getTableColumns(db, txn, 'calibrated_dishware');
       final templateCols = await DatabaseSchema.getTableColumns(db, txn, 'meal_templates');
+      final correctionCols = await DatabaseSchema.getTableColumns(db, txn, BackupCorrectionMemoryHelper.tableName);
 
       final rawMeals = normalized['meals'];
       final parsedMeals = (mealCols.isNotEmpty && rawMeals is List)
@@ -159,6 +159,7 @@ class BackupSnapshotHelper {
       if (hasDefaultDishware && dishwareCols.contains('is_default')) {
         await txn.update('calibrated_dishware', {'is_default': 0}, where: 'is_default = 1');
       }
+      final correctionRows = await BackupCorrectionMemoryHelper.prepareRestore(txn, correctionCols, normalized);
 
       final batch = txn.batch();
       importedMeals = _batchInsertModels(batch, 'meals', mealCols, parsedMeals, (m) => m.toSqliteMap());
@@ -194,6 +195,7 @@ class BackupSnapshotHelper {
       importedFastingLogs = _batchInsertModels(batch, 'fasting_logs', fastingCols, fastingLogs, (f) => f.toMap());
       importedDishware = _batchInsertModels(batch, 'calibrated_dishware', dishwareCols, dishwareList, (d) => d.toMap());
       importedTemplates = _batchInsertRaw(batch, 'meal_templates', templateCols, normalized['meal_templates'], (m) => MealTemplate.fromJson(m).toMap());
+      if (correctionRows != null) importedCorrectionMemory = BackupCorrectionMemoryHelper.enqueueInserts(batch, correctionRows);
       await batch.commit(noResult: true);
     });
 
@@ -206,6 +208,7 @@ class BackupSnapshotHelper {
       'imported_fasting_logs': importedFastingLogs,
       'imported_dishware': importedDishware,
       'imported_templates': importedTemplates,
+      'imported_correction_memory': importedCorrectionMemory,
     };
   }
 
