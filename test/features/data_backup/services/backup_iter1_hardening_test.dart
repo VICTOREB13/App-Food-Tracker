@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:food_tracker/core/database/daos/database_schema.dart';
+import 'package:food_tracker/core/database/daos/user_profile_dao.dart';
 import 'package:food_tracker/features/data_backup/services/backup_snapshot_helper.dart';
 import 'package:food_tracker/features/food_entry/models/food_item.dart';
 import 'package:food_tracker/features/food_entry/models/meal.dart';
@@ -86,6 +87,125 @@ void main() {
       expect(cleared, isEmpty);
       expect(replaced.map((r) => r['id']), equals(['i-new']));
       await db.close();
+    });
+
+    test('restoreSnapshot replaces existing user_profile when backup uses a different id', () async {
+      final db = await databaseFactoryFfi.openDatabase(
+        inMemoryDatabasePath,
+        options: OpenDatabaseOptions(
+          version: 8,
+          singleInstance: false,
+          onCreate: (d, _) => DatabaseSchema.createAllTables(d),
+        ),
+      );
+      addTearDown(db.close);
+      final dao = UserProfileDao(() async => db);
+
+      await dao.saveUserProfile(UserProfile(
+        id: 'old-device-profile',
+        name: 'Viejo',
+        age: 28,
+        height: 175,
+        weight: 80,
+        bmr: 1700,
+        tdee: 2400,
+        targetCalories: 2000,
+        targetProtein: 150,
+        targetCarbs: 200,
+        targetFat: 65,
+        updatedAt: DateTime(2026, 12, 1),
+      ));
+
+      final res = await BackupSnapshotHelper.restoreSnapshot(db, {
+        'meals': <Map<String, dynamic>>[],
+        'user_profile': {
+          'id': 'restored-profile',
+          'name': 'Restaurado',
+          'age': '32',
+          'height': '180',
+          'weight': '76.5',
+          'estimated_steps': '10500',
+          'bmr': '1760',
+          'tdee': '2600',
+          'target_calories': '2200',
+          'target_protein': '165',
+          'target_carbs': '230',
+          'target_fat': '68',
+          'updated_at': '2026-11-15T10:00:00.000Z',
+        },
+      });
+
+      expect(res['imported_user_profile'], equals(1));
+      final rows = await db.query('user_profile');
+      expect(rows, hasLength(1));
+      final active = await dao.getUserProfile();
+      expect(active?.id, equals('restored-profile'));
+      expect(active?.name, equals('Restaurado'));
+      expect(active?.age, equals(32));
+      expect(active?.estimatedSteps, equals(10500));
+    });
+
+    test('UserProfileDao.getUserProfile and export order by updated_at DESC and legacy missing id defaults to primary', () async {
+      final db = await databaseFactoryFfi.openDatabase(
+        inMemoryDatabasePath,
+        options: OpenDatabaseOptions(
+          version: 8,
+          singleInstance: false,
+          onCreate: (d, _) => DatabaseSchema.createAllTables(d),
+        ),
+      );
+      addTearDown(db.close);
+      final dao = UserProfileDao(() async => db);
+
+      await dao.saveUserProfile(UserProfile(
+        id: 'older',
+        name: 'Older',
+        age: 25,
+        height: 170,
+        weight: 70,
+        bmr: 1650,
+        tdee: 2200,
+        targetCalories: 1900,
+        targetProtein: 140,
+        targetCarbs: 190,
+        targetFat: 60,
+        updatedAt: DateTime(2026, 1, 1),
+      ));
+      await dao.saveUserProfile(UserProfile(
+        id: 'newer',
+        name: 'Newer',
+        age: 26,
+        height: 170,
+        weight: 68,
+        bmr: 1630,
+        tdee: 2180,
+        targetCalories: 1850,
+        targetProtein: 145,
+        targetCarbs: 180,
+        targetFat: 58,
+        updatedAt: DateTime(2026, 12, 20),
+      ));
+
+      expect((await dao.getUserProfile())?.id, equals('newer'));
+      final snap = await BackupSnapshotHelper.buildExportSnapshot(db);
+      expect((snap['user_profile'] as Map<String, dynamic>)['id'], equals('newer'));
+
+      final legacy = UserProfile.fromMap(const {
+        'name': 'Legacy',
+        'age': '35',
+        'estimated_steps': 'NaN',
+        'height': '172',
+        'weight': '74',
+        'bmr': 1680,
+        'tdee': 2300,
+        'target_calories': 2000,
+        'target_protein': 150,
+        'target_carbs': 200,
+        'target_fat': 65,
+      });
+      expect(legacy.id, equals('primary'));
+      expect(legacy.age, equals(35));
+      expect(legacy.estimatedSteps, equals(8000));
     });
   });
 }

@@ -4,6 +4,7 @@ import 'package:food_tracker/core/database/daos/ai_cache_dao.dart';
 import 'package:food_tracker/core/database/daos/barcode_cache_dao.dart';
 import 'package:food_tracker/core/database/daos/correction_memory_dao.dart';
 import 'package:food_tracker/core/database/daos/database_connection_factory.dart';
+import 'package:food_tracker/core/database/daos/database_maintenance_helper.dart';
 import 'package:food_tracker/core/database/daos/database_schema.dart';
 import 'package:food_tracker/core/database/daos/meal_dao.dart';
 import 'package:food_tracker/features/food_entry/models/food_item.dart';
@@ -107,7 +108,16 @@ void main() {
       expect(indices, isNot(contains('idx_meals_date_type')));
       expect(indices, isNot(contains('idx_fasting_logs_active')));
       expect(indices, isNot(contains('idx_calibrated_dishware_default')));
-      expect(indices, contains('idx_meals_image_dhash'));
+      expect(indices, containsAll([
+        'idx_meals_image_dhash',
+        'idx_meals_date',
+        'idx_meals_date_key',
+        'idx_meals_meal_type',
+        'idx_meals_image_path',
+        'idx_fasting_logs_start',
+        'idx_fasting_logs_single_active',
+        'idx_dishware_single_default',
+      ]));
 
       final mealCols = await DatabaseSchema.getTableColumns(db, db, 'meals');
       final itemCols = await DatabaseSchema.getTableColumns(db, db, 'meal_items');
@@ -144,6 +154,8 @@ void main() {
 
       final referenced = await dao.getReferencedImagePaths();
       expect(referenced, equals({'/tmp/main.jpg', '/tmp/extra.jpg'}));
+      final imgRows = await db.query('meal_images', where: 'meal_id = ?', whereArgs: ['batch-1'], orderBy: 'sort_order ASC');
+      expect(imgRows.map((r) => r['image_path']), equals(['/tmp/main.jpg', '/tmp/extra.jpg']));
 
       final noImages = await dao.getMealsForExport(DateTime(2026, 12, 1), DateTime(2026, 12, 31), includeImages: false);
       expect(noImages.single.imagePath, isNull);
@@ -200,6 +212,54 @@ void main() {
       expect(rec?.stdDev, equals(10.0));
       await corrDao.clear();
       expect(await corrDao.getAll(), isEmpty);
+    });
+
+    test('pruneExpiredCachesOnce removes expired rows from both caches once per DB handle', () async {
+      final db = await _openFreshV8();
+      addTearDown(db.close);
+      final aiDao = AiCacheDao(() async => db);
+      final barcodeDao = BarcodeCacheDao(() async => db);
+      final past = DateTime.now().toUtc().subtract(const Duration(days: 30));
+
+      await aiDao.put(
+        cacheKey: 'expired-ai',
+        namespace: 'ns',
+        responseJson: '{}',
+        modelId: 'm',
+        promptVersion: 'v1',
+        ttl: const Duration(hours: 1),
+        now: past,
+      );
+      await aiDao.put(
+        cacheKey: 'fresh-ai',
+        namespace: 'ns',
+        responseJson: '{}',
+        modelId: 'm',
+        promptVersion: 'v1',
+        ttl: const Duration(days: 1),
+      );
+      await barcodeDao.putNotFound('000-expired', ttl: const Duration(hours: 1), now: past);
+      await barcodeDao.putNotFound('111-fresh', ttl: const Duration(days: 1));
+
+      await DatabaseMaintenanceHelper.pruneExpiredCachesOnce(db, aiDao, barcodeDao);
+
+      expect(await db.query('ai_cache'), hasLength(1));
+      expect((await db.query('ai_cache')).single['cache_key'], equals('fresh-ai'));
+      expect(await db.query('barcode_cache'), hasLength(1));
+      expect((await db.query('barcode_cache')).single['barcode'], equals('111-fresh'));
+
+      // Second call on the same handle is a no-op (once per DB init).
+      await aiDao.put(
+        cacheKey: 'expired-ai-2',
+        namespace: 'ns',
+        responseJson: '{}',
+        modelId: 'm',
+        promptVersion: 'v1',
+        ttl: const Duration(hours: 1),
+        now: past,
+      );
+      await DatabaseMaintenanceHelper.pruneExpiredCachesOnce(db, aiDao, barcodeDao);
+      expect(await db.query('ai_cache'), hasLength(2));
     });
   });
 }

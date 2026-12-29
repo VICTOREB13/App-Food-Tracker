@@ -167,7 +167,9 @@ class PantryDao implements IPantryDao {
       return rows.map((p) => PantryItem.fromSqliteMap(p)).toList();
     } catch (e) {
       debugPrint('Warning: FTS5 query failed, falling back to LIKE: $e');
-      PantryFts5Helper.markUnavailable(db);
+      if (PantryFts5Helper.isPermanentFtsError(e)) {
+        PantryFts5Helper.markUnavailable(db);
+      }
       return null;
     }
   }

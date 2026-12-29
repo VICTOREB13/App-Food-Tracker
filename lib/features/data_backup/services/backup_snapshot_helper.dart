@@ -31,7 +31,7 @@ class BackupSnapshotHelper {
     final profileCols = await DatabaseSchema.getTableColumns(db, db, 'user_profile');
     Map<String, dynamic>? userProfile;
     if (profileCols.isNotEmpty) {
-      final rows = await db.query('user_profile', limit: 1);
+      final rows = await db.query('user_profile', orderBy: profileCols.contains('updated_at') ? 'updated_at DESC' : null, limit: 1);
       if (rows.isNotEmpty) userProfile = UserProfile.fromSqliteMap(rows.first).toJson();
     }
 
@@ -188,6 +188,7 @@ class BackupSnapshotHelper {
       importedWeightLogs = _batchInsertRaw(batch, 'weight_logs', weightCols, normalized['weight_logs'], (m) => WeightLog.fromJson(m).toSqliteMap());
       final userProfile = normalized['user_profile'];
       if (profileCols.isNotEmpty && userProfile is Map && userProfile.isNotEmpty) {
+        await txn.delete('user_profile');
         final map = UserProfile.fromJson(Map<String, dynamic>.from(userProfile)).toSqliteMap();
         batch.insert('user_profile', _filterColumns(map, profileCols), conflictAlgorithm: ConflictAlgorithm.replace);
         importedUserProfile = 1;
@@ -200,14 +201,10 @@ class BackupSnapshotHelper {
     });
 
     return {
-      'imported_meals': importedMeals,
-      'imported_pantry': importedPantry,
-      'imported_weight_logs': importedWeightLogs,
-      'imported_user_profile': importedUserProfile,
-      'imported_meal_images': importedMealImages,
-      'imported_fasting_logs': importedFastingLogs,
-      'imported_dishware': importedDishware,
-      'imported_templates': importedTemplates,
+      'imported_meals': importedMeals, 'imported_pantry': importedPantry,
+      'imported_weight_logs': importedWeightLogs, 'imported_user_profile': importedUserProfile,
+      'imported_meal_images': importedMealImages, 'imported_fasting_logs': importedFastingLogs,
+      'imported_dishware': importedDishware, 'imported_templates': importedTemplates,
       'imported_correction_memory': importedCorrectionMemory,
     };
   }

@@ -132,6 +132,7 @@ class DatabaseService implements IDatabaseService {
     _initFuture = DatabaseConnectionFactory.openFoodTrackerDatabase();
     try {
       _database = await _initFuture!;
+      DatabaseMaintenanceHelper.schedulePruneExpiredCaches(_database!, _aiCacheDao, _barcodeCacheDao);
       return _database!;
     } catch (e) {
       _initFuture = null;
@@ -140,7 +141,8 @@ class DatabaseService implements IDatabaseService {
   }
 
   @override
-  Future<void> init() async => await database;
+  Future<void> init() async => DatabaseMaintenanceHelper.schedulePruneExpiredCaches(
+      await database, _aiCacheDao, _barcodeCacheDao);
 
   // Delegations to specialized DAOs
   @override
