@@ -38,6 +38,10 @@ Documentos relacionados: [Visión general](../project_overview.md) · [Arquitect
 | `AppColors.aiAccent` | `#8B5CF6` | `#8B5CF6` | Acento principal de funciones IA |
 | `AppColors.aiSurface(context)` | `#1E1B2E` | `#F5F3FF` | Fondo de tarjetas `VeAiInsightCard` y hojas IA |
 | `AppColors.aiBorder(context)` | `#3B2F63` | `#DDD6FE` | Borde de 1 px para bloques IA |
+| `AppColors.primaryFill` | `#B91C1C` | `#B91C1C` | Relleno sólido AA con texto blanco (`6.47:1`) |
+| `AppColors.successFill` | `#047857` | `#047857` | Relleno sólido AA de éxito con texto blanco (`5.48:1`) |
+| `AppColors.aiFill` | `#6D28D9` | `#6D28D9` | Relleno sólido AA lavanda con texto blanco (`6.99:1`) |
+| `AppColors.warningText(context)` | `#FCD34D` | `#92400E` | Texto de aviso con contraste WCAG AA |
 | `AppColors.aiText(context)` | `#C4B5FD` | `#5B21B6` | Etiquetas y encabezados IA con contraste WCAG AA |
 
 `AppColors.textForAccent(context, accent)` devuelve el tono oscurecido en modo claro para asegurar legibilidad WCAG AA sobre fondos claros (`#047857`, `#B45309`, `#0369A1`, `#0E7490`, `#C2410C`, `#B91C1C`, `#6D28D9`).
@@ -121,7 +125,9 @@ Definidos en `lib/core/services/theme/meal_accent_palette.dart` mediante `MealAc
 | Archivo | Componente | Rol |
 | --- | --- | --- |
 | `lib/core/ui/components/ve_ai_insight_card.dart` | Tarjeta IA lavanda | Contenedor semántico con `aiSurface`, `aiBorder` y `aiText` para respuestas del asesor y bloques inteligentes. |
-| `lib/core/ui/components/ve_floating_bottom_dock.dart` | Dock flotante inferior | Navegación de 4 pestañas con `ClipRRect`, `BackdropFilter`, objetivos >= 48 dp y `Semantics`. |
+| `lib/core/ui/components/ve_bottom_sheet_scaffold.dart` | Hoja modal estándar | Radio superior `22`, borde `1 px`, drag handle `36×4`, `SafeArea(top: false)` y padding automático `viewInsets.bottom`. |
+| `lib/core/ui/components/ve_dialog_header.dart` | Diálogo plano estándar | `VeDialogSurface` (`elevation: 0`, radio `22`, borde `1 px`) y `VeDialogHeader` con botón de cierre `>= 48 dp`. |
+| `lib/core/ui/components/ve_floating_bottom_dock.dart` | Dock flotante inferior | Navegación de 4 pestañas envuelta en `RepaintBoundary`, superficie opaca (`0.96`/`0.97`, sin `BackdropFilter`), `AppColors.dockShadow`, objetivos `>= 48 dp` y `Semantics`. |
 | `lib/core/ui/components/ve_card.dart` | Superficie de tarjeta | Contenedor base con padding de 16 px, radio `AppColors.cardRadius` (22 px), borde de 1 px en `AppColors.border`, sombra sutil en modo claro controlable con `enableShadow` (`boxShadow: null` en modo oscuro) y ripple carmesí cuando recibe `onTap`. |
 | `lib/core/ui/components/ve_app_bar.dart` | Barra superior | Encabezado con título, subtítulo opcional, `VeLogo` opcional, acciones y fondo del scaffold. |
 | `lib/core/ui/components/ve_bounceable.dart` | Envoltorio táctil | Feedback de escala al presionar (`scaleFactor` 0.96, 110 ms, `Curves.easeInOut`). |

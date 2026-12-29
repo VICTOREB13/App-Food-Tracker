@@ -159,13 +159,11 @@ void main() {
       expect(find.byType(PantryItemTile), findsOneWidget);
       expect(tester.takeException(), isNull);
 
-      final scanFab = tester.widget<FloatingActionButton>(
-        find.byWidgetPredicate(
-          (w) => w is FloatingActionButton && w.heroTag == 'fab_scan_label',
-        ),
+      final scanButton = tester.widget<IconButton>(
+        find.byKey(const ValueKey('pantry_scan_appbar_button')),
       );
-      expect(scanFab.tooltip, isNotNull);
-      expect(scanFab.tooltip, isNotEmpty);
+      expect(scanButton.tooltip, isNotNull);
+      expect(scanButton.tooltip, isNotEmpty);
 
       await tester.tap(find.byKey(const Key('delete_pantry_p1')));
       await tester.pumpAndSettle();
