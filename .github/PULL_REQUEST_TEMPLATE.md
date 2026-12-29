@@ -14,6 +14,15 @@ Marca uno:
 - [ ] `risk:tier-1` — cambio de comportamiento en un slice o contrato (`api_spec.md` / `api/<dominio>.md` / `architecture.md`)
 - [ ] `risk:tier-2` — cambio transversal, de seguridad o de datos (migraciones, auth, release)
 
+## Rollback
+
+- [ ] Reversible limpiamente con `git revert` (si requiere migración destructiva o pasos manuales, marcar `risk:tier-2` y describir el plan de rollback aquí).
+
+## W3 Risk & Security Review (solo risk:tier-2 o rutas sensibles)
+
+- [ ] N/A (`risk:tier-0` / `risk:tier-1` estándar)
+- [ ] Aprobado por W3 (diff-only; en re-review solo `git diff <sha_previo>..HEAD`)
+
 ## Walk en vivo (`verify`)
 
 Veredicto del recorrido real de extremo a extremo:
@@ -31,8 +40,8 @@ Veredicto del recorrido real de extremo a extremo:
 | Paso | Comando o ruta | Exit code | Resultado observado |
 | :--- | :--- | :--- | :--- |
 | 1 | `bun run check:all` | `0` | <!-- ej. 0 fallos, tests en verde --> |
-| 2 | <!-- ruta / endpoint / CLI --> | <!-- 0 / 400 / 200 --> | <!-- salida real --> |
-| 3 | <!-- DOM medido en UI, si aplica --> | <!-- nodos < 800 --> | <!-- consola sin errores --> |
+| 2 | <!-- ruta / endpoint / smoke CLI --> | <!-- 0 / 400 / 200 --> | <!-- salida real / benchmark antes-después si es perf --> |
+| 3 | <!-- checks frontend: DOM, getAnimations, overflow, CLS --> | <!-- nodos < 800 --> | <!-- consola sin errores --> |
 
 **Independencia del Walk:** en `risk:tier-1` y `risk:tier-2`, un worker independiente (`W2 Live-Walker` vía `orca orchestration worker-start`) ejecutó el recorrido. El builder no se auto-aprueba.
 

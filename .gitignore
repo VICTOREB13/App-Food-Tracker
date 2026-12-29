@@ -99,3 +99,12 @@ vendor/
 
 # Rust
 target/
+
+# Alchemist platform goldens (keep goldens/ci/ tracked)
+**/goldens/windows/
+**/goldens/macos/
+**/goldens/linux/
+
+# Flutter generated files (untracked on main)
+android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java
+pubspec.lock

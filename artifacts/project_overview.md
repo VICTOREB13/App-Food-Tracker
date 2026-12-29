@@ -2,7 +2,7 @@
 title: "Victor Engineer - Food Tracker: Visión General"
 tipo: overview
 estado: activo
-fecha: 2026-12-27
+fecha: 2026-12-29
 tags: [proyecto, overview, local-first, flutter, sqlite-wal, gemini, nutricion, vision-artificial, bilingue, vsa]
 ---
 
@@ -29,11 +29,10 @@ El producto cubre el ciclo completo de seguimiento nutricional diario: captura y
 - **Navegación, tipografía y sistema Bento UI:** shell de 4 pestañas con `AppShellView` y `VeFloatingBottomDock`, fuente `Allo` (SIL OFL-1.1) empaquetada localmente en cinco pesos (`400–800`) con cifras tabulares (`AppTypography.numeric`), contraste WCAG AA (`AppColors.textForAccent`), familia lavanda para superficies IA (`VeAiInsightCard`), ajustes agrupados estilo iOS (`SettingsGroupCard`), onboarding con historias, sellos y selectores hápticos de rueda, y tarjetas `VeCard` de radio 22 con sombra sutil en modo claro.
 - **Distribución, exportaciones en isolate y verificación:** exports PDF/CSV y `ChangelogParser` en `Isolate.run`, actualizador con `ETag`/`If-None-Match` (`304`) y SHA-256 en streaming, `SecureStorageService` con caché en memoria y preferencias no secretas en `SharedPreferences`, APK universal + variantes `--split-per-abi` (`arm64-v8a`, `armeabi-v7a`, `x86_64`) con `GitHubReleaseModel` priorizando el universal; arquitectura monolito modular VSA con `1113/1113 PASS` en CI en `v1.10.0` y presupuesto estricto de `< 300 LoC` bajo `lib/`.
 
-El detalle de decisiones, fronteras y topología está en [Arquitectura](./architecture/architecture.md). Los contratos de datos y el sistema visual se mantienen en la especificación de API y el sistema de diseño.
+El detalle de decisiones, fronteras y topología está en [Arquitectura](./architecture/architecture.md). El sistema visual se documenta en [Sistema de Diseño](./architecture/design_system.md).
 
 ## Índice
 
 - [Arquitectura](./architecture/architecture.md)
 - [Changelog](./CHANGELOG.md)
-- [Especificación de API y Datos](./architecture/api_spec.md)
 - [Sistema de Diseño](./architecture/design_system.md)

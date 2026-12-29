@@ -3,7 +3,7 @@ title: Sistema de Diseño
 tipo: design_system
 proyecto: App_Food_Tracker
 estado: activo
-fecha: 2026-12-23
+fecha: 2026-12-29
 tags: [proyecto, design-system, tokens, componentes, vsa, accesibilidad]
 ---
 
@@ -11,7 +11,7 @@ tags: [proyecto, design-system, tokens, componentes, vsa, accesibilidad]
 
 Sistema visual de Victor Engineer - Food Tracker para móvil, escritorio y web. Los tokens se definen en `lib/core/services/theme/theme_manager.dart` (`ThemeManager`, `AppColors`), `lib/core/services/theme/app_theme_data.dart` (`AppTheme`), `lib/core/services/theme/app_typography.dart` (`AppTypography`) y `lib/core/services/theme/meal_accent_palette.dart` (`MealAccentPalette`, `MealAccentStyle`), y los componentes viven en la arquitectura Vertical Slice: primitivas compartidas en `lib/core/ui/components/` y widgets específicos en `lib/features/<slice>/widgets/`.
 
-Documentos relacionados: [Visión general](../project_overview.md) · [Arquitectura](./architecture.md) · [Especificación de API y datos](./api_spec.md).
+Documentos relacionados: [Visión general](../project_overview.md) · [Arquitectura](./architecture.md).
 
 ## Tokens
 
