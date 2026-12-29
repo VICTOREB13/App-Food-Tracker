@@ -11,7 +11,6 @@ import 'package:food_tracker/core/services/ai/decision_gate_service.dart';
 import 'package:food_tracker/core/services/ai/gemini_vision_service.dart';
 import 'package:food_tracker/core/services/platform/background_analysis_service.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
-import 'package:food_tracker/features/dashboard/dashboard.controller.dart';
 import 'package:food_tracker/features/food_entry/food_entry.controller.dart';
 import 'package:food_tracker/features/food_entry/models/food_item.dart';
 import 'package:food_tracker/features/food_entry/models/meal_analysis_result.dart';
@@ -124,7 +123,6 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       await SettingsProfileController.instance.setLocale(const Locale('en'));
       FoodEntryController.resetInstance();
-      DashboardController.resetInstance();
       bg = _FakeBgService();
       BackgroundAnalysisService.setMockInstance(bg);
       processor = _FakeImageProcessor(tempDir);
@@ -145,7 +143,6 @@ void main() {
       SecureStorageService.resetInstance();
       SettingsProfileController.resetInstance();
       FoodEntryController.resetInstance();
-      DashboardController.resetInstance();
       await db.close();
       await DatabaseService.instance.closeForTesting();
       if (await tempDir.exists()) await tempDir.delete(recursive: true);

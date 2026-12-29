@@ -52,10 +52,10 @@ void main() {
     databaseFactory = databaseFactoryFfi;
   });
 
-  group('SettingsController Unit Tests', () {
+  group('SettingsProfileController Unit Tests', () {
     late Database db;
     late FakeSecureStorage fakeStorage;
-    late SettingsController controller;
+    late SettingsProfileController controller;
 
     setUp(() async {
       SharedPreferences.setMockInitialValues({});
@@ -97,14 +97,14 @@ void main() {
       );
       DatabaseService.instance.setDatabaseForTesting(db);
 
-      SettingsController.resetInstance();
-      controller = SettingsController.instance;
+      SettingsProfileController.resetInstance();
+      controller = SettingsProfileController.instance;
     });
 
     tearDown(() async {
       await DatabaseService.instance.closeForTesting();
       SecureStorageService.resetInstance();
-      SettingsController.resetInstance();
+      SettingsProfileController.resetInstance();
     });
 
     test('Initial state before init has default values', () {
@@ -352,9 +352,9 @@ void main() {
     });
   });
 
-  group('SettingsController File Backup Integration Tests', () {
+  group('SettingsProfileController File Backup Integration Tests', () {
     late Database db;
-    late SettingsController controller;
+    late SettingsProfileController controller;
     late Directory tempDir;
 
     setUp(() async {
@@ -370,13 +370,13 @@ void main() {
         ),
       );
       DatabaseService.instance.setDatabaseForTesting(db);
-      SettingsController.resetInstance();
-      controller = SettingsController.instance;
+      SettingsProfileController.resetInstance();
+      controller = SettingsProfileController.instance;
     });
 
     tearDown(() async {
       await DatabaseService.instance.closeForTesting();
-      SettingsController.resetInstance();
+      SettingsProfileController.resetInstance();
       if (await tempDir.exists()) {
         await tempDir.delete(recursive: true);
       }

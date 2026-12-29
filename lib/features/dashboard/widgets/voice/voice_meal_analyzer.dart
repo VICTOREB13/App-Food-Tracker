@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:food_tracker/core/adapters/gemini_ai_vision_adapter.dart';
 import 'package:food_tracker/core/database/database_service.dart';
+import 'package:food_tracker/core/di/service_registry.dart';
 import 'package:food_tracker/core/interfaces/vision_model_provider_interface.dart';
 import 'package:food_tracker/core/models/ai_inference_provider.dart';
 import 'package:food_tracker/core/ports/ai_vision_port.dart';
@@ -9,7 +10,6 @@ import 'package:food_tracker/core/services/ai/ai_error_mapper.dart';
 import 'package:food_tracker/core/services/ai/ai_vision_provider_factory.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
 import 'package:food_tracker/features/food_entry/food_entry.dart';
-import 'package:food_tracker/features/food_entry/services/analysis_provider_helper.dart';
 
 typedef VoiceVisionFactory = IVisionModelProvider Function({
   required String apiKey,
@@ -36,7 +36,7 @@ class VoiceMealAnalyzer {
     AiVisionProviderFactory? providerFactory,
   }) async {
     final trimmedText = text.trim();
-    final storage = SecureStorageService.instance;
+    final storage = resolveService<SecureStorageService>(() => SecureStorageService.instance);
     final activeProvider = await storage.getAiInferenceProvider();
     final apiKey = await storage.getApiKeyForProvider(activeProvider);
     if (apiKey == null || apiKey.trim().isEmpty) {
@@ -54,7 +54,7 @@ class VoiceMealAnalyzer {
     final config = await AnalysisProviderHelper.resolve(storage: storage);
     String? pantryCtx;
     try {
-      final raw = await DatabaseService.instance.getRelevantPantryPromptContext(
+      final raw = await resolveService<DatabaseService>(() => DatabaseService.instance).getRelevantPantryPromptContext(
         contextHint: trimmedText.isNotEmpty ? trimmedText : null,
       );
       if (raw.trim().isNotEmpty) pantryCtx = raw;
@@ -112,7 +112,8 @@ class VoiceMealAnalyzer {
       );
     }
 
-    final mealDate = MealController.instance.selectedDate;
+    final foodEntry = resolveService<FoodEntryController>(() => FoodEntryController.instance);
+    final mealDate = foodEntry.selectedDate;
     final mealNotes = trimmedText.isNotEmpty
         ? '$voiceDictationLabel: "$trimmedText"'
         : voiceDictationLabel;
@@ -131,7 +132,7 @@ class VoiceMealAnalyzer {
     final meal = analysis.items.isNotEmpty
         ? baseMeal.recalculateFromItems(analysis.items)
         : baseMeal;
-    await MealController.instance.addMeal(meal);
+    await foodEntry.upsertMeal(meal);
     return meal;
   }
 }

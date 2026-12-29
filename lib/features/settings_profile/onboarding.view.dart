@@ -1,9 +1,10 @@
+import 'package:food_tracker/core/di/service_registry.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/features/settings_profile/models/user_profile.dart';
 import 'package:food_tracker/core/database/database_service.dart';
-import 'package:food_tracker/features/biometrics_weight/services/metabolic_calculator.dart';
+import 'package:food_tracker/features/biometrics_weight/biometrics_weight.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 import 'package:food_tracker/features/settings_profile/widgets/onboarding/onboarding_activity_step.dart';
 import 'package:food_tracker/features/settings_profile/widgets/onboarding/onboarding_biometrics_step.dart';
@@ -52,7 +53,7 @@ class _OnboardingViewState extends State<OnboardingView> {
 
   Future<void> _loadExistingIfAny() async {
     try {
-      final existing = await DatabaseService.instance.getUserProfile();
+      final existing = await resolveService<DatabaseService>(() => DatabaseService.instance).getUserProfile();
       if (existing != null && mounted) {
         setState(() {
           _name = existing.name ?? _name;

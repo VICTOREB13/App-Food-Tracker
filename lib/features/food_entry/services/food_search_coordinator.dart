@@ -9,11 +9,11 @@ import 'package:food_tracker/core/services/nutrition/open_food_facts_service.dar
 import 'package:food_tracker/core/services/nutrition/usda_food_data_service.dart';
 import 'package:food_tracker/core/services/platform/background_analysis_service.dart';
 import 'package:food_tracker/core/utils/text_normalizer.dart';
-import 'package:food_tracker/features/dashboard/services/recommendations/recommendation_dish_catalog.dart';
+import 'package:food_tracker/features/dashboard/dashboard.dart';
 import 'package:food_tracker/features/food_entry/models/food_search_suggestion.dart';
 import 'package:food_tracker/features/food_entry/models/meal_template.dart';
 import 'package:food_tracker/features/food_entry/services/offline_food_estimator_service.dart';
-import 'package:food_tracker/features/pantry_inventory/models/pantry_item.dart';
+import 'package:food_tracker/core/domain/pantry_item.dart';
 
 class _SearchCacheEntry {
   final List<FoodSearchSuggestion> results;

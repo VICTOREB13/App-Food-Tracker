@@ -14,7 +14,7 @@ import 'package:food_tracker/features/dashboard/services/voice_audio_recorder_se
 import 'package:food_tracker/features/dashboard/widgets/voice/waveform_painter.dart';
 import 'package:food_tracker/features/dashboard/widgets/voice/wavelogs_bottom_sheet.dart';
 import 'package:food_tracker/features/dashboard/widgets/voice_meal_recording_dialog.dart';
-import 'package:food_tracker/features/food_entry/meal_controller.dart';
+import 'package:food_tracker/features/food_entry/food_entry.controller.dart';
 import 'package:food_tracker/features/food_entry/models/food_item.dart';
 import 'package:food_tracker/features/food_entry/models/meal.dart';
 import 'package:food_tracker/features/food_entry/models/meal_analysis_result.dart';
@@ -41,10 +41,10 @@ class _FakeAudioVision extends Fake implements GeminiVisionService {
   }
 }
 
-class _FakeSheetMealController extends Fake implements MealController {
+class _FakeSheetMealController extends Fake implements FoodEntryController {
   Meal? saved;
   @override DateTime get selectedDate => DateTime(2026, 12, 27);
-  @override Future<void> addMeal(Meal meal) async => saved = meal;
+  @override Future<void> upsertMeal(Meal meal) async => saved = meal;
 }
 
 class _FakeVoiceRecorder implements IVoiceAudioRecorder {
@@ -358,11 +358,11 @@ void main() {
       final store = FakeSecureStorage()..data['gemini_api_key'] = 'gem-test-key';
       SecureStorageService.setMockInstance(SecureStorageService.withStorage(store));
       final mealCtrl = _FakeSheetMealController();
-      MealController.setMockInstance(mealCtrl);
+      FoodEntryController.setMockInstance(mealCtrl);
       addTearDown(() async {
         await DatabaseService.instance.closeForTesting();
         SecureStorageService.resetInstance();
-        MealController.resetInstance();
+        FoodEntryController.resetInstance();
       });
 
       final audioPayload = Uint8List.fromList([10, 20, 30, 40]);

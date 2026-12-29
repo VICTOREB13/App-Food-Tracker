@@ -5,8 +5,9 @@ import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:path/path.dart' as p;
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
+import 'package:food_tracker/core/di/service_registry.dart';
 import 'package:food_tracker/core/ui/components/ve_card.dart';
-import 'package:food_tracker/features/settings_profile/widgets/json_file_picker_dialog.dart';
+import 'widgets/json_file_picker_dialog.dart';
 import 'data_backup.controller.dart';
 
 /// Card providing real JSON file export and import functionality.
@@ -29,7 +30,8 @@ class DataBackupView extends StatelessWidget {
     this.embedded = false,
   });
 
-  DataBackupController get _controller => controller ?? DataBackupController.instance;
+  DataBackupController get _controller =>
+      controller ?? resolveService<DataBackupController>(() => DataBackupController.instance);
 
   Future<void> _handleExport(BuildContext context) async {
     try {

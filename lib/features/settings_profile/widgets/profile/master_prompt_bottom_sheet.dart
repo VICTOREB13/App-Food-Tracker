@@ -1,10 +1,11 @@
+import 'package:food_tracker/core/di/service_registry.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/features/settings_profile/models/user_profile.dart';
 import 'package:food_tracker/features/settings_profile/settings_profile.controller.dart';
-import 'package:food_tracker/features/biometrics_weight/services/metabolic_calculator.dart';
+import 'package:food_tracker/features/biometrics_weight/biometrics_weight.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 
 /// Bottom sheet for inspecting and customizing the Master Prompt with Dark Bento summary.
@@ -33,7 +34,10 @@ class _MasterPromptBottomSheetState extends State<MasterPromptBottomSheet> with 
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
-    final lang = SettingsProfileController.instance.currentLocale?.languageCode ?? 'es';
+    final lang = resolveService<SettingsProfileController>(() => SettingsProfileController.instance)
+            .currentLocale
+            ?.languageCode ??
+        'es';
     _promptController = TextEditingController(
       text: widget.profile.masterPrompt ?? MetabolicCalculator.generateMasterPrompt(widget.profile, language: lang),
     );

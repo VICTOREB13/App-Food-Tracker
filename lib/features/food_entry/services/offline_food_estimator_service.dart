@@ -1,5 +1,4 @@
-import 'package:food_tracker/core/interfaces/offline_food_estimator_service_interface.dart';
-import 'package:food_tracker/features/food_entry/models/food_item.dart';
+import 'package:food_tracker/core/domain/food_item.dart';
 
 /// Embedded reference nutritional profile per 100g of edible portion.
 class _BaseFoodProfile {
@@ -27,7 +26,7 @@ class _BaseFoodProfile {
 }
 
 /// Zero-tokens offline food estimator service with embedded catalog of 50+ base items.
-class OfflineFoodEstimatorService implements IOfflineFoodEstimatorService {
+class OfflineFoodEstimatorService {
   static final OfflineFoodEstimatorService instance = OfflineFoodEstimatorService._();
   OfflineFoodEstimatorService._();
   factory OfflineFoodEstimatorService() => instance;
@@ -112,7 +111,6 @@ class OfflineFoodEstimatorService implements IOfflineFoodEstimatorService {
     return s;
   }
 
-  @override
   FoodItem? estimateNutrients({required String query, required double grams}) {
     final cleanQuery = _normalize(query);
     if (cleanQuery.isEmpty || grams <= 0) return null;
@@ -165,7 +163,6 @@ class OfflineFoodEstimatorService implements IOfflineFoodEstimatorService {
     );
   }
 
-  @override
   List<FoodItem> searchCatalog({required String query, int limit = 10}) {
     final cleanQuery = _normalize(query);
     if (cleanQuery.isEmpty) return const [];

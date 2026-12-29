@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:food_tracker/core/adapters/encrypted_storage_adapter.dart';
 import 'package:food_tracker/core/adapters/gemini_ai_vision_adapter.dart';
 import 'package:food_tracker/core/adapters/home_widget_sync_adapter.dart';
@@ -10,16 +11,12 @@ import 'package:food_tracker/core/database/database_service.dart';
 import 'package:food_tracker/core/di/service_registry.dart';
 import 'package:food_tracker/core/interfaces/app_installer_service_interface.dart';
 import 'package:food_tracker/core/interfaces/app_update_service_interface.dart';
-import 'package:food_tracker/core/interfaces/clinical_excel_export_service_interface.dart';
-import 'package:food_tracker/core/interfaces/clinical_pdf_export_service_interface.dart';
 import 'package:food_tracker/core/interfaces/daos_interfaces.dart';
 import 'package:food_tracker/core/interfaces/database_service_interface.dart';
 import 'package:food_tracker/core/interfaces/diet_advisor_service_interface.dart';
 import 'package:food_tracker/core/interfaces/image_processing_service_interface.dart';
 import 'package:food_tracker/core/interfaces/notification_service_interface.dart';
-import 'package:food_tracker/core/interfaces/nutrition_label_scanner_service_interface.dart';
 import 'package:food_tracker/core/interfaces/nutritional_recommendation_service_interface.dart';
-import 'package:food_tracker/core/interfaces/offline_food_estimator_service_interface.dart';
 import 'package:food_tracker/core/interfaces/vision_model_provider_interface.dart';
 import 'package:food_tracker/core/ports/ai_vision_port.dart';
 import 'package:food_tracker/core/ports/app_widget_sync_port.dart';
@@ -60,11 +57,7 @@ import 'package:food_tracker/features/data_backup/data_backup.controller.dart';
 import 'package:food_tracker/features/data_backup/services/backup_service.dart';
 import 'package:food_tracker/features/fasting_tracker/fasting_tracker.dart';
 import 'package:food_tracker/features/food_entry/food_entry.dart';
-import 'package:food_tracker/features/food_entry/services/analysis_queue_service.dart';
-import 'package:food_tracker/features/food_entry/services/correction_memory_service.dart';
-import 'package:food_tracker/features/food_entry/services/food_search_coordinator.dart';
 import 'package:food_tracker/features/food_entry/services/offline_food_estimator_service.dart';
-import 'package:food_tracker/features/food_entry/services/quick_log_suggestions_service.dart';
 import 'package:food_tracker/features/pantry_inventory/pantry_inventory.controller.dart';
 import 'package:food_tracker/features/settings_profile/settings_profile.dart';
 
@@ -115,12 +108,13 @@ void setupServiceLocator({bool isTesting = false}) {
   getIt.registerLazySingleton<AiResponseCache>(() => AiResponseCache.instance);
   getIt.registerLazySingleton<GeminiCacheService>(() => GeminiCacheService.instance);
   getIt.registerLazySingleton<IDietAdvisorService>(() => DietAdvisorService.instance);
+  getIt.registerLazySingleton<DietAdvisorService>(() => DietAdvisorService.instance);
   getIt.registerLazySingleton<GeminiModelService>(() => GeminiModelService.instance);
   getIt.registerLazySingleton<UsdaFoodDataService>(() => UsdaFoodDataService.instance);
   getIt.registerLazySingleton<BarcodeLookupService>(() => BarcodeLookupService.instance);
   getIt.registerLazySingleton<OpenFoodFactsService>(() => OpenFoodFactsService.instance);
-  getIt.registerLazySingleton<IOfflineFoodEstimatorService>(() => OfflineFoodEstimatorService.instance);
-  getIt.registerLazySingleton<INutritionLabelScannerService>(() => NutritionLabelScannerService.instance);
+  getIt.registerLazySingleton<OfflineFoodEstimatorService>(() => OfflineFoodEstimatorService.instance);
+  getIt.registerLazySingleton<NutritionLabelScannerService>(() => NutritionLabelScannerService.instance);
   getIt.registerFactoryParam<IVisionModelProvider, String, String?>(
     (apiKey, modelName) => getIt<AiVisionProviderFactory>().createProvider(
       provider: AiInferenceProvider.gemini,
@@ -146,9 +140,10 @@ void setupServiceLocator({bool isTesting = false}) {
   getIt.registerLazySingleton<BackupService>(() => BackupService.instance);
   getIt.registerLazySingleton<HomeWidgetService>(() => HomeWidgetService.instance);
   getIt.registerLazySingleton<ClinicalShareService>(() => ClinicalShareService.instance);
-  getIt.registerLazySingleton<IClinicalExcelExportService>(() => ClinicalExcelExportService.instance);
-  getIt.registerLazySingleton<IClinicalPdfExportService>(() => ClinicalPdfExportService.instance);
+  getIt.registerLazySingleton<ClinicalExcelExportService>(() => ClinicalExcelExportService.instance);
+  getIt.registerLazySingleton<ClinicalPdfExportService>(() => ClinicalPdfExportService.instance);
   getIt.registerLazySingleton<INutritionalRecommendationService>(() => NutritionalRecommendationService.instance);
+  getIt.registerLazySingleton<NutritionalRecommendationService>(() => NutritionalRecommendationService.instance);
 
   // App Update, Installation & Notification Services
   getIt.registerLazySingleton<IAppUpdateService>(() => AppUpdateService.instance);
@@ -166,6 +161,11 @@ void setupServiceLocator({bool isTesting = false}) {
   getIt.registerLazySingleton<PantryInventoryController>(() => PantryInventoryController.instance);
   getIt.registerLazySingleton<DataBackupController>(() => DataBackupController.instance);
 
+  // Wire decoupled cross-slice hooks without coupling food_entry to dashboard.
+  AnalysisQueueService.instance.onMealCommitted = () {
+    unawaited(getIt<DashboardController>().loadDashboardData());
+  };
+
   // Hexagonal Architecture Ports & Adapters
   getIt.registerLazySingleton<IDatabasePort>(() => SqfliteDatabaseAdapter(databaseService: getIt<DatabaseService>()));
   getIt.registerLazySingleton<ISecureStoragePort>(() => EncryptedStorageAdapter(service: getIt<SecureStorageService>()));
@@ -182,5 +182,6 @@ void setupServiceLocator({bool isTesting = false}) {
 Future<void> resetServiceLocator() async {
   DietAdvisorService.configureLocaleProvider(null);
   NotificationService.configureLocaleProvider(null);
+  AnalysisQueueService.instance.onMealCommitted = null;
   await getIt.reset();
 }

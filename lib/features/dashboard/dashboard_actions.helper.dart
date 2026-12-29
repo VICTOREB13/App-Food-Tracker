@@ -14,12 +14,9 @@ import 'package:food_tracker/features/dashboard/widgets/api_key_prompt_dialog.da
 import 'package:food_tracker/features/dashboard/widgets/quick_meal_dialog.dart';
 import 'package:food_tracker/features/dashboard/widgets/recommendations/what_to_eat_sheet.dart';
 import 'package:food_tracker/features/food_entry/food_entry.dart';
-import 'package:food_tracker/features/food_entry/services/analysis_queue_service.dart';
-import 'package:food_tracker/features/food_entry/services/image_processing_service.dart';
-import 'package:food_tracker/features/food_entry/widgets/duplicate_meal_dialog.dart';
-import 'package:food_tracker/features/food_entry/widgets/meal_image_picker.dart';
-import 'package:food_tracker/features/pantry_inventory/models/pantry_item.dart';
-import 'package:food_tracker/features/settings_profile/widgets/in_app_update_dialog.dart';
+import 'package:food_tracker/core/services/media/image_processing_service.dart';
+import 'package:food_tracker/core/domain/pantry_item.dart';
+import 'package:food_tracker/features/settings_profile/settings_profile.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'dashboard.controller.dart';
 

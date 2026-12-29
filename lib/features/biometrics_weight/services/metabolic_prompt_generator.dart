@@ -1,4 +1,4 @@
-import 'package:food_tracker/features/settings_profile/models/user_profile.dart';
+import 'package:food_tracker/core/domain/user_profile.dart';
 import 'package:food_tracker/features/biometrics_weight/services/metabolic_calculator.dart';
 
 /// Clinical Master Prompt synthesizer translating user biometrics and metabolic targets

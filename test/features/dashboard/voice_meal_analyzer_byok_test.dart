@@ -7,7 +7,7 @@ import 'package:food_tracker/core/ports/ai_vision_port.dart';
 import 'package:food_tracker/core/services/ai/ai_vision_provider_factory.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
 import 'package:food_tracker/features/dashboard/widgets/voice/voice_meal_analyzer.dart';
-import 'package:food_tracker/features/food_entry/meal_controller.dart';
+import 'package:food_tracker/features/food_entry/food_entry.controller.dart';
 import 'package:food_tracker/features/food_entry/models/food_item.dart';
 import 'package:food_tracker/features/food_entry/models/meal.dart';
 import 'package:food_tracker/features/food_entry/models/meal_analysis_result.dart';
@@ -89,19 +89,19 @@ class _UnsupportedAudioPort extends Fake implements IAiVisionPort {
   }
 }
 
-class _MealCtrl extends Fake implements MealController {
+class _MealCtrl extends Fake implements FoodEntryController {
   Meal? savedMeal;
   @override
   DateTime get selectedDate => DateTime(2026, 12, 27);
   @override
-  Future<void> addMeal(Meal meal) async => savedMeal = meal;
+  Future<void> upsertMeal(Meal meal) async => savedMeal = meal;
 }
 
 void main() {
   group('VoiceMealAnalyzer BYOK routing tests', () {
     tearDown(() {
       SecureStorageService.resetInstance();
-      MealController.resetInstance();
+      FoodEntryController.resetInstance();
     });
 
     test('routes text via AiVisionProviderFactory for OpenAI-compatible provider', () async {
@@ -110,7 +110,7 @@ void main() {
         ..values['openrouter_api_key'] = 'or-key-text';
       SecureStorageService.setMockInstance(SecureStorageService.withStorage(store));
       final ctrl = _MealCtrl();
-      MealController.setMockInstance(ctrl);
+      FoodEntryController.setMockInstance(ctrl);
       final provider = _FakeProvider();
       final factory = _Factory(provider);
 
@@ -130,7 +130,7 @@ void main() {
         ..values['ai_inference_provider'] = AiInferenceProvider.openRouter.storageValue
         ..values['openrouter_api_key'] = 'or-key-audio';
       SecureStorageService.setMockInstance(SecureStorageService.withStorage(store));
-      MealController.setMockInstance(_MealCtrl());
+      FoodEntryController.setMockInstance(_MealCtrl());
       final provider = _FakeProvider();
       final factory = _Factory(provider);
       final audio = Uint8List.fromList([7, 8, 9]);
@@ -151,7 +151,7 @@ void main() {
         ..values['openrouter_api_key'] = 'or-key-audio';
       SecureStorageService.setMockInstance(SecureStorageService.withStorage(store));
       final ctrl = _MealCtrl();
-      MealController.setMockInstance(ctrl);
+      FoodEntryController.setMockInstance(ctrl);
       final port = _UnsupportedAudioPort();
 
       await expectLater(

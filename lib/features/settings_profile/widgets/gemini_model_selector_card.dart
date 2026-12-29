@@ -1,3 +1,4 @@
+import 'package:food_tracker/core/di/service_registry.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
@@ -48,8 +49,9 @@ class _GeminiModelSelectorCardState extends State<GeminiModelSelectorCard> {
   }
 
   Future<void> _loadSettings() async {
-    final level = await SecureStorageService.instance.getThinkingLevel();
-    final tokens = await SecureStorageService.instance.getMaxOutputTokens();
+    final storage = resolveService<SecureStorageService>(() => SecureStorageService.instance);
+    final level = await storage.getThinkingLevel();
+    final tokens = await storage.getMaxOutputTokens();
     if (mounted) {
       setState(() {
         if (level != null && _thinkingLevels.contains(level)) {
@@ -64,12 +66,12 @@ class _GeminiModelSelectorCardState extends State<GeminiModelSelectorCard> {
 
   Future<void> _updateThinkingLevel(String level) async {
     setState(() => _thinkingLevel = level);
-    await SecureStorageService.instance.setThinkingLevel(level);
+    await resolveService<SecureStorageService>(() => SecureStorageService.instance).setThinkingLevel(level);
   }
 
   Future<void> _updateMaxOutputTokens(int tokens) async {
     setState(() => _maxOutputTokens = tokens);
-    await SecureStorageService.instance.setMaxOutputTokens(tokens);
+    await resolveService<SecureStorageService>(() => SecureStorageService.instance).setMaxOutputTokens(tokens);
   }
 
   Color _getBadgeColor(String? label) {

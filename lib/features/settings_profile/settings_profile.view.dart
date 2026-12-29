@@ -1,3 +1,4 @@
+import 'package:food_tracker/core/di/service_registry.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:food_tracker/core/constants/app_constants.dart';
 import 'package:food_tracker/core/models/ai_inference_provider.dart';
@@ -5,7 +6,7 @@ import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 import 'package:food_tracker/core/ui/components/ve_app_bar.dart';
 import 'package:food_tracker/core/ui/components/ve_logo.dart';
-import 'package:food_tracker/features/food_entry/services/correction_memory_service.dart';
+import 'package:food_tracker/features/food_entry/food_entry.dart';
 import 'package:food_tracker/features/settings_profile/widgets/ai_provider_selector_card.dart';
 import 'package:food_tracker/features/settings_profile/widgets/api_key_input_card.dart';
 import 'package:food_tracker/features/settings_profile/widgets/app_update_card.dart';
@@ -41,16 +42,17 @@ class _SettingsProfileViewState extends State<SettingsProfileView> {
   @override
   void initState() {
     super.initState();
-    _controller = widget.controller ?? SettingsProfileController.instance;
+    _controller = widget.controller ??
+        resolveService<SettingsProfileController>(() => SettingsProfileController.instance);
     _controller.addListener(_onControllerChange);
-    ThemeManager.instance.addListener(_onControllerChange);
+    resolveService<ThemeManager>(() => ThemeManager.instance).addListener(_onControllerChange);
     _controller.init();
   }
 
   @override
   void dispose() {
     _controller.removeListener(_onControllerChange);
-    ThemeManager.instance.removeListener(_onControllerChange);
+    resolveService<ThemeManager>(() => ThemeManager.instance).removeListener(_onControllerChange);
     super.dispose();
   }
 
@@ -77,7 +79,7 @@ class _SettingsProfileViewState extends State<SettingsProfileView> {
   }
 
   void _showThemeSelector() {
-    final manager = ThemeManager.instance;
+    final manager = resolveService<ThemeManager>(() => ThemeManager.instance);
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.transparent,
@@ -126,7 +128,7 @@ class _SettingsProfileViewState extends State<SettingsProfileView> {
 
   @override
   Widget build(BuildContext context) {
-    final themeManager = ThemeManager.instance;
+    final themeManager = resolveService<ThemeManager>(() => ThemeManager.instance);
     final isEffectiveDark = themeManager.isEffectiveDark(context);
     final l10n = AppLocalizations.of(context);
     final activeProvider = _controller.activeProvider;
@@ -245,7 +247,7 @@ class _SettingsProfileViewState extends State<SettingsProfileView> {
                   _showSnack(l10n.sqliteDatabaseVacuumSuccess);
                 },
                 onClearPortionMemory: () async {
-                  await CorrectionMemoryService.instance.clear();
+                  await resolveService<CorrectionMemoryService>(() => CorrectionMemoryService.instance).clear();
                   _showSnack(l10n.portionMemoryClearedMessage);
                 },
               ),

@@ -1,13 +1,10 @@
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
+import 'package:food_tracker/core/di/service_registry.dart';
 import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/features/dashboard/widgets/quick_log_chips_strip.dart';
-import 'package:food_tracker/features/food_entry/models/food_search_suggestion.dart';
-import 'package:food_tracker/features/food_entry/models/meal.dart';
-import 'package:food_tracker/features/food_entry/models/meal_template.dart';
-import 'package:food_tracker/features/food_entry/services/food_search_coordinator.dart';
-import 'package:food_tracker/features/food_entry/services/quick_log_suggestions_service.dart';
+import 'package:food_tracker/features/food_entry/food_entry.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 
 Future<Meal?> showQuickMealDialog(BuildContext context, {DateTime? date}) {
@@ -45,7 +42,7 @@ class _QuickMealDialogState extends State<_QuickMealDialog> {
   }
 
   Future<void> _loadQuickLogSuggestions() async {
-    final loaded = await QuickLogSuggestionsService.instance.load();
+    final loaded = await resolveService<QuickLogSuggestionsService>(() => QuickLogSuggestionsService.instance).load();
     if (mounted && !loaded.isEmpty) {
       setState(() => _quickLogSuggestions = loaded);
     }
@@ -95,7 +92,7 @@ class _QuickMealDialogState extends State<_QuickMealDialog> {
       return;
     }
     _debounceTimer = Timer(const Duration(milliseconds: 350), () async {
-      final results = await FoodSearchCoordinator.instance.search(query);
+      final results = await resolveService<FoodSearchCoordinator>(() => FoodSearchCoordinator.instance).search(query);
       if (mounted) setState(() => _suggestions = results);
     });
   }

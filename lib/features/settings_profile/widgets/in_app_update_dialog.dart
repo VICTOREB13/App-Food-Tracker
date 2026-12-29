@@ -58,9 +58,9 @@ class _InAppUpdateDialogState extends State<InAppUpdateDialog> {
   void initState() {
     super.initState();
     _updateService = widget.updateService ??
-        (getIt.isRegistered<IAppUpdateService>() ? getIt<IAppUpdateService>() : AppUpdateService.instance);
+        resolveService<IAppUpdateService>(() => AppUpdateService.instance);
     _installerService = widget.installerService ??
-        (getIt.isRegistered<IAppInstallerService>() ? getIt<IAppInstallerService>() : AppInstallerService.instance);
+        resolveService<IAppInstallerService>(() => AppInstallerService.instance);
     _selectedAsset = widget.release.selectAssetForAbis(const []);
     _initParsedNotes(widget.release.releaseNotes);
     _resolveSupportedAbis();

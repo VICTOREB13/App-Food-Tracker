@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:food_tracker/features/food_entry/models/meal.dart';
+import 'package:food_tracker/core/domain/meal.dart';
 import 'package:food_tracker/features/dashboard/widgets/analysis_progress_banner.dart';
 import 'package:food_tracker/features/dashboard/widgets/daily_calorie_summary_card.dart';
 import 'package:food_tracker/features/dashboard/widgets/date_selector_bar.dart';

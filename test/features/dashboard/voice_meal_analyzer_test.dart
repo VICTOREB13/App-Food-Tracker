@@ -5,7 +5,7 @@ import 'package:food_tracker/core/models/ai_inference_provider.dart';
 import 'package:food_tracker/core/services/ai/gemini_vision_service.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
 import 'package:food_tracker/features/dashboard/widgets/voice/voice_meal_analyzer.dart';
-import 'package:food_tracker/features/food_entry/meal_controller.dart';
+import 'package:food_tracker/features/food_entry/food_entry.controller.dart';
 import 'package:food_tracker/features/food_entry/models/food_item.dart';
 import 'package:food_tracker/features/food_entry/models/meal.dart';
 import 'package:food_tracker/features/food_entry/models/meal_analysis_result.dart';
@@ -73,19 +73,19 @@ class _FakeTextVision extends Fake implements GeminiVisionService {
   }
 }
 
-class _FakeMealController extends Fake implements MealController {
+class _FakeFoodEntryController extends Fake implements FoodEntryController {
   Meal? savedMeal;
   @override
   DateTime get selectedDate => DateTime(2026, 12, 27);
   @override
-  Future<void> addMeal(Meal meal) async => savedMeal = meal;
+  Future<void> upsertMeal(Meal meal) async => savedMeal = meal;
 }
 
 void main() {
   group('VoiceMealAnalyzer provider parity tests', () {
     tearDown(() {
       SecureStorageService.resetInstance();
-      MealController.resetInstance();
+      FoodEntryController.resetInstance();
     });
 
     test('throws provider-specific error when OpenRouter key is missing', () async {
@@ -110,8 +110,8 @@ void main() {
         ..values['ai_inference_provider'] = AiInferenceProvider.openRouter.storageValue
         ..values['openrouter_api_key'] = 'or-key-123';
       SecureStorageService.setMockInstance(SecureStorageService.withStorage(store));
-      final mealCtrl = _FakeMealController();
-      MealController.setMockInstance(mealCtrl);
+      final mealCtrl = _FakeFoodEntryController();
+      FoodEntryController.setMockInstance(mealCtrl);
       final vision = _FakeTextVision();
 
       final saved = await VoiceMealAnalyzer.analyzeAndSave(
@@ -133,8 +133,8 @@ void main() {
         ..values['ai_inference_provider'] = AiInferenceProvider.gemini.storageValue
         ..values['gemini_api_key'] = 'gem-key-123';
       SecureStorageService.setMockInstance(SecureStorageService.withStorage(store));
-      final mealCtrl = _FakeMealController();
-      MealController.setMockInstance(mealCtrl);
+      final mealCtrl = _FakeFoodEntryController();
+      FoodEntryController.setMockInstance(mealCtrl);
       final vision = _FakeTextVision();
       final bytes = Uint8List.fromList([0, 1, 2, 3, 4]);
 
@@ -161,8 +161,8 @@ void main() {
         ..values['ai_inference_provider'] = AiInferenceProvider.gemini.storageValue
         ..values['gemini_api_key'] = 'gem-key-123';
       SecureStorageService.setMockInstance(SecureStorageService.withStorage(store));
-      final mealCtrl = _FakeMealController();
-      MealController.setMockInstance(mealCtrl);
+      final mealCtrl = _FakeFoodEntryController();
+      FoodEntryController.setMockInstance(mealCtrl);
       final vision = _FakeTextVision();
 
       final saved = await VoiceMealAnalyzer.analyzeAndSave(

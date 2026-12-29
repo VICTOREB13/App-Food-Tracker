@@ -3,7 +3,7 @@ import 'package:food_tracker/core/interfaces/database_service_interface.dart';
 import 'package:food_tracker/core/ports/app_widget_sync_port.dart';
 import 'package:food_tracker/core/ports/secure_storage_port.dart';
 import 'package:food_tracker/core/models/daily_goals.dart';
-import 'package:food_tracker/features/food_entry/models/meal.dart';
+import 'package:food_tracker/core/domain/meal.dart';
 import 'dashboard.dart';
 
 class _FakeDatabaseService implements IDatabaseService {

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
+import 'package:food_tracker/core/di/service_registry.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/features/food_entry/services/correction_memory_service.dart';
 import 'package:food_tracker/features/food_entry/services/image_processing_service.dart';
@@ -52,7 +53,8 @@ class _MealDetailViewState extends State<MealDetailView> {
   void initState() {
     super.initState();
     final meal = widget.initialMeal;
-    _date = meal?.date ?? FoodEntryController.instance.selectedDate;
+    _date = meal?.date ??
+        resolveService<FoodEntryController>(() => FoodEntryController.instance).selectedDate;
     _mealType = meal?.mealType ?? widget.defaultMealType ?? ImageProcessingService.inferMealTypeByTime(_date);
     _nameController = TextEditingController(text: meal?.name ?? '');
     _notesController = TextEditingController(text: meal?.notes ?? '');
@@ -113,7 +115,7 @@ class _MealDetailViewState extends State<MealDetailView> {
     );
     if (savedPath != null && mounted) {
       setState(() => _imagePath = savedPath);
-      final storage = SecureStorageService.instance;
+      final storage = resolveService<SecureStorageService>(() => SecureStorageService.instance);
       final provider = await storage.getAiInferenceProvider();
       final apiKey = await storage.getApiKeyForProvider(provider);
       if (apiKey != null && apiKey.trim().isNotEmpty && mounted) await _reanalyzeWithAi();
@@ -223,8 +225,9 @@ class _MealDetailViewState extends State<MealDetailView> {
   Future<void> _flushPendingCorrections() async {
     final pending = _pendingCorrections.values.toList();
     _pendingCorrections.clear();
+    final memory = resolveService<CorrectionMemoryService>(() => CorrectionMemoryService.instance);
     for (final c in pending) {
-      try { await CorrectionMemoryService.instance.recordCorrection(c.name, c.original, c.updated); } catch (_) {}
+      try { await memory.recordCorrection(c.name, c.original, c.updated); } catch (_) {}
     }
   }
 

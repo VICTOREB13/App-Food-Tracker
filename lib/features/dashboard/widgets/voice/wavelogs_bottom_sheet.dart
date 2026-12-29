@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
+import 'package:food_tracker/core/di/service_registry.dart';
 import 'package:food_tracker/core/interfaces/vision_model_provider_interface.dart';
 import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
@@ -11,8 +12,8 @@ import 'package:food_tracker/features/dashboard/widgets/voice/voice_meal_analyze
 import 'package:food_tracker/features/dashboard/widgets/voice/wavelogs_sheet_sections.dart';
 import 'package:food_tracker/features/dashboard/widgets/voice/wavelogs_voice_session.dart';
 import 'package:food_tracker/features/food_entry/food_entry.dart';
-import 'package:food_tracker/features/food_entry/services/image_processing_service.dart';
-import 'package:food_tracker/features/settings_profile/settings_profile.controller.dart';
+import 'package:food_tracker/core/services/media/image_processing_service.dart';
+import 'package:food_tracker/features/settings_profile/settings_profile.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 
 export 'voice_meal_analyzer.dart' show VoiceVisionFactory;
@@ -84,7 +85,7 @@ class _WavelogsBottomSheetState extends State<WavelogsBottomSheet> {
     );
     _session.attachTranscriptListener(_applyTranscript);
     _selectedMealType = ImageProcessingService.inferMealTypeByTime(
-      MealController.instance.selectedDate,
+      resolveService<FoodEntryController>(() => FoodEntryController.instance).selectedDate,
     );
     _isRecording = _session.isActive;
     _amplitudeSub = recorder.amplitudeStream.listen(_onAmplitude);
@@ -125,7 +126,7 @@ class _WavelogsBottomSheetState extends State<WavelogsBottomSheet> {
   }
 
   String _currentLanguage() =>
-      SettingsProfileController.instance.currentLocale?.languageCode ??
+      resolveService<SettingsProfileController>(() => SettingsProfileController.instance).currentLocale?.languageCode ??
       Localizations.maybeLocaleOf(context)?.languageCode ??
       'es';
 

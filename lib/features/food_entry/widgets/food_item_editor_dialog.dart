@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:food_tracker/core/di/service_registry.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
@@ -57,7 +58,8 @@ class _FoodItemEditorDialogState extends State<_FoodItemEditorDialog> {
   }
 
   Future<void> _lookupMemory(String rawName) async {
-    final entry = await CorrectionMemoryService.instance.lookupByName(rawName);
+    final entry = await resolveService<CorrectionMemoryService>(() => CorrectionMemoryService.instance)
+        .lookupByName(rawName);
     if (!mounted) return;
     setState(() => _memoryEntry = entry);
     if (entry != null && entry.hasVerifiedDensity && widget.initialItem == null) {
@@ -140,7 +142,8 @@ class _FoodItemEditorDialogState extends State<_FoodItemEditorDialog> {
       return;
     }
     _debounceTimer = Timer(const Duration(milliseconds: 350), () async {
-      final results = await FoodSearchCoordinator.instance.search(query);
+      final results = await resolveService<FoodSearchCoordinator>(() => FoodSearchCoordinator.instance)
+          .search(query);
       if (mounted) setState(() => _suggestions = results);
       await _lookupMemory(query);
     });
@@ -166,7 +169,8 @@ class _FoodItemEditorDialogState extends State<_FoodItemEditorDialog> {
     final carbs = double.tryParse(_carbsController.text.trim()) ?? 0.0;
     final fat = double.tryParse(_fatController.text.trim()) ?? 0.0;
     if (cal == 0.0 || (prot == 0.0 && carbs == 0.0 && fat == 0.0)) {
-      final est = OfflineFoodEstimatorService.instance.estimateNutrients(query: query, grams: grams);
+      final est = resolveService<OfflineFoodEstimatorService>(() => OfflineFoodEstimatorService.instance)
+          .estimateNutrients(query: query, grams: grams);
       if (est != null) {
         _hasAutoEstimated = true;
         _writeScaledValues(cal: est.calories, prot: est.protein, carbs: est.carbs, fat: est.fat, fiber: est.fiber, sodium: est.sodium, sugar: est.sugar);

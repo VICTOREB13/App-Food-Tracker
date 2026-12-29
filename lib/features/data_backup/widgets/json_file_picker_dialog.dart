@@ -3,6 +3,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:path/path.dart' as p;
+import 'package:food_tracker/core/di/service_registry.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/features/data_backup/services/backup_service.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
@@ -10,10 +11,12 @@ import 'package:food_tracker/core/services/theme/theme_manager.dart';
 /// Modal dialog allowing the user to select a JSON backup file via the native system file picker.
 class JsonFilePickerDialog extends StatefulWidget {
   final Future<Map<String, int>> Function(File file) onRestoreFile;
+  final BackupService? backupService;
 
   const JsonFilePickerDialog({
     super.key,
     required this.onRestoreFile,
+    this.backupService,
   });
 
   @override
@@ -66,7 +69,8 @@ class _JsonFilePickerDialogState extends State<JsonFilePickerDialog> {
     });
 
     try {
-      final meta = await BackupService.instance.inspectBackupFile(file);
+      final service = widget.backupService ?? resolveService<BackupService>(() => BackupService.instance);
+      final meta = await service.inspectBackupFile(file);
       if (mounted) setState(() => _previewMetadata = meta);
     } catch (e) {
       if (mounted) {

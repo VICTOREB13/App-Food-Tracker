@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/core/services/theme/meal_accent_palette.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
-import 'package:food_tracker/features/food_entry/models/meal.dart';
+import 'package:food_tracker/core/domain/meal.dart';
 
 /// Compact meal list tile with a 4dp meal-type accent stripe and unified macros.
 class MealTileCard extends StatelessWidget {

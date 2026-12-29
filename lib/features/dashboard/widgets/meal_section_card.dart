@@ -4,7 +4,7 @@ import 'package:food_tracker/core/services/theme/meal_accent_palette.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 import 'package:food_tracker/core/ui/components/ve_card.dart';
 import 'package:food_tracker/features/dashboard/widgets/meal_tile_card.dart';
-import 'package:food_tracker/features/food_entry/models/meal.dart';
+import 'package:food_tracker/core/domain/meal.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 
 class MealSectionCard extends StatelessWidget {
