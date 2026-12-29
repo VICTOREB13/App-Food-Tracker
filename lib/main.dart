@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:marionette_flutter/marionette_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
@@ -17,7 +18,11 @@ import 'package:food_tracker/core/services/theme/theme_manager.dart';
 import 'package:food_tracker/core/services/platform/notification_service.dart';
 
 void main() {
-  WidgetsFlutterBinding.ensureInitialized();
+  if (kDebugMode) {
+    MarionetteBinding.ensureInitialized();
+  } else {
+    WidgetsFlutterBinding.ensureInitialized();
+  }
 
   // Register SIL OFL-1.1 license for the bundled Allo font family.
   LicenseRegistry.addLicense(() async* {
