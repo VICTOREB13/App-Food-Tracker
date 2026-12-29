@@ -43,7 +43,7 @@ class _MemStorage extends Fake implements FlutterSecureStorage {
 
 class _PassGate extends Fake implements DecisionGateService {
   @override
-  Future<DecisionGateResult> evaluatePhoto({required Uint8List photoBytes, String? userNotes}) async =>
+  Future<DecisionGateResult> evaluatePhoto({required Uint8List photoBytes, String? userNotes, Uint8List? gateImageBytes, String? gateImagePath}) async =>
       const DecisionGateResult(isFood: true, imageQuality: 'high', dishComplexity: 'simple', mealCategory: 'lunch');
 }
 

@@ -9,6 +9,7 @@ import 'package:food_tracker/core/services/ai/ai_fallback_reason.dart';
 import 'package:food_tracker/core/services/ai/ai_persistent_cache.dart';
 import 'package:food_tracker/core/services/ai/ai_response_cache.dart';
 import 'package:food_tracker/core/services/ai/vision_cache_helper.dart';
+import 'package:food_tracker/core/services/ai/vision_payload_preparer.dart';
 import 'package:food_tracker/core/services/ai/gemini_model_service.dart';
 import 'package:food_tracker/core/services/ai/gemini_resilience_helper.dart';
 import 'package:food_tracker/core/services/ai/gemini_rest_client.dart';
@@ -16,7 +17,6 @@ import 'package:food_tracker/core/services/ai/decision_gate_service.dart';
 import 'package:food_tracker/core/services/ai/gemini_cache_service.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
 import 'package:food_tracker/core/services/media/image_processing_service.dart';
-import 'package:food_tracker/core/services/media/jpeg_header_reader.dart';
 
 class GeminiVisionService implements IVisionModelProvider {
   final String apiKey, modelName;
@@ -27,7 +27,7 @@ class GeminiVisionService implements IVisionModelProvider {
   final AiResponseCache _responseCache;
   final AiPersistentCache _persistentCache;
   final AiCacheTelemetry _telemetry;
-  final ImageProcessingService _imageProcessor;
+  final VisionPayloadPreparer _payloadPreparer;
 
   static const int lightweightMaxOutputTokens = 2048;
   static const String lightweightThinkingLevel = 'LOW';
@@ -48,10 +48,11 @@ class GeminiVisionService implements IVisionModelProvider {
     required this.apiKey, this.modelName = defaultModel, this.masterPrompt, GeminiRestClient? restClient,
     DecisionGateService? decisionGate, GeminiCacheService? cacheService, AiResponseCache? responseCache,
     AiPersistentCache? persistentCache, AiCacheTelemetry? telemetry, ImageProcessingService? imageProcessor,
+    VisionPayloadPreparer? payloadPreparer,
   }) : _restClient = restClient ?? GeminiRestClient.instance, _decisionGate = decisionGate ?? DecisionGateService.instance,
        _cacheService = cacheService ?? GeminiCacheService.instance, _responseCache = responseCache ?? AiResponseCache.instance,
        _persistentCache = persistentCache ?? AiPersistentCache.instance, _telemetry = telemetry ?? AiCacheTelemetry.instance,
-       _imageProcessor = imageProcessor ?? ImageProcessingService.instance;
+       _payloadPreparer = payloadPreparer ?? VisionPayloadPreparer(imageProcessor: imageProcessor);
 
   Future<MealAnalysisResult> analyzeMealImage(
     Uint8List imageBytes, {
@@ -73,11 +74,8 @@ class GeminiVisionService implements IVisionModelProvider {
   }
   Future<int> _resolveMaxOutputTokens([int? overrideTokens]) async =>
       (overrideTokens != null && overrideTokens > 0) ? overrideTokens : await SecureStorageService.instance.getMaxOutputTokens() ?? 16384;
-  Future<Uint8List> _prepareImageBytes(Uint8List rawBytes, {bool highDetail = false}) async {
-    final maxDim = ImageProcessingService.resolveDimension(highDetail: highDetail);
-    return JpegHeaderReader.isCompactUprightJpeg(rawBytes, maxDimension: maxDim, maxBytes: ImageProcessingService.compactJpegBytesLimit)
-        ? rawBytes : _imageProcessor.compressAndResizeAsync(rawBytes, targetMaxDimension: maxDim, quality: 85);
-  }
+  Future<Uint8List> _prepareImageBytes(Uint8List rawBytes, {bool highDetail = false}) =>
+      _payloadPreparer.prepareBytes(rawBytes, highDetail: highDetail);
   List<Map<String, dynamic>> _buildMediaParts(String prompt, List<Uint8List> media, String mimeType, {bool labelAngles = false, String language = 'es'}) => [
         {'text': prompt},
         for (var i = 0; i < media.length; i++) ...[
@@ -118,10 +116,7 @@ class GeminiVisionService implements IVisionModelProvider {
     DecisionGateResult? precomputedDecision, bool skipDecisionGate = false, String? thinkingLevel, int? maxOutputTokens,
     String language = 'es', bool highDetail = false,
   }) async {
-    final frames = await Future.wait([
-      _prepareImageBytes(rawFrames.first, highDetail: highDetail),
-      ...rawFrames.skip(1).map((b) => _prepareImageBytes(b)),
-    ]);
+    final frames = await _payloadPreparer.prepareFrames(rawFrames, highDetail: highDetail);
     final initialModel = _effectiveModel(overrideModel);
     final manualThinking = await _readManualThinking(thinkingLevel);
     DecisionGateResult? decision;

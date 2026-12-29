@@ -11,6 +11,12 @@ class NativeImageTransformOutput {
   final int primaryHeight;
   final Uint8List? thumbnailBytes;
   final String? thumbnailPath;
+  final int thumbnailWidth;
+  final int thumbnailHeight;
+  final String? dHash;
+  final double? averageLuminance;
+  final double? overexposedRatio;
+  final double? blurScore;
 
   const NativeImageTransformOutput({
     this.primaryBytes,
@@ -19,11 +25,28 @@ class NativeImageTransformOutput {
     this.primaryHeight = 0,
     this.thumbnailBytes,
     this.thumbnailPath,
+    this.thumbnailWidth = 0,
+    this.thumbnailHeight = 0,
+    this.dHash,
+    this.averageLuminance,
+    this.overexposedRatio,
+    this.blurScore,
   });
+
+  static final RegExp _dHashHexPattern = RegExp(r'^[0-9a-f]{16}$');
+
+  /// True when the native single-pass call returned valid quality + `dHash` metrics.
+  bool get hasQualityMetrics =>
+      dHash != null &&
+      _dHashHexPattern.hasMatch(dHash!) &&
+      averageLuminance != null &&
+      blurScore != null;
 
   factory NativeImageTransformOutput.fromMap(Map<Object?, Object?> map) {
     final rawPrimary = map['primaryBytes'];
     final rawThumb = map['thumbnailBytes'];
+    final rawHash = map['dHash'];
+    final normalizedHash = rawHash is String ? rawHash.trim().toLowerCase() : null;
     return NativeImageTransformOutput(
       primaryBytes: rawPrimary is Uint8List
           ? rawPrimary
@@ -35,18 +58,27 @@ class NativeImageTransformOutput {
           ? rawThumb
           : (rawThumb is List<int> ? Uint8List.fromList(rawThumb) : null),
       thumbnailPath: map['thumbnailPath'] as String?,
+      thumbnailWidth: (map['thumbnailWidth'] as num?)?.toInt() ?? 0,
+      thumbnailHeight: (map['thumbnailHeight'] as num?)?.toInt() ?? 0,
+      dHash: (normalizedHash != null && _dHashHexPattern.hasMatch(normalizedHash))
+          ? normalizedHash
+          : null,
+      averageLuminance: (map['averageLuminance'] as num?)?.toDouble(),
+      overexposedRatio: (map['overexposedRatio'] as num?)?.toDouble(),
+      blurScore: (map['blurScore'] as num?)?.toDouble(),
     );
   }
 }
 
 /// Safe `MethodChannel` bridge for native Android two-pass `BitmapFactory`
-/// decode + `ExifInterface` orientation + JPEG compression.
+/// decode + `ExifInterface` orientation + JPEG compression + quality metrics.
 /// Returns `null` on non-Android platforms or host errors so callers can
 /// transparently fall back to the pure-Dart `package:image` isolate path.
 class NativeImageTransformBridge {
   NativeImageTransformBridge._();
 
   static const String channelName = 'com.victorengineer.foodtracker/image_transform';
+  static const int defaultThumbnailQuality = 74;
   static const MethodChannel _defaultChannel = MethodChannel(channelName);
 
   @visibleForTesting
@@ -68,9 +100,10 @@ class NativeImageTransformBridge {
     required int maxDimension,
     required int quality,
     int? thumbnailMaxDimension,
-    int thumbnailQuality = 70,
+    int thumbnailQuality = defaultThumbnailQuality,
     String? outputPath,
     String? thumbnailOutputPath,
+    bool computeQualityMetrics = false,
   }) async {
     if (!isAndroidPlatform || inputPath.trim().isEmpty) return null;
     try {
@@ -86,6 +119,7 @@ class NativeImageTransformBridge {
           if (outputPath != null) 'outputPath': outputPath,
           if (thumbnailOutputPath != null)
             'thumbnailOutputPath': thumbnailOutputPath,
+          if (computeQualityMetrics) 'computeQualityMetrics': true,
         },
       );
       if (raw == null) return null;
@@ -104,7 +138,8 @@ class NativeImageTransformBridge {
     required int maxDimension,
     required int quality,
     int? thumbnailMaxDimension,
-    int thumbnailQuality = 70,
+    int thumbnailQuality = defaultThumbnailQuality,
+    bool computeQualityMetrics = false,
   }) async {
     if (!isAndroidPlatform || bytes.isEmpty) return null;
     try {
@@ -117,6 +152,7 @@ class NativeImageTransformBridge {
           if (thumbnailMaxDimension != null)
             'thumbnailMaxDimension': thumbnailMaxDimension,
           'thumbnailQuality': thumbnailQuality,
+          if (computeQualityMetrics) 'computeQualityMetrics': true,
         },
       );
       if (raw == null) return null;

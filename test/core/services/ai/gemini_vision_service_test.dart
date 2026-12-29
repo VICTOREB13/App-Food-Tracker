@@ -59,6 +59,8 @@ class _SpyDecisionGate extends Fake implements DecisionGateService {
   Future<DecisionGateResult> evaluatePhoto({
     required Uint8List photoBytes,
     String? userNotes,
+    Uint8List? gateImageBytes,
+    String? gateImagePath,
   }) async {
     callCount++;
     return nextResult;

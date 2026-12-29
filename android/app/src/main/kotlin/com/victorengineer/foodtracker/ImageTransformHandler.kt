@@ -28,14 +28,18 @@ class ImageTransformHandler(context: Context) : MethodChannel.MethodCallHandler 
         const val CHANNEL_NAME = "com.victorengineer.foodtracker/image_transform"
         private const val DEFAULT_MAX_DIMENSION = 768
         private const val DEFAULT_QUALITY = 74
-        private const val DEFAULT_THUMBNAIL_QUALITY = 70
+        private const val DEFAULT_THUMBNAIL_QUALITY = 74
+        private const val EXECUTOR_THREADS = 2
+        private const val ANALYSIS_MAX_SIDE = 96
+        private const val OVEREXPOSED_PIXEL_VALUE = 248.0
+        private val HEX_CHARS = "0123456789abcdef".toCharArray()
         private const val TEMP_PREFIX = "img_tx_"
         private const val TEMP_SUFFIX = ".tmp"
     }
 
     private val appContext: Context = context.applicationContext
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val executor: ExecutorService = Executors.newSingleThreadExecutor()
+    private val executor: ExecutorService = Executors.newFixedThreadPool(EXECUTOR_THREADS)
 
     @Volatile
     private var disposed = false
@@ -104,7 +108,16 @@ class ImageTransformHandler(context: Context) : MethodChannel.MethodCallHandler 
         val thumbQuality = (call.argument<Int>("thumbnailQuality") ?: DEFAULT_THUMBNAIL_QUALITY).coerceIn(1, 100)
         val outputPath = call.argument<String>("outputPath")?.trim()?.takeIf { it.isNotEmpty() }
         val thumbOutputPath = call.argument<String>("thumbnailOutputPath")?.trim()?.takeIf { it.isNotEmpty() }
-        return TransformParams(maxDim, quality, thumbMax, thumbQuality, outputPath, thumbOutputPath)
+        val computeQualityMetrics = call.argument<Boolean>("computeQualityMetrics") ?: false
+        return TransformParams(
+            maxDim,
+            quality,
+            thumbMax,
+            thumbQuality,
+            outputPath,
+            thumbOutputPath,
+            computeQualityMetrics
+        )
     }
 
     private fun submitTask(result: MethodChannel.Result, block: () -> Map<String, Any?>) {
@@ -210,9 +223,16 @@ class ImageTransformHandler(context: Context) : MethodChannel.MethodCallHandler 
                     savedThumbPath = params.thumbnailOutputPath
                 }
                 response["thumbnailPath"] = savedThumbPath
+                response["thumbnailWidth"] = thumbnail.width
+                response["thumbnailHeight"] = thumbnail.height
                 if (savedThumbPath == null) {
                     response["thumbnailBytes"] = thumbBytes
                 }
+            }
+
+            if (params.computeQualityMetrics) {
+                val qualitySource = thumbnail ?: primary
+                response.putAll(computeQualityMetrics(qualitySource))
             }
 
             return response
@@ -311,12 +331,126 @@ class ImageTransformHandler(context: Context) : MethodChannel.MethodCallHandler 
         }
     }
 
+    private fun computeQualityMetrics(source: Bitmap): Map<String, Any> {
+        val dHash = computeDHash(source)
+        val width = source.width
+        val height = source.height
+        val largest = max(width, height)
+        var small: Bitmap? = null
+        try {
+            val analysisBitmap: Bitmap = if (largest > ANALYSIS_MAX_SIDE) {
+                val scale = ANALYSIS_MAX_SIDE.toFloat() / largest.toFloat()
+                val targetW = (width * scale).roundToInt().coerceAtLeast(1)
+                val targetH = (height * scale).roundToInt().coerceAtLeast(1)
+                val scaled = Bitmap.createScaledBitmap(source, targetW, targetH, false)
+                if (scaled !== source) small = scaled
+                scaled
+            } else {
+                source
+            }
+
+            val sw = analysisBitmap.width
+            val sh = analysisBitmap.height
+            val totalPixels = sw * sh
+            val pixels = IntArray(totalPixels)
+            analysisBitmap.getPixels(pixels, 0, sw, 0, 0, sw, sh)
+            val gray = FloatArray(totalPixels)
+
+            var lumSum = 0.0
+            var brightCount = 0
+            for (i in 0 until totalPixels) {
+                val px = pixels[i]
+                val r = (px shr 16) and 0xFF
+                val g = (px shr 8) and 0xFF
+                val b = px and 0xFF
+                val lum = (0.299 * r) + (0.587 * g) + (0.114 * b)
+                gray[i] = lum.toFloat()
+                lumSum += lum
+                if (lum >= OVEREXPOSED_PIXEL_VALUE) brightCount++
+            }
+
+            val avgLum = if (totalPixels > 0) lumSum / totalPixels else 0.0
+            val overexposedRatio = if (totalPixels > 0) brightCount.toDouble() / totalPixels.toDouble() else 0.0
+            val blurScore = varianceOfLaplacian(gray, sw, sh)
+
+            return mapOf(
+                "dHash" to dHash,
+                "averageLuminance" to avgLum,
+                "overexposedRatio" to overexposedRatio,
+                "blurScore" to blurScore
+            )
+        } finally {
+            val s = small
+            if (s != null && s !== source && !s.isRecycled) {
+                s.recycle()
+            }
+        }
+    }
+
+    private fun computeDHash(source: Bitmap): String {
+        var grid: Bitmap? = null
+        try {
+            val scaled = Bitmap.createScaledBitmap(source, 9, 8, true)
+            if (scaled !== source) grid = scaled
+            val pixels = IntArray(72)
+            scaled.getPixels(pixels, 0, 9, 0, 0, 9, 8)
+            val out = StringBuilder(16)
+            for (y in 0 until 8) {
+                var byteVal = 0
+                val rowOffset = y * 9
+                for (x in 0 until 8) {
+                    val left = pixels[rowOffset + x]
+                    val right = pixels[rowOffset + x + 1]
+                    val leftLum = (0.299 * ((left shr 16) and 0xFF)) +
+                        (0.587 * ((left shr 8) and 0xFF)) +
+                        (0.114 * (left and 0xFF))
+                    val rightLum = (0.299 * ((right shr 16) and 0xFF)) +
+                        (0.587 * ((right shr 8) and 0xFF)) +
+                        (0.114 * (right and 0xFF))
+                    byteVal = (byteVal shl 1) or (if (leftLum > rightLum) 1 else 0)
+                }
+                out.append(HEX_CHARS[(byteVal ushr 4) and 0x0F])
+                out.append(HEX_CHARS[byteVal and 0x0F])
+            }
+            return out.toString()
+        } finally {
+            val g = grid
+            if (g != null && g !== source && !g.isRecycled) {
+                g.recycle()
+            }
+        }
+    }
+
+    private fun varianceOfLaplacian(gray: FloatArray, width: Int, height: Int): Double {
+        if (width < 3 || height < 3) return 0.0
+        var count = 0
+        var mean = 0.0
+        var m2 = 0.0
+        for (y in 1 until height - 1) {
+            val row = y * width
+            for (x in 1 until width - 1) {
+                val center = gray[row + x]
+                val lap = (gray[row + x - width] +
+                    gray[row + x + width] +
+                    gray[row + x - 1] +
+                    gray[row + x + 1] -
+                    (4.0f * center)).toDouble()
+                count++
+                val delta = lap - mean
+                mean += delta / count
+                m2 += delta * (lap - mean)
+            }
+        }
+        return if (count > 1) m2 / count else 0.0
+    }
+
     private data class TransformParams(
         val maxDimension: Int,
         val quality: Int,
         val thumbnailMaxDimension: Int?,
         val thumbnailQuality: Int,
         val outputPath: String?,
-        val thumbnailOutputPath: String?
+        val thumbnailOutputPath: String?,
+        val computeQualityMetrics: Boolean
     )
 }

@@ -118,66 +118,68 @@ class ImageProcessingService implements IImageProcessingService {
     return Uint8List.fromList(img.encodeJpg(processed, quality: quality));
   }
 
-  static Future<({Uint8List bytes, ImageQualityReport? quality})> _analyzeInIsolate(
-    Uint8List bytes,
+  static ImageQualityReport? _qualityFromNative(NativeImageTransformOutput? out) {
+    if (out == null || !out.hasQualityMetrics) return null;
+    return ImageQualityReport.fromMetrics(
+      width: out.primaryWidth, height: out.primaryHeight,
+      averageLuminance: out.averageLuminance!, overexposedRatio: out.overexposedRatio ?? 0.0,
+      blurScore: out.blurScore!, dHash: out.dHash!,
+    );
+  }
+  static Future<({Uint8List bytes, ImageQualityReport? quality})> _resolveNativeOrIsolate(
+    NativeImageTransformOutput? native,
+    Uint8List scaled,
   ) async =>
-      (bytes: bytes, quality: await Isolate.run(() => ImageQualityAnalyzer.analyzeBytes(bytes)));
+      (bytes: scaled, quality: _qualityFromNative(native) ?? await Isolate.run(() => ImageQualityAnalyzer.analyzeBytes(scaled)));
 
-  /// Native-first compression with isolate quality/dHash analysis (zero UI decode).
+  /// Native single-pass compression + quality/dHash; falls back to Dart isolate.
   Future<({Uint8List bytes, ImageQualityReport? quality})> compressAndAnalyzeAsync(
     Uint8List rawBytes, {int targetMaxDimension = maxDimension, int quality = jpegQuality}) async {
     if (JpegHeaderReader.isCompactUprightJpeg(rawBytes, maxDimension: targetMaxDimension, maxBytes: compactJpegBytesLimit)) {
-      return _analyzeInIsolate(rawBytes);
+      return _resolveNativeOrIsolate(null, rawBytes);
     }
-    final native = await NativeImageTransformBridge.transformBytes(bytes: rawBytes, maxDimension: targetMaxDimension, quality: quality);
+    final native = await NativeImageTransformBridge.transformBytes(
+      bytes: rawBytes, maxDimension: targetMaxDimension, quality: quality, computeQualityMetrics: true);
     final scaled = native?.primaryBytes;
-    if (scaled != null && scaled.isNotEmpty) return _analyzeInIsolate(scaled);
+    if (scaled != null && scaled.isNotEmpty) return _resolveNativeOrIsolate(native, scaled);
     return Isolate.run(() => ImageQualityAnalyzer.compressAndAnalyze(
       rawBytes, targetMaxDimension: targetMaxDimension, quality: quality, compactBytesLimit: compactJpegBytesLimit));
   }
 
-  /// Disk native two-pass compression first, then isolate quality/dHash analysis.
+  /// Disk native single-pass compression + quality/dHash; falls back to Dart isolate.
   Future<({Uint8List bytes, ImageQualityReport? quality})> compressAndAnalyzeFileAsync(
     String inputPath, {int targetMaxDimension = maxDimension, int quality = jpegQuality}) async {
-    final native = await NativeImageTransformBridge.transformFile(inputPath: inputPath, maxDimension: targetMaxDimension, quality: quality);
+    final native = await NativeImageTransformBridge.transformFile(
+      inputPath: inputPath, maxDimension: targetMaxDimension, quality: quality, computeQualityMetrics: true);
     final scaled = native?.primaryBytes;
-    if (scaled != null && scaled.isNotEmpty) return _analyzeInIsolate(scaled);
+    if (scaled != null && scaled.isNotEmpty) return _resolveNativeOrIsolate(native, scaled);
     return Isolate.run(() => ImageQualityAnalyzer.compressAndAnalyze(
       File(inputPath).readAsBytesSync(), targetMaxDimension: targetMaxDimension, quality: quality, compactBytesLimit: compactJpegBytesLimit));
   }
 
   @override
   Future<Uint8List> compressAndResizeAsync(
-    Uint8List rawBytes, {
-    int targetMaxDimension = maxDimension,
-    int quality = jpegQuality,
+    Uint8List rawBytes, {int targetMaxDimension = maxDimension, int quality = jpegQuality,
   }) async {
-    if (JpegHeaderReader.isCompactUprightJpeg(
-      rawBytes,
-      maxDimension: targetMaxDimension,
-      maxBytes: compactJpegBytesLimit,
-    )) {
+    if (JpegHeaderReader.isCompactUprightJpeg(rawBytes, maxDimension: targetMaxDimension, maxBytes: compactJpegBytesLimit)) {
       return rawBytes;
     }
     final nativeOutput = await NativeImageTransformBridge.transformBytes(
-      bytes: rawBytes,
-      maxDimension: targetMaxDimension,
-      quality: quality,
-    );
-    if (nativeOutput?.primaryBytes != null &&
-        nativeOutput!.primaryBytes!.isNotEmpty) {
-      return nativeOutput.primaryBytes!;
-    }
-    return await Isolate.run(() => compressAndResize(rawBytes, targetMaxDimension: targetMaxDimension, quality: quality));
+      bytes: rawBytes, maxDimension: targetMaxDimension, quality: quality);
+    final primary = nativeOutput?.primaryBytes;
+    if (primary != null && primary.isNotEmpty) return primary;
+    return Isolate.run(() => compressAndResize(rawBytes, targetMaxDimension: targetMaxDimension, quality: quality));
   }
-  /// Transforms a photo directly from disk on Android using two-pass `BitmapFactory` decode.
+  /// Transforms a photo directly from disk on Android using single-pass `BitmapFactory` decode.
   Future<NativeImageTransformOutput?> compressAndResizeFileAsync(
     String inputPath, {int targetMaxDimension = maxDimension, int quality = jpegQuality,
-    int? thumbnailMaxDimension, int thumbnailQuality = 70, String? outputPath, String? thumbnailOutputPath,
+    int? thumbnailMaxDimension, int thumbnailQuality = jpegQuality, String? outputPath,
+    String? thumbnailOutputPath, bool computeQualityMetrics = false,
   }) => NativeImageTransformBridge.transformFile(
     inputPath: inputPath, maxDimension: targetMaxDimension, quality: quality,
     thumbnailMaxDimension: thumbnailMaxDimension, thumbnailQuality: thumbnailQuality,
-    outputPath: outputPath, thumbnailOutputPath: thumbnailOutputPath);
+    outputPath: outputPath, thumbnailOutputPath: thumbnailOutputPath,
+    computeQualityMetrics: computeQualityMetrics);
 
   @override
   Future<String> saveMealImage(

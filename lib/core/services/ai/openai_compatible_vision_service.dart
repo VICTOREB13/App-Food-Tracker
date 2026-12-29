@@ -8,11 +8,11 @@ import 'package:food_tracker/core/services/ai/ai_error_mapper.dart';
 import 'package:food_tracker/core/services/ai/ai_response_cache.dart';
 import 'package:food_tracker/core/services/ai/gemini_resilience_helper.dart';
 import 'package:food_tracker/core/services/ai/openai_compatible_rest_client.dart';
+import 'package:food_tracker/core/services/ai/vision_payload_preparer.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
 import 'package:food_tracker/core/domain/food_item.dart';
 import 'package:food_tracker/core/domain/meal_analysis_result.dart';
 import 'package:food_tracker/core/services/media/image_processing_service.dart';
-import 'package:food_tracker/core/services/media/jpeg_header_reader.dart';
 
 /// Multimodal vision provider for OpenAI-compatible BYOK APIs (OpenRouter, OpenCode Go, OpenCode API).
 /// Intentionally never invokes Google Gemini's Decision Gate service.
@@ -23,7 +23,7 @@ class OpenAiCompatibleVisionService implements IVisionModelProvider {
   final OpenAiCompatibleRestClient _restClient;
   final AiResponseCache _responseCache;
   final AiCacheTelemetry _telemetry;
-  final ImageProcessingService _imageProcessor;
+  final VisionPayloadPreparer _payloadPreparer;
 
   OpenAiCompatibleVisionService({
     required this.provider,
@@ -34,11 +34,12 @@ class OpenAiCompatibleVisionService implements IVisionModelProvider {
     AiResponseCache? responseCache,
     AiCacheTelemetry? telemetry,
     ImageProcessingService? imageProcessor,
+    VisionPayloadPreparer? payloadPreparer,
   })  : modelName = (modelName != null && modelName.trim().isNotEmpty) ? modelName.trim() : provider.defaultModel,
         _restClient = restClient ?? OpenAiCompatibleRestClient.instance,
         _responseCache = responseCache ?? AiResponseCache.instance,
         _telemetry = telemetry ?? AiCacheTelemetry.instance,
-        _imageProcessor = imageProcessor ?? ImageProcessingService.instance;
+        _payloadPreparer = payloadPreparer ?? VisionPayloadPreparer(imageProcessor: imageProcessor);
 
   String _effectiveModel(String? override) =>
       (override != null && override.trim().isNotEmpty) ? override.trim() : modelName;
@@ -48,21 +49,8 @@ class OpenAiCompatibleVisionService implements IVisionModelProvider {
           ? overrideTokens
           : await SecureStorageService.instance.getMaxOutputTokens() ?? 4096;
 
-  Future<Uint8List> _prepareImageBytes(Uint8List rawBytes, {bool highDetail = false}) async {
-    final maxDim = ImageProcessingService.resolveDimension(highDetail: highDetail);
-    if (JpegHeaderReader.isCompactUprightJpeg(
-      rawBytes,
-      maxDimension: maxDim,
-      maxBytes: ImageProcessingService.compactJpegBytesLimit,
-    )) {
-      return rawBytes;
-    }
-    return _imageProcessor.compressAndResizeAsync(
-      rawBytes,
-      targetMaxDimension: maxDim,
-      quality: 85,
-    );
-  }
+  Future<Uint8List> _prepareImageBytes(Uint8List rawBytes, {bool highDetail = false}) =>
+      _payloadPreparer.prepareBytes(rawBytes, highDetail: highDetail);
 
   List<Map<String, dynamic>> _buildImageMessages(
     String system,
@@ -267,10 +255,7 @@ class OpenAiCompatibleVisionService implements IVisionModelProvider {
     if (frameBytesList.isEmpty) throw ArgumentError('frameBytesList must not be empty');
     try {
       final rawFrames = frameBytesList.take(3).toList();
-      final frames = await Future.wait([
-        _prepareImageBytes(rawFrames.first, highDetail: highDetail),
-        ...rawFrames.skip(1).map((b) => _prepareImageBytes(b)),
-      ]);
+      final frames = await _payloadPreparer.prepareFrames(rawFrames, highDetail: highDetail);
       final prompt = GeminiResilienceHelper.buildVideoFramesUserPrompt(
         framesCount: frames.length, userNotes: userNotes, dishwareDiameterCm: dishwareDiameterCm,
         dishDepthCm: dishDepthCm, dishShape: dishShape, language: language,

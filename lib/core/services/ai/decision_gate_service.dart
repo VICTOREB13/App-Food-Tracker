@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:food_tracker/core/interfaces/decision_gate_service_interface.dart';
 import 'package:food_tracker/core/services/ai/ai_persistent_cache.dart';
@@ -83,6 +84,8 @@ class DecisionGateService implements IDecisionGateService {
   Future<DecisionGateResult> evaluatePhoto({
     required Uint8List photoBytes,
     String? userNotes,
+    Uint8List? gateImageBytes,
+    String? gateImagePath,
   }) async {
     final cacheKey = AiPersistentCache.buildHashKey('decision_gate', [
       decisionModel,
@@ -103,7 +106,11 @@ class DecisionGateService implements IDecisionGateService {
     }
 
     try {
-      final preparedBytes = await _ensureMax512(photoBytes);
+      final preparedBytes = await _resolveGateBytes(
+        photoBytes: photoBytes,
+        gateImageBytes: gateImageBytes,
+        gateImagePath: gateImagePath,
+      );
       final mimeType = _detectImageMimeType(preparedBytes);
       final base64Image = base64Encode(preparedBytes);
       final payload = _buildDecisionsPayload(
@@ -139,6 +146,36 @@ class DecisionGateService implements IDecisionGateService {
       debugPrint('DecisionGateService: [$code] $e');
       return DecisionGateResult.failOpen(reason: code);
     }
+  }
+
+  static bool _isMax512UprightJpeg(Uint8List bytes) {
+    final info = JpegHeaderReader.read(bytes);
+    return info != null && info.isUpright && info.width <= 512 && info.height <= 512;
+  }
+
+  Future<Uint8List> _resolveGateBytes({
+    required Uint8List photoBytes,
+    Uint8List? gateImageBytes,
+    String? gateImagePath,
+  }) async {
+    if (gateImageBytes != null && gateImageBytes.isNotEmpty) {
+      return _isMax512UprightJpeg(gateImageBytes)
+          ? gateImageBytes
+          : _ensureMax512(gateImageBytes);
+    }
+    final cleanPath = gateImagePath?.trim() ?? '';
+    if (cleanPath.isNotEmpty) {
+      try {
+        final file = File(cleanPath);
+        if (await file.exists()) {
+          final bytes = await file.readAsBytes();
+          if (bytes.isNotEmpty) {
+            return _isMax512UprightJpeg(bytes) ? bytes : await _ensureMax512(bytes);
+          }
+        }
+      } catch (_) {}
+    }
+    return _ensureMax512(photoBytes);
   }
 
   Future<Uint8List> _ensureMax512(Uint8List bytes) async {

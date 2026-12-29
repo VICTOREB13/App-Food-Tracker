@@ -39,7 +39,7 @@ class _NullMlKit extends Fake implements MlKitService {
 class _SpyGate extends Fake implements DecisionGateService {
   int callCount = 0;
   @override
-  Future<DecisionGateResult> evaluatePhoto({required Uint8List photoBytes, String? userNotes}) async {
+  Future<DecisionGateResult> evaluatePhoto({required Uint8List photoBytes, String? userNotes, Uint8List? gateImageBytes, String? gateImagePath}) async {
     callCount++;
     return const DecisionGateResult(isFood: true, imageQuality: 'high', dishComplexity: 'simple', mealCategory: 'lunch');
   }

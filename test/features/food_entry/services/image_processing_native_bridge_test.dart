@@ -231,5 +231,53 @@ void main() {
       expect(oversizedOut.quality?.width, equals(768));
       expect(oversizedOut.quality?.dHash, matches(RegExp(r'^[0-9a-f]{16}$')));
     });
+
+    test('happy path: single-pass native quality metrics skip Dart re-decode entirely', () async {
+      // Non-decodable synthetic JPEG payload proves Dart package:image never re-decoded it.
+      final opaqueJpeg = Uint8List.fromList([0xFF, 0xD8, 0x01, 0x02, 0x03, 0xFF, 0xD9]);
+      final thumbJpeg = Uint8List.fromList([0xFF, 0xD8, 0x04, 0x05, 0xFF, 0xD9]);
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+        recordedCalls.add(call);
+        return <Object?, Object?>{
+          'primaryBytes': opaqueJpeg,
+          'primaryWidth': 768,
+          'primaryHeight': 576,
+          'thumbnailBytes': thumbJpeg,
+          'thumbnailWidth': 512,
+          'thumbnailHeight': 384,
+          'dHash': '0123456789ABCDEF',
+          'averageLuminance': 128.5,
+          'overexposedRatio': 0.04,
+          'blurScore': 210.0,
+        };
+      });
+
+      final direct = await ImageProcessingService.instance.compressAndResizeFileAsync(
+        '/tmp/single_pass.jpg',
+        targetMaxDimension: 768,
+        thumbnailMaxDimension: 512,
+        computeQualityMetrics: true,
+      );
+      expect(direct, isNotNull);
+      expect(direct!.thumbnailWidth, equals(512));
+      expect(direct.thumbnailHeight, equals(384));
+      expect(direct.hasQualityMetrics, isTrue);
+      expect(direct.dHash, equals('0123456789abcdef'));
+
+      final out = await ImageProcessingService.instance.compressAndAnalyzeFileAsync(
+        '/tmp/single_pass.jpg',
+      );
+      expect((recordedCalls.last.arguments as Map)['computeQualityMetrics'], isTrue);
+      expect(out.bytes, equals(opaqueJpeg));
+      expect(out.quality, isNotNull);
+      expect(out.quality!.width, equals(768));
+      expect(out.quality!.height, equals(576));
+      expect(out.quality!.dHash, equals('0123456789abcdef'));
+      expect(out.quality!.averageLuminance, equals(128.5));
+      expect(out.quality!.overexposedRatio, equals(0.04));
+      expect(out.quality!.blurScore, equals(210.0));
+      expect(out.quality!.hasSoftWarning, isFalse);
+    });
   });
 }

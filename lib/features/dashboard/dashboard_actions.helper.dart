@@ -101,9 +101,11 @@ abstract final class DashboardActionsHelper {
       final db = databaseService ?? resolveService<DatabaseService>(() => DatabaseService.instance);
       final queue = analysisQueueService ?? resolveService<AnalysisQueueService>(() => AnalysisQueueService.instance);
       Uint8List? fallbackBytes;
+      final filePath = file.path.trim();
+      final hasFilePath = filePath.isNotEmpty && await File(filePath).exists();
       final ({Uint8List bytes, ImageQualityReport? quality}) preflight;
-      if (file.path.trim().isNotEmpty && await File(file.path).exists()) {
-        preflight = await images.compressAndAnalyzeFileAsync(file.path);
+      if (hasFilePath) {
+        preflight = await images.compressAndAnalyzeFileAsync(filePath);
       } else {
         fallbackBytes = await file.readAsBytes();
         if (!context.mounted) return;
@@ -134,10 +136,11 @@ abstract final class DashboardActionsHelper {
           _showSnack(context, formatImageQualityWarnings(AppLocalizations.of(context), quality), seconds: 3);
         }
       }
-      final rawBytes = fallbackBytes ?? (quality != null ? await file.readAsBytes() : preflight.bytes);
+      // Keep full raw camera JPEG out of Dart RAM; pass precompressed bytes from single-pass file.path decode.
+      final enqueueBytes = fallbackBytes ?? preflight.bytes;
       if (!context.mounted) return;
       await queue.enqueueMealAnalysis(
-        rawImageBytes: rawBytes,
+        rawImageBytes: enqueueBytes,
         precompressedBytes: preflight.bytes,
         imageDhash: quality?.dHash,
         mealType: mealType,

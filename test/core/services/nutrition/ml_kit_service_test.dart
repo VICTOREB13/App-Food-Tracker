@@ -2,8 +2,34 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:food_tracker/core/services/ai/gemini_rest_client.dart';
+import 'package:food_tracker/core/services/media/image_processing_service.dart';
 import 'package:food_tracker/core/services/nutrition/ml_kit_service.dart';
 import 'package:food_tracker/core/services/nutrition/nutrition_label_scanner_service.dart';
+
+class _RecordingImageProcessor extends Fake implements ImageProcessingService {
+  final List<int> recordedQualities = [];
+  final List<int> recordedDimensions = [];
+  int fileCalls = 0;
+
+  @override
+  Future<NativeImageTransformOutput?> compressAndResizeFileAsync(
+    String inputPath, {
+    int targetMaxDimension = ImageProcessingService.maxDimension,
+    int quality = ImageProcessingService.jpegQuality,
+    int? thumbnailMaxDimension,
+    int thumbnailQuality = ImageProcessingService.jpegQuality,
+    String? outputPath,
+    String? thumbnailOutputPath,
+    bool computeQualityMetrics = false,
+  }) async {
+    fileCalls++;
+    recordedDimensions.add(targetMaxDimension);
+    recordedQualities.add(quality);
+    return NativeImageTransformOutput(
+      primaryBytes: Uint8List.fromList([0xFF, 0xD8, 0x01, 0xFF, 0xD9]),
+    );
+  }
+}
 
 class _RecordingGeminiClient extends Fake implements GeminiRestClient {
   List<Map<String, dynamic>>? lastContents;
@@ -160,6 +186,52 @@ void main() {
       expect(fakeClient.lastOperation, equals('nutrition_label_ocr_text_fallback'));
       final encodedPayload = json.encode(fakeClient.lastContents);
       expect(encodedPayload, isNot(contains('inlineData')));
+    });
+
+    test('imagePath invokes ocrFromPath (never ocrFromBytes) and Stage 3 uses quality 74', () async {
+      final methods = <String>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+        methods.add(call.method);
+        return null; // force Stage 3 vision fallback
+      });
+
+      final fakeClient = _RecordingGeminiClient()
+        ..responseText = json.encode({
+          'nombre_producto': 'Fallback Snack',
+          'calorias': 180,
+          'proteinas': 6,
+          'carbohidratos': 22,
+          'grasas': 7,
+        });
+      final recorder = _RecordingImageProcessor();
+      final scanner = NutritionLabelScannerService(
+        apiKey: 'test-key',
+        restClient: fakeClient,
+        mlKitService: service,
+        imageProcessor: recorder,
+      );
+
+      final item = await scanner.scanNutritionLabel(imagePath: '/tmp/label_cam.jpg');
+
+      expect(item?.name, equals('Fallback Snack'));
+      expect(methods, equals(['ocrFromPath']));
+      expect(recorder.fileCalls, equals(1));
+      expect(recorder.recordedDimensions, equals([768]));
+      expect(recorder.recordedQualities, equals([74]));
+    });
+
+    test('boundary: throws ArgumentError when both imagePath and imageBytes are absent', () async {
+      final scanner = NutritionLabelScannerService(
+        apiKey: 'test-key',
+        restClient: _RecordingGeminiClient(),
+        mlKitService: service,
+      );
+
+      await expectLater(
+        () => scanner.scanNutritionLabel(),
+        throwsA(isA<ArgumentError>()),
+      );
     });
   });
 }

@@ -97,6 +97,19 @@ class _AsyncTrackingImageProcessor extends Fake implements ImageProcessingServic
   }
 
   @override
+  Future<NativeImageTransformOutput?> compressAndResizeFileAsync(
+    String inputPath, {
+    int targetMaxDimension = ImageProcessingService.maxDimension,
+    int quality = ImageProcessingService.jpegQuality,
+    int? thumbnailMaxDimension,
+    int thumbnailQuality = ImageProcessingService.jpegQuality,
+    String? outputPath,
+    String? thumbnailOutputPath,
+    bool computeQualityMetrics = false,
+  }) async =>
+      null;
+
+  @override
   Future<String> saveMealImage(Uint8List imageBytes, {String? mealType, DateTime? date, String? mealId, int? index, Directory? customDirectory}) async =>
       '/tmp/saved_meal.jpg';
 
