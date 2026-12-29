@@ -4,7 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:food_tracker/core/constants/app_constants.dart';
 import 'package:food_tracker/core/database/database_service.dart';
-import 'package:food_tracker/core/di/service_locator.dart';
+import 'package:food_tracker/core/di/service_registry.dart';
 import 'package:food_tracker/core/interfaces/app_update_service_interface.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';

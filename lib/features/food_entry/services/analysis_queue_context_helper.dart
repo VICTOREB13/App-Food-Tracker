@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:food_tracker/core/database/database_service.dart';
-import 'package:food_tracker/core/di/service_locator.dart';
+import 'package:food_tracker/core/di/service_registry.dart';
 import 'package:food_tracker/core/interfaces/decision_gate_service_interface.dart';
 import 'package:food_tracker/features/food_entry/models/food_item.dart';
 import 'package:food_tracker/features/food_entry/services/correction_memory_service.dart';

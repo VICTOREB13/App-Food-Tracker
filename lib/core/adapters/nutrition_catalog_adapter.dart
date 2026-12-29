@@ -1,8 +1,8 @@
 import 'package:food_tracker/core/services/nutrition/open_food_facts_service.dart';
 import 'package:food_tracker/core/services/nutrition/usda_food_data_service.dart';
 import 'package:food_tracker/core/models/usda_food_item.dart';
-import 'package:food_tracker/features/food_entry/services/barcode_lookup_service.dart';
-import 'package:food_tracker/features/pantry_inventory/models/pantry_item.dart';
+import 'package:food_tracker/core/services/nutrition/barcode_lookup_service.dart';
+import 'package:food_tracker/core/domain/pantry_item.dart';
 import '../ports/nutrition_catalog_port.dart';
 
 /// Nutrition catalog and barcode cascade adapter for [INutritionCatalogPort].

@@ -1,4 +1,4 @@
-import 'package:food_tracker/core/di/service_locator.dart';
+import 'package:food_tracker/core/di/service_registry.dart';
 import 'package:food_tracker/core/interfaces/vision_model_provider_interface.dart';
 import 'package:food_tracker/core/models/ai_inference_provider.dart';
 import 'package:food_tracker/core/services/ai/ai_vision_provider_factory.dart';

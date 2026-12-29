@@ -1,4 +1,6 @@
+import 'package:sqflite/sqflite.dart';
 import 'package:food_tracker/core/adapters/sqflite_database_adapter.dart';
+import 'package:food_tracker/core/interfaces/database_service_interface.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
@@ -7,7 +9,7 @@ import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
-import 'package:food_tracker/core/di/service_locator.dart';
+import 'package:food_tracker/core/di/service_registry.dart';
 import 'package:food_tracker/core/ports/database_port.dart';
 import 'package:food_tracker/features/data_backup/services/backup_normalizer.dart';
 import 'package:food_tracker/features/data_backup/services/backup_snapshot_helper.dart';
@@ -77,9 +79,16 @@ class DataBackupController extends ChangeNotifier {
     return backupDir;
   }
 
+  Future<Database> _openRawDatabase() {
+    final db = _db;
+    if (db is IDatabaseService) return db.database;
+    if (db is SqfliteDatabaseAdapter) return db.database;
+    throw UnsupportedError('DataBackupController requires an SQLite-backed database.');
+  }
+
   /// Exports full schema v4 database snapshot (9 business tables, no ephemeral caches).
   Future<String> exportToJsonString() async {
-    final db = await _db.database;
+    final db = await _openRawDatabase();
     final exportData = await BackupSnapshotHelper.buildExportSnapshot(db);
     return const JsonEncoder.withIndent('  ').convert(exportData);
   }
@@ -173,7 +182,7 @@ class DataBackupController extends ChangeNotifier {
     try {
       final raw = file != null ? await file.readAsString() : (jsonContent ?? '');
       final normalized = await Isolate.run(() => BackupNormalizer.decodeAndNormalize(raw));
-      final db = await _db.database;
+      final db = await _openRawDatabase();
       final result = await BackupSnapshotHelper.restoreSnapshot(db, normalized);
       _state = _state.copyWith(status: BackupStatus.success, restoreResult: result);
       notifyListeners();

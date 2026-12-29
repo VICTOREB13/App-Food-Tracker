@@ -2,7 +2,7 @@ import 'package:sqflite/sqflite.dart';
 import 'package:food_tracker/core/errors/failures.dart';
 import 'package:food_tracker/core/errors/result.dart';
 import 'package:food_tracker/core/interfaces/daos_interfaces.dart';
-import 'package:food_tracker/features/settings_profile/models/user_profile.dart';
+import 'package:food_tracker/core/domain/user_profile.dart';
 
 /// Data Access Object for user biometrics, target macros, and profile configuration.
 class UserProfileDao implements IUserProfileDao {

@@ -1,5 +1,5 @@
 import 'package:food_tracker/core/adapters/encrypted_storage_adapter.dart';
-import 'package:food_tracker/core/di/service_locator.dart';
+import 'package:food_tracker/core/di/service_registry.dart';
 import 'package:food_tracker/core/models/daily_goals.dart';
 import 'package:food_tracker/core/ports/secure_storage_port.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';

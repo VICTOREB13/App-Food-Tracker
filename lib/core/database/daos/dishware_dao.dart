@@ -2,7 +2,7 @@ import 'package:sqflite/sqflite.dart';
 import 'package:food_tracker/core/errors/failures.dart';
 import 'package:food_tracker/core/errors/result.dart';
 import 'package:food_tracker/core/interfaces/dishware_dao_interface.dart';
-import 'package:food_tracker/features/food_entry/models/calibrated_dishware.dart';
+import 'package:food_tracker/core/domain/calibrated_dishware.dart';
 
 /// Data Access Object for calibrated dishware catalog and reference sizing.
 class DishwareDao implements IDishwareDao {

@@ -1,19 +1,18 @@
-import 'package:sqflite/sqflite.dart';
-import 'package:food_tracker/features/food_entry/models/calibrated_dishware.dart';
-import 'package:food_tracker/features/fasting_tracker/models/fasting_log.dart';
-import 'package:food_tracker/features/food_entry/models/meal.dart';
-import 'package:food_tracker/features/food_entry/models/meal_template.dart';
-import 'package:food_tracker/features/pantry_inventory/models/pantry_item.dart';
-import 'package:food_tracker/features/settings_profile/models/user_profile.dart';
-import 'package:food_tracker/features/biometrics_weight/models/weight_log.dart';
+import 'package:food_tracker/core/database/daos/ai_cache_dao.dart';
+import 'package:food_tracker/core/domain/calibrated_dishware.dart';
+import 'package:food_tracker/core/domain/fasting_log.dart';
+import 'package:food_tracker/core/domain/meal.dart';
+import 'package:food_tracker/core/domain/meal_template.dart';
+import 'package:food_tracker/core/domain/pantry_item.dart';
+import 'package:food_tracker/core/domain/user_profile.dart';
+import 'package:food_tracker/core/domain/weight_log.dart';
 import '../errors/failures.dart';
 import '../errors/result.dart';
 import '../interfaces/daos_interfaces.dart';
+import '../models/daily_macro_aggregate.dart';
+
 /// Hexagonal port defining local persistence, database lifecycle, and domain DAOs.
 abstract interface class IDatabasePort {
-  /// Raw database handle for transactional and low-level operations.
-  Future<Database> get database;
-
   /// Initializes the storage engine, migrations, and WAL pragmas.
   Future<void> init();
 
@@ -31,6 +30,7 @@ abstract interface class IDatabasePort {
   IDishwareDao get dishwareDao;
   IMealTemplateDao get mealTemplateDao;
   IFastingDao get fastingDao;
+  AiCacheDao get aiCacheDao;
 
   // --- Meals Persistence ---
   Future<int> insertMeal(Meal meal);
@@ -41,6 +41,7 @@ abstract interface class IDatabasePort {
   Future<List<Meal>> getMealsForDay(DateTime day);
   Future<List<Meal>> getAllMeals();
   Future<List<Meal>> getMealsByRange(DateTime start, DateTime end);
+  Future<List<DailyMacroAggregate>> getDailyMacroAggregates(DateTime start, DateTime end);
   Future<Meal?> getMealByImagePath(String imagePath);
   Future<List<String>> getDistinctMealDates();
   Future<int> clearMealImagePath(String mealId);

@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:food_tracker/features/food_entry/food_entry.dart';
 import 'package:food_tracker/features/settings_profile/settings_profile.dart';
-import 'package:food_tracker/core/di/service_locator.dart';
+import 'package:food_tracker/app/di/service_locator.dart';
 import 'package:food_tracker/core/interfaces/daos_interfaces.dart';
 import 'package:food_tracker/core/interfaces/database_service_interface.dart';
 import 'package:food_tracker/core/interfaces/image_processing_service_interface.dart';

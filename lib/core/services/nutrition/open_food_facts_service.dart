@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:food_tracker/core/models/model_sanitizer.dart';
-import 'package:food_tracker/features/pantry_inventory/models/pantry_item.dart';
+import 'package:food_tracker/core/domain/pantry_item.dart';
 
 class OpenFoodFactsService {
   static final OpenFoodFactsService instance = OpenFoodFactsService._();

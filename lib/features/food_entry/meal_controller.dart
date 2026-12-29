@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:food_tracker/core/di/service_locator.dart';
+import 'package:food_tracker/core/di/service_registry.dart';
 import 'package:food_tracker/core/interfaces/database_service_interface.dart';
 import 'package:food_tracker/core/interfaces/image_processing_service_interface.dart';
 import '../biometrics_weight/biometrics_weight.dart';

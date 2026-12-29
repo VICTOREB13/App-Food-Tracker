@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:food_tracker/core/database/daos/correction_memory_dao.dart';
 import 'package:food_tracker/core/database/database_service.dart';
-import 'package:food_tracker/core/di/service_locator.dart';
+import 'package:food_tracker/core/di/service_registry.dart';
 import 'package:food_tracker/core/interfaces/database_service_interface.dart';
 import 'package:food_tracker/features/food_entry/models/correction_memory_entry.dart';
 import 'package:food_tracker/features/food_entry/models/food_item.dart';

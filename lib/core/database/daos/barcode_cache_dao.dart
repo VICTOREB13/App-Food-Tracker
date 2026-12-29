@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'package:sqflite/sqflite.dart';
-import 'package:food_tracker/features/pantry_inventory/models/pantry_item.dart';
+import 'package:food_tracker/core/domain/pantry_item.dart';
 
 /// Persisted entry from the `barcode_cache` SQLite table.
 class BarcodeCacheEntry {

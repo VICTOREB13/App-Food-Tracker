@@ -4,8 +4,8 @@ import 'package:food_tracker/core/services/ai/ai_persistent_cache.dart';
 import 'package:food_tracker/core/services/ai/ai_response_cache.dart';
 import 'package:food_tracker/core/services/ai/sha256_util.dart';
 import 'package:food_tracker/core/services/platform/local_telemetry_service.dart';
-import 'package:food_tracker/features/food_entry/models/food_item.dart';
-import 'package:food_tracker/features/food_entry/models/meal_analysis_result.dart';
+import 'package:food_tracker/core/domain/food_item.dart';
+import 'package:food_tracker/core/domain/meal_analysis_result.dart';
 
 /// Shared L1 (in-memory) + L2 (SQLite `ai_cache`) lookup/store helper for meal vision calls.
 class VisionCacheHelper {

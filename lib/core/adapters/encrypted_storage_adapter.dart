@@ -71,7 +71,7 @@ class EncryptedStorageAdapter implements ISecureStoragePort {
   @override
   Future<void> deleteGeminiApiKey() => _service.deleteGeminiApiKey();
 
-  // --- Gemini Selected Model ---
+  // --- Gemini Selected Model & Inference Tuning ---
   @override
   Future<String?> getSelectedGeminiModel() => _service.getSelectedGeminiModel();
 
@@ -82,6 +82,12 @@ class EncryptedStorageAdapter implements ISecureStoragePort {
   @override
   Future<void> deleteSelectedGeminiModel() =>
       _service.deleteSelectedGeminiModel();
+
+  @override
+  Future<String?> getThinkingLevel() => _service.getThinkingLevel();
+
+  @override
+  Future<int?> getMaxOutputTokens() => _service.getMaxOutputTokens();
 
   // --- USDA API Key ---
   @override

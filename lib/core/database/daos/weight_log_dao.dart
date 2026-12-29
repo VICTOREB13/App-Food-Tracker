@@ -2,7 +2,7 @@ import 'package:sqflite/sqflite.dart';
 import 'package:food_tracker/core/errors/failures.dart';
 import 'package:food_tracker/core/errors/result.dart';
 import 'package:food_tracker/core/interfaces/daos_interfaces.dart';
-import 'package:food_tracker/features/biometrics_weight/models/weight_log.dart';
+import 'package:food_tracker/core/domain/weight_log.dart';
 
 /// Data Access Object for weight logs and time-series progress tracking.
 class WeightLogDao implements IWeightLogDao {

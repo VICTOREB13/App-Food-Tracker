@@ -1,7 +1,7 @@
-import 'package:food_tracker/features/food_entry/models/meal.dart';
-import 'package:food_tracker/features/pantry_inventory/models/pantry_item.dart';
-import 'package:food_tracker/features/settings_profile/models/user_profile.dart';
-import 'package:food_tracker/features/biometrics_weight/models/weight_log.dart';
+import 'package:food_tracker/core/domain/meal.dart';
+import 'package:food_tracker/core/domain/pantry_item.dart';
+import 'package:food_tracker/core/domain/user_profile.dart';
+import 'package:food_tracker/core/domain/weight_log.dart';
 import '../errors/failures.dart';
 import '../errors/result.dart';
 

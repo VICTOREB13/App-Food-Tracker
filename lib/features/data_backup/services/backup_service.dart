@@ -1,5 +1,5 @@
 import 'dart:io';
-import 'package:food_tracker/core/di/service_locator.dart';
+import 'package:food_tracker/core/di/service_registry.dart';
 import 'package:food_tracker/features/data_backup/data_backup.controller.dart';
 
 /// Legacy service facade delegating to DataBackupController.

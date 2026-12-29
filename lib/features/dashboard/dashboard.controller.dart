@@ -3,7 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:food_tracker/core/adapters/encrypted_storage_adapter.dart';
 import 'package:food_tracker/core/adapters/home_widget_sync_adapter.dart';
 import 'package:food_tracker/core/database/database_service.dart';
-import 'package:food_tracker/core/di/service_locator.dart';
+import 'package:food_tracker/core/di/service_registry.dart';
 import 'package:food_tracker/core/interfaces/database_service_interface.dart';
 import 'package:food_tracker/core/interfaces/image_processing_service_interface.dart';
 import 'package:food_tracker/core/models/daily_goals.dart';

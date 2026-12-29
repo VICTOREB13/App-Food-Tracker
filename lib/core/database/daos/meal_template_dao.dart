@@ -2,7 +2,7 @@ import 'package:sqflite/sqflite.dart';
 import 'package:food_tracker/core/errors/failures.dart';
 import 'package:food_tracker/core/errors/result.dart';
 import 'package:food_tracker/core/interfaces/meal_template_dao_interface.dart';
-import 'package:food_tracker/features/food_entry/models/meal_template.dart';
+import 'package:food_tracker/core/domain/meal_template.dart';
 
 /// Data Access Object for reusable meal templates.
 class MealTemplateDao implements IMealTemplateDao {

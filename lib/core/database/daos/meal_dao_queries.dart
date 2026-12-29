@@ -1,8 +1,8 @@
 import 'package:sqflite/sqflite.dart';
 import 'package:food_tracker/core/database/daos/database_schema.dart';
 import 'package:food_tracker/core/models/daily_macro_aggregate.dart';
-import 'package:food_tracker/features/food_entry/models/meal.dart';
-import 'package:food_tracker/features/food_entry/services/image_quality_analyzer.dart';
+import 'package:food_tracker/core/domain/meal.dart';
+import 'package:food_tracker/core/services/media/image_quality_analyzer.dart';
 
 /// Read-only analytical and media-path query helpers extracted from [MealDao].
 class MealDaoQueries {

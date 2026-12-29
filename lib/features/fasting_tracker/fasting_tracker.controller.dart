@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
-import 'package:food_tracker/core/di/service_locator.dart';
+import 'package:food_tracker/core/di/service_registry.dart';
 import 'package:food_tracker/core/interfaces/fasting_dao_interface.dart';
 import 'package:food_tracker/core/interfaces/notification_service_interface.dart';
 import 'package:food_tracker/core/ports/database_port.dart';

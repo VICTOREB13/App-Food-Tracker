@@ -1,5 +1,5 @@
 import 'dart:io';
-import 'package:food_tracker/features/food_entry/models/meal.dart';
+import 'package:food_tracker/core/domain/meal.dart';
 
 /// Contract for Clinical Tabular Excel/CSV Export Service.
 abstract interface class IClinicalExcelExportService {

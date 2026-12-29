@@ -1,14 +1,14 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:food_tracker/core/interfaces/nutrition_label_scanner_service_interface.dart';
-import 'package:food_tracker/features/pantry_inventory/models/pantry_item.dart';
+import 'package:food_tracker/core/domain/pantry_item.dart';
 import 'package:food_tracker/core/services/ai/ai_persistent_cache.dart';
 import 'package:food_tracker/core/services/ai/gemini_resilience_helper.dart';
 import 'package:food_tracker/core/services/ai/gemini_rest_client.dart';
 import 'package:food_tracker/core/services/ai/sha256_util.dart';
 import 'package:food_tracker/core/services/nutrition/ml_kit_service.dart';
 import 'package:food_tracker/core/services/nutrition/nutrition_label_text_parser.dart';
-import 'package:food_tracker/features/food_entry/services/image_processing_service.dart';
+import 'package:food_tracker/core/services/media/image_processing_service.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
 
 /// Service specialized in OCR parsing of commercial Nutrition Facts labels.
