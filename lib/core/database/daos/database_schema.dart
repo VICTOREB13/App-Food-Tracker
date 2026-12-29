@@ -1,5 +1,6 @@
 import 'package:sqflite/sqflite.dart';
 import 'package:food_tracker/core/database/daos/database_schema_v8.dart';
+import 'package:food_tracker/core/database/daos/pantry_fts5_helper.dart';
 import 'package:food_tracker/core/utils/text_normalizer.dart';
 
 /// Database schema definitions, DDL migrations, cached metadata, and indices.
@@ -45,6 +46,7 @@ class DatabaseSchema {
     await createAnalysisQueueTable(db);
     await DatabaseSchemaV8.createV8Tables(db);
     await createIndices(db);
+    await PantryFts5Helper.ensureFts5(db);
   }
 
   static Future<void> createMealsTable(DatabaseExecutor db) async {
@@ -289,6 +291,7 @@ class DatabaseSchema {
       if (oldVersion < 8 && newVersion >= 8) {
         await DatabaseSchemaV8.applyV8Upgrade(db);
       }
+      await PantryFts5Helper.ensureFts5(db);
     } finally {
       invalidateTableCache(db);
     }

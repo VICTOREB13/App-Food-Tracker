@@ -1,5 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:food_tracker/core/database/daos/database_schema.dart';
+import 'package:food_tracker/core/database/daos/pantry_fts5_helper.dart';
 import 'package:food_tracker/core/errors/failures.dart';
 import 'package:food_tracker/core/errors/result.dart';
 import 'package:food_tracker/core/interfaces/daos_interfaces.dart';
@@ -12,8 +14,10 @@ class PantryDao implements IPantryDao {
   static const int hintPromptLimit = 40;
 
   final Future<Database> Function() _getDatabase;
+  final bool _forceLikeFallback;
 
-  PantryDao(this._getDatabase);
+  PantryDao(this._getDatabase, {@visibleForTesting bool forceLikeFallback = false})
+      : _forceLikeFallback = forceLikeFallback;
 
   String _escapeLike(String value) => value
       .replaceAll(r'\', r'\\')
@@ -82,6 +86,14 @@ class PantryDao implements IPantryDao {
 
     if (query != null && query.trim().isNotEmpty) {
       final trimmed = query.trim();
+      final ftsItems = await _tryQueryWithFts5(
+        db,
+        rawQuery: trimmed,
+        category: category,
+        onlyFavorites: onlyFavorites,
+      );
+      if (ftsItems != null) return ftsItems;
+
       final escaped = _escapeLike(trimmed);
       final normalized = TextNormalizer.normalize(trimmed);
       final cols = await DatabaseSchema.getTableColumns(db, db, 'pantry_items');
@@ -118,6 +130,46 @@ class PantryDao implements IPantryDao {
     );
 
     return results.map((p) => PantryItem.fromSqliteMap(p)).toList();
+  }
+
+  Future<List<PantryItem>?> _tryQueryWithFts5(
+    Database db, {
+    required String rawQuery,
+    String? category,
+    bool? onlyFavorites,
+  }) async {
+    if (_forceLikeFallback || PantryFts5Helper.containsLikeEscapableChar(rawQuery)) {
+      return null;
+    }
+    if (!await PantryFts5Helper.isAvailable(db)) return null;
+
+    final ftsQuery = PantryFts5Helper.buildPrefixMatchQuery(rawQuery);
+    if (ftsQuery.isEmpty) return null;
+
+    final whereClauses = <String>['${PantryFts5Helper.ftsTableName} MATCH ?'];
+    final whereArgs = <dynamic>[ftsQuery];
+    if (category != null && category.trim().isNotEmpty) {
+      whereClauses.add('p.category = ?');
+      whereArgs.add(category.trim());
+    }
+    if (onlyFavorites == true) {
+      whereClauses.add('p.is_favorite = 1');
+    }
+
+    try {
+      final rows = await db.rawQuery(
+        'SELECT p.* FROM pantry_items p '
+        'INNER JOIN ${PantryFts5Helper.ftsTableName} ON p.rowid = ${PantryFts5Helper.ftsTableName}.rowid '
+        'WHERE ${whereClauses.join(' AND ')} '
+        'ORDER BY p.is_favorite DESC, p.name ASC',
+        whereArgs,
+      );
+      return rows.map((p) => PantryItem.fromSqliteMap(p)).toList();
+    } catch (e) {
+      debugPrint('Warning: FTS5 query failed, falling back to LIKE: $e');
+      PantryFts5Helper.markUnavailable(db);
+      return null;
+    }
   }
 
   @override
