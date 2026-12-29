@@ -54,9 +54,10 @@ class _PantryInventoryViewState extends State<PantryInventoryView> {
     if (picked == null) return;
     _controller.setScanning(true);
     try {
-      final bytes = await File(picked.path).readAsBytes();
-      final scanned = await resolveService<NutritionLabelScannerService>(() => NutritionLabelScannerService.instance)
-          .scanNutritionLabel(imageBytes: bytes);
+      final scanner = resolveService<NutritionLabelScannerService>(() => NutritionLabelScannerService.instance);
+      final scanned = picked.path.trim().isNotEmpty
+          ? await scanner.scanNutritionLabel(imagePath: picked.path)
+          : await scanner.scanNutritionLabel(imageBytes: await picked.readAsBytes());
       if (!mounted) return;
       _controller.setScanning(false);
       if (scanned != null) {

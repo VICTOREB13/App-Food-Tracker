@@ -76,7 +76,7 @@ class _StubGate extends Fake implements DecisionGateService {
     isFood: true, imageQuality: 'high', dishComplexity: 'simple', mealCategory: 'lunch',
   );
   @override
-  Future<DecisionGateResult> evaluatePhoto({required Uint8List photoBytes, String? userNotes}) async => next;
+  Future<DecisionGateResult> evaluatePhoto({required Uint8List photoBytes, String? userNotes, Uint8List? gateImageBytes, String? gateImagePath}) async => next;
 }
 
 class _SpyVision extends Fake implements GeminiVisionService {

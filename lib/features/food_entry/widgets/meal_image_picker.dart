@@ -39,16 +39,33 @@ Future<List<XFile>> _pickMultiSafely(ImagePicker picker, int limit) async {
   }
 }
 
-Future<Uint8List?> _readAndDeleteTempFile(XFile file) async {
+Future<({Uint8List bytes, bool compressed})?> _processPickedFileToBytes(
+  XFile file, {
+  IImageProcessingService? imageService,
+}) async {
+  final filePath = file.path.trim();
   try {
-    return await file.readAsBytes();
+    if (filePath.isNotEmpty && File(filePath).existsSync() && imageService is ImageProcessingService) {
+      final native = await imageService.compressAndResizeFileAsync(
+        filePath,
+        targetMaxDimension: ImageProcessingService.maxDimension,
+        quality: ImageProcessingService.jpegQuality,
+      );
+      final primary = native?.primaryBytes;
+      if (primary != null && primary.isNotEmpty) {
+        return (bytes: primary, compressed: true);
+      }
+    }
+    final bytes = await file.readAsBytes();
+    if (bytes.isEmpty) return null;
+    return (bytes: bytes, compressed: false);
   } catch (e) {
-    debugPrint('[MealImagePicker] Failed to read picked file: $e');
+    debugPrint('[MealImagePicker] Failed to process picked file: $e');
     return null;
   } finally {
     try {
-      if (file.path.trim().isNotEmpty) {
-        final tempFile = File(file.path);
+      if (filePath.isNotEmpty) {
+        final tempFile = File(filePath);
         if (tempFile.existsSync()) tempFile.deleteSync();
       }
     } catch (_) {}
@@ -103,10 +120,12 @@ Future<String?> pickAndSaveMealImage({
   final file = await _pickSingleSafely(effectivePicker, source);
   if (file == null) return null;
 
-  final bytes = await _readAndDeleteTempFile(file);
-  if (bytes == null || bytes.isEmpty) return null;
   final imageService = resolveService<IImageProcessingService>(() => ImageProcessingService.instance);
-  final compressed = await imageService.compressAndResizeAsync(bytes);
+  final processed = await _processPickedFileToBytes(file, imageService: imageService);
+  if (processed == null || processed.bytes.isEmpty) return null;
+  final compressed = processed.compressed
+      ? processed.bytes
+      : await imageService.compressAndResizeAsync(processed.bytes);
   return imageService.saveMealImage(
     compressed,
     mealType: mealType,
@@ -116,6 +135,7 @@ Future<String?> pickAndSaveMealImage({
 }
 
 /// Captures or selects 2-3 meal angles via gallery multi-pick or sequential camera shots.
+/// Processes picked `file.path` entries concurrently using the native 2-thread executor.
 Future<List<Uint8List>?> pickMultiAngleMealImages({
   required BuildContext context,
   ImagePicker? picker,
@@ -124,25 +144,28 @@ Future<List<Uint8List>?> pickMultiAngleMealImages({
   final l10n = AppLocalizations.of(context);
   final isEn = l10n.localeName.startsWith('en');
   final effectivePicker = picker ?? ImagePicker();
+  final imageService = resolveService<IImageProcessingService>(() => ImageProcessingService.instance);
   final source = await _showImageSourceSheet(context, isMultiAngle: true);
   if (source == null || !context.mounted) return null;
 
   if (source == ImageSource.gallery) {
     final files = await _pickMultiSafely(effectivePicker, maxAngles);
     if (files.isEmpty) return null;
-    final results = <Uint8List>[];
-    for (final file in files.take(maxAngles)) {
-      final bytes = await _readAndDeleteTempFile(file);
-      if (bytes != null && bytes.isNotEmpty) results.add(bytes);
-    }
+    final processed = await Future.wait(
+      files.take(maxAngles).map((f) => _processPickedFileToBytes(f, imageService: imageService)),
+    );
+    final results = [
+      for (final item in processed)
+        if (item != null && item.bytes.isNotEmpty) item.bytes,
+    ];
     return results.isEmpty ? null : results;
   }
 
   final first = await _pickSingleSafely(effectivePicker, ImageSource.camera);
   if (first == null) return null;
-  final firstBytes = await _readAndDeleteTempFile(first);
-  if (firstBytes == null || firstBytes.isEmpty) return null;
-  final photos = <Uint8List>[firstBytes];
+  final firstProcessed = await _processPickedFileToBytes(first, imageService: imageService);
+  if (firstProcessed == null || firstProcessed.bytes.isEmpty) return null;
+  final photos = <Uint8List>[firstProcessed.bytes];
 
   while (photos.length < maxAngles) {
     if (!context.mounted) break;
@@ -170,8 +193,8 @@ Future<List<Uint8List>?> pickMultiAngleMealImages({
     if (addMore != true) break;
     final next = await _pickSingleSafely(effectivePicker, ImageSource.camera);
     if (next == null) break;
-    final nextBytes = await _readAndDeleteTempFile(next);
-    if (nextBytes != null && nextBytes.isNotEmpty) photos.add(nextBytes);
+    final nextProcessed = await _processPickedFileToBytes(next, imageService: imageService);
+    if (nextProcessed != null && nextProcessed.bytes.isNotEmpty) photos.add(nextProcessed.bytes);
   }
   return photos;
 }
@@ -189,8 +212,9 @@ Future<Uint8List?> recoverLostCameraImageBytes({ImagePicker? picker}) async {
       }
       return null;
     }
-    final bytes = await _readAndDeleteTempFile(target);
-    return (bytes == null || bytes.isEmpty) ? null : bytes;
+    final imageService = resolveService<IImageProcessingService>(() => ImageProcessingService.instance);
+    final processed = await _processPickedFileToBytes(target, imageService: imageService);
+    return (processed == null || processed.bytes.isEmpty) ? null : processed.bytes;
   } catch (e) {
     debugPrint('[MealImagePicker] recoverLostCameraImageBytes failed: $e');
     return null;

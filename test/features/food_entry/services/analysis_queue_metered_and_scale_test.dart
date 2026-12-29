@@ -56,7 +56,7 @@ class _FakeImageProcessor extends Fake implements ImageProcessingService {
 class _CountingGate extends Fake implements DecisionGateService {
   int calls = 0;
   @override
-  Future<DecisionGateResult> evaluatePhoto({required Uint8List photoBytes, String? userNotes}) async {
+  Future<DecisionGateResult> evaluatePhoto({required Uint8List photoBytes, String? userNotes, Uint8List? gateImageBytes, String? gateImagePath}) async {
     calls++;
     return const DecisionGateResult(isFood: true, imageQuality: 'high', dishComplexity: 'complex', mealCategory: 'lunch');
   }

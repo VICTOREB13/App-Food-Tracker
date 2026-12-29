@@ -30,6 +30,30 @@ class ImageQualityReport {
     required this.isDark,
   });
 
+  /// Builds a report from raw metrics computed natively (zero Dart re-decode).
+  factory ImageQualityReport.fromMetrics({
+    required int width,
+    required int height,
+    required double averageLuminance,
+    required double overexposedRatio,
+    required double blurScore,
+    required String dHash,
+  }) =>
+      ImageQualityReport(
+        width: width,
+        height: height,
+        averageLuminance: averageLuminance,
+        overexposedRatio: overexposedRatio,
+        blurScore: blurScore,
+        dHash: dHash,
+        isLowResolution: width < ImageQualityAnalyzer.minRecommendedDimension ||
+            height < ImageQualityAnalyzer.minRecommendedDimension,
+        isBlurry: blurScore < ImageQualityAnalyzer.blurVarianceThreshold,
+        isOverexposed: overexposedRatio > ImageQualityAnalyzer.overexposedRatioThreshold ||
+            averageLuminance > ImageQualityAnalyzer.overexposedLuminanceThreshold,
+        isDark: averageLuminance < ImageQualityAnalyzer.darkLuminanceThreshold,
+      );
+
   /// Always `false`: quality checks are soft warnings and never block dark foods.
   bool get isBlocked => false;
 

@@ -91,7 +91,7 @@ class _FakeDecisionGate extends Fake implements DecisionGateService {
   );
 
   @override
-  Future<DecisionGateResult> evaluatePhoto({required Uint8List photoBytes, String? userNotes}) async {
+  Future<DecisionGateResult> evaluatePhoto({required Uint8List photoBytes, String? userNotes, Uint8List? gateImageBytes, String? gateImagePath}) async {
     evaluateCalls++;
     return nextResult;
   }
