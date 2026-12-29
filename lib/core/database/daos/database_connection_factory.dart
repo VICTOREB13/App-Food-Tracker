@@ -4,6 +4,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:food_tracker/core/database/daos/database_schema.dart';
+import 'package:food_tracker/core/database/daos/pantry_fts5_helper.dart';
 
 /// Handles SQLite database path resolution, initialization, and pragma configuration.
 class DatabaseConnectionFactory {
@@ -55,6 +56,7 @@ class DatabaseConnectionFactory {
       onConfigure: configurePragmas,
       onCreate: (db, version) => DatabaseSchema.createAllTables(db),
       onUpgrade: DatabaseSchema.onUpgrade,
+      onOpen: (db) => PantryFts5Helper.ensureFts5Once(db),
     );
   }
 
@@ -93,6 +95,12 @@ class DatabaseConnectionFactory {
       await db.execute('PRAGMA cache_size = -8000;');
     } catch (e) {
       debugPrint('Warning: Failed to set PRAGMA cache_size: $e');
+    }
+
+    try {
+      await db.execute('PRAGMA recursive_triggers = ON;');
+    } catch (e) {
+      debugPrint('Warning: Failed to set PRAGMA recursive_triggers: $e');
     }
   }
 }
