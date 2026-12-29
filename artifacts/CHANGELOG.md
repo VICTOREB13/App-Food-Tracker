@@ -26,7 +26,7 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ### Changed
 - **Inyección de dependencias vía `get_it` (#68, PR #79):** `resolveService<T>(fallback)` en `service_locator.dart`, 8 servicios adicionales registrados perezosamente y 22 controladores/servicios/helpers de `lib/features/` migrados (`119 → 0` llamadas directas sin guarda `*.instance`).
-- **Versión:** actualizado a `1.10.1` en `pubspec.yaml`, `package.json` local y `AppConstants.appVersion` (`1157/1157` pruebas en verde).
+- **Versión:** actualizado a `1.10.1` en `pubspec.yaml`, `package.json` local y `AppConstants.appVersion` (`1156/1156` pruebas en verde).
 
 ### Fixed
 - **Latencia al iniciar análisis de foto y bloqueo en hilo UI (#73, PR #78):** `AnalysisQueueService._enqueue` publica la tarea y notifica a la UI de forma síncrona (`0 ms`) antes de `presaveImagesIfNeeded`/SQLite con protección anti-carrera `_presaveFutures`; `ImageProcessingService.compressAndAnalyzeFileAsync` prioriza `NativeImageTransformBridge` antes de analizar calidad/`dHash` en `Isolate.run`; `DashboardActionsHelper` reenvía `precompressedBytes` e `imageDhash` (preservando upgrades HD 1024 px); eliminada la decodificación síncrona de `ImageQualityAnalyzer.analyzeBytes` en `_processTask`.
