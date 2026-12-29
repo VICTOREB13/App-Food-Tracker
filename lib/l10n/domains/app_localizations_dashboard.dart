@@ -84,8 +84,10 @@ abstract class AppLocalizationsDashboard extends AppLocalizationsCore {
   String get quickLogTemplateSaved;
   String get unsavedChangesTitle;
   String get unsavedChangesMessage;
+  String get unsavedProfileChangesMessage;
   String get discardAction;
   String get dishNameRequiredError;
+  String get pantryNameRequiredError;
   String get deleteDishwareConfirmTitle;
   String get deleteDishwareConfirmMessage;
   String get caloriesPositiveError;

@@ -54,7 +54,7 @@ class _PantryItemEditorDialogState extends State<PantryItemEditorDialog> {
   Future<void> _handleSave() async {
     final name = _nameCtrl.text.trim();
     if (name.isEmpty) {
-      setState(() => _nameError = AppLocalizations.of(context).productNameRequired);
+      setState(() => _nameError = AppLocalizations.of(context).pantryNameRequiredError);
       return;
     }
     if (_nameError != null) setState(() => _nameError = null);

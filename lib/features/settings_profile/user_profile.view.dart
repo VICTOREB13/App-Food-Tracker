@@ -195,12 +195,12 @@ class _UserProfileViewState extends State<UserProfileView> {
   }
 
   Future<void> _confirmDiscardAndPop() async {
-    final isEn = Localizations.localeOf(context).languageCode == 'en';
+    final l10n = AppLocalizations.of(context);
     final discard = await showVeConfirmationDialog(
       context,
-      title: isEn ? 'Unsaved changes' : 'Cambios sin guardar',
-      message: isEn ? 'Discard your profile edits?' : '¿Descartar los cambios del perfil?',
-      confirmLabel: isEn ? 'Discard' : 'Descartar',
+      title: l10n.unsavedChangesTitle,
+      message: l10n.unsavedProfileChangesMessage,
+      confirmLabel: l10n.discardAction,
       isDestructive: true,
     );
     if (discard == true && mounted) {

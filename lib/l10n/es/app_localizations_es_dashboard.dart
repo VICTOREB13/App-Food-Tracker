@@ -84,8 +84,10 @@ abstract class AppLocalizationsEsDashboard extends AppLocalizationsEsCore {
   @override String get quickLogTemplateSaved => 'Plantilla guardada';
   @override String get unsavedChangesTitle => '¿Descartar cambios?';
   @override String get unsavedChangesMessage => 'Tienes cambios sin guardar en esta comida.';
+  @override String get unsavedProfileChangesMessage => '¿Descartar los cambios del perfil?';
   @override String get discardAction => 'Descartar';
   @override String get dishNameRequiredError => 'Ingresa un nombre para el plato.';
+  @override String get pantryNameRequiredError => 'Ingresa el nombre del producto.';
   @override String get deleteDishwareConfirmTitle => '¿Eliminar vajilla?';
   @override String get deleteDishwareConfirmMessage => 'Este plato de referencia se eliminará.';
   @override String get caloriesPositiveError => 'Ingresa calorías mayores a 0.';

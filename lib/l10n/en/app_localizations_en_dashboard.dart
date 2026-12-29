@@ -84,8 +84,10 @@ abstract class AppLocalizationsEnDashboard extends AppLocalizationsEnCore {
   @override String get quickLogTemplateSaved => 'Template saved';
   @override String get unsavedChangesTitle => 'Discard changes?';
   @override String get unsavedChangesMessage => 'You have unsaved edits in this meal.';
+  @override String get unsavedProfileChangesMessage => 'Discard your profile edits?';
   @override String get discardAction => 'Discard';
   @override String get dishNameRequiredError => 'Enter a dish name.';
+  @override String get pantryNameRequiredError => 'Enter a product name.';
   @override String get deleteDishwareConfirmTitle => 'Delete dishware?';
   @override String get deleteDishwareConfirmMessage => 'This reference plate will be removed.';
   @override String get caloriesPositiveError => 'Enter calories greater than 0.';
