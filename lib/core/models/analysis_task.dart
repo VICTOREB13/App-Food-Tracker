@@ -31,6 +31,7 @@ class AnalysisTask {
   DecisionGateResult? decisionResult;
   int retryCount;
   String? errorCode;
+  String? imageDhash;
 
   AnalysisTask({
     String? id,
@@ -56,6 +57,7 @@ class AnalysisTask {
     this.decisionResult,
     this.retryCount = 0,
     this.errorCode,
+    this.imageDhash,
   })  : id = id ?? const Uuid().v4(),
         extraImagePaths = List<String>.from(extraImagePaths),
         createdAt = createdAt ?? DateTime.now(),

@@ -33,6 +33,7 @@ class AnalysisQueueService extends ChangeNotifier {
 
   final List<AnalysisTask> _tasks = [];
   final Map<String, CompressedTaskFrames> _compressedCache = {};
+  final Map<String, Future<void>> _presaveFutures = {};
   bool _isWorkerRunning = false;
   String? _lastFgStage;
 
@@ -58,23 +59,33 @@ class AnalysisQueueService extends ChangeNotifier {
     }
   }
 
-  Future<AnalysisTask> _enqueue(AnalysisTask task) async {
-    final cached = await AnalysisQueuePersistenceHelper.presaveImagesIfNeeded(task);
-    if (cached != null) _compressedCache[task.id] = cached;
-    _tasks.insert(0, task);
-    await _persistTaskToDb(task);
-    notifyListeners(); _triggerWorker(); return task;
+  Future<AnalysisTask> _enqueue(AnalysisTask task, {Uint8List? precompressedBytes}) async {
+    if (precompressedBytes != null && precompressedBytes.isNotEmpty) {
+      _compressedCache[task.id] = (primary: precompressedBytes, extras: const <Uint8List>[]);
+    }
+    _tasks.insert(0, task); notifyListeners();
+    final presave = AnalysisQueuePersistenceHelper
+        .presaveImagesIfNeeded(task, precompressedPrimary: precompressedBytes)
+        .then((cached) async {
+      if (!_tasks.any((t) => t.id == task.id)) return;
+      if (cached != null) _compressedCache[task.id] = cached;
+      await _persistTaskToDb(task);
+    });
+    _presaveFutures[task.id] = presave; _triggerWorker();
+    try { await presave; } finally { _presaveFutures.remove(task.id); }
+    return task;
   }
 
   Future<AnalysisTask> enqueueMealAnalysis({
     required Uint8List rawImageBytes, required String mealType, required DateTime date,
+    Uint8List? precompressedBytes, String? imageDhash,
     String? userContext, double? dishwareDiameterCm, double? dishDepthCm, String? dishShape,
     List<FoodItem>? initialItems, String? currentDishName,
   }) => _enqueue(AnalysisTask(
-        rawImageBytes: rawImageBytes, dishwareDiameterCm: dishwareDiameterCm, dishDepthCm: dishDepthCm,
-        dishShape: dishShape, mealType: mealType, date: date, userContext: userContext,
+        rawImageBytes: rawImageBytes, imageDhash: imageDhash, dishwareDiameterCm: dishwareDiameterCm,
+        dishDepthCm: dishDepthCm, dishShape: dishShape, mealType: mealType, date: date, userContext: userContext,
         status: AnalysisStatus.queued, progress: 0.05, stage: AnalysisQueueContextHelper.currentL10n().queueOptimizingPhoto,
-      ));
+      ), precompressedBytes: precompressedBytes);
 
   Future<AnalysisTask> enqueueMultiAngleMealAnalysis({
     required List<Uint8List> rawFramesBytes, required String mealType, required DateTime date,
@@ -129,6 +140,8 @@ class AnalysisQueueService extends ChangeNotifier {
     var l10n = AnalysisQueueContextHelper.currentL10n();
     final rawPrimary = task.rawImageBytes;
     try {
+      final presave = _presaveFutures.remove(task.id);
+      if (presave != null) await presave;
       final mem = _compressedCache.remove(task.id) ??
           await AnalysisQueuePersistenceHelper.compressAndSaveForProcessing(task, l10n: l10n, onProgress: _updateProgress);
       final config = await AnalysisProviderHelper.resolve();
@@ -153,7 +166,8 @@ class AnalysisQueueService extends ChangeNotifier {
           await _persistTaskToDb(task); notifyListeners(); return;
         }
       }
-      final imageDhash = ImageQualityAnalyzer.analyzeBytes(bytes)?.dHash;
+      final imageDhash = task.imageDhash ?? await ImageQualityAnalyzer.computeDHashAsync(bytes);
+      if (imageDhash != null) task.imageDhash ??= imageDhash;
       final analysisBytes = await AnalysisQueueContextHelper.maybeUpgradePrimaryToHighDetail(currentBytes: bytes, originalRawBytes: rawPrimary, decision: task.decisionResult);
       task.rawImageBytes = null;
       final isHighDetail = AnalysisQueueContextHelper.isHighDetailDecision(task.decisionResult);
@@ -241,56 +255,42 @@ class AnalysisQueueService extends ChangeNotifier {
     if (task == null || task.status != AnalysisStatus.failed) return;
     final l10n = AnalysisQueueContextHelper.currentL10n();
     if ((task.imagePath.isEmpty || !File(task.imagePath).existsSync()) && task.rawImageBytes == null) {
-      task.status = AnalysisStatus.failed;
-      task.error = l10n.queueRetryImageMissingError;
+      task.status = AnalysisStatus.failed; task.error = l10n.queueRetryImageMissingError;
       task.errorCode = AnalysisQueuePersistenceHelper.imageMissingCode;
-      notifyListeners();
-      await _persistTaskToDb(task);
-      return;
+      notifyListeners(); await _persistTaskToDb(task); return;
     }
-    task.status = AnalysisStatus.queued;
-    task.error = null;
-    task.errorCode = null;
-    await _updateProgress(task, 0.05, l10n.queueRetrying);
-    _triggerWorker();
+    task.status = AnalysisStatus.queued; task.error = null; task.errorCode = null;
+    await _updateProgress(task, 0.05, l10n.queueRetrying); _triggerWorker();
   }
 
   /// Auto-retries up to [maxAutoResumeBatch] transient failures when returning to foreground.
   Future<void> onAppResumed() async {
-    final candidates = _tasks
-        .where(AnalysisQueuePersistenceHelper.isAutoRetryable)
-        .take(maxAutoResumeBatch)
-        .toList();
+    final candidates = _tasks.where(AnalysisQueuePersistenceHelper.isAutoRetryable).take(maxAutoResumeBatch).toList();
     if (candidates.isEmpty) return;
     final l10n = AnalysisQueueContextHelper.currentL10n();
     for (final task in candidates) {
-      task.retryCount += 1; task.status = AnalysisStatus.queued;
-      task.error = null; task.errorCode = null; task.progress = 0.05; task.stage = l10n.queueRetrying;
+      task.retryCount += 1; task.status = AnalysisStatus.queued; task.error = null;
+      task.errorCode = null; task.progress = 0.05; task.stage = l10n.queueRetrying;
       await _persistTaskToDb(task);
     }
     notifyListeners(); _triggerWorker();
   }
 
   Future<void> _persistTaskToDb(AnalysisTask task) => AnalysisQueuePersistenceHelper.persistTask(task);
-  Future<void> _deleteFromDb(String where, List<Object?> args) async {
-    try { await (await DatabaseService.instance.database).delete('analysis_queue', where: where, whereArgs: args); } catch (_) {}
-  }
 
   Future<void> dismissTask(String taskId) async {
-    final task = _findTask(taskId); _compressedCache.remove(taskId);
+    final task = _findTask(taskId); _compressedCache.remove(taskId); _presaveFutures.remove(taskId);
     if (task != null) { task.rawImageBytes = null; task.extraFrameBytes = null; }
-    _tasks.removeWhere((t) => t.id == taskId);
-    notifyListeners();
-    await _deleteFromDb('id = ?', [taskId]);
+    _tasks.removeWhere((t) => t.id == taskId); notifyListeners();
+    await AnalysisQueuePersistenceHelper.deleteWhere('id = ?', [taskId]);
     if (task != null) await AnalysisQueuePersistenceHelper.deleteUnreferencedImages(task);
   }
 
   Future<void> clearCompleted() async {
-    _tasks.removeWhere((t) => t.status == AnalysisStatus.completed);
-    notifyListeners();
-    await _deleteFromDb('status = ?', ['completed']);
+    _tasks.removeWhere((t) => t.status == AnalysisStatus.completed); notifyListeners();
+    await AnalysisQueuePersistenceHelper.deleteWhere('status = ?', ['completed']);
   }
 
   @visibleForTesting void addTaskForTesting(AnalysisTask task) { _tasks.add(task); notifyListeners(); }
-  @visibleForTesting void clearAllTasksForTesting() { _tasks.clear(); _compressedCache.clear(); notifyListeners(); }
+  @visibleForTesting void clearAllTasksForTesting() { _tasks.clear(); _compressedCache.clear(); _presaveFutures.clear(); notifyListeners(); }
 }

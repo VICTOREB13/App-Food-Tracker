@@ -22,15 +22,24 @@ class AnalysisQueuePersistenceHelper {
   /// Pre-saves compressed photos to disk before the worker runs so a crash
   /// cannot orphan an in-memory-only task. Keeps original raw bytes intact
   /// for later high-detail recompression and returns compressed bytes for reuse.
-  static Future<CompressedTaskFrames?> presaveImagesIfNeeded(AnalysisTask task) async {
+  static Future<CompressedTaskFrames?> presaveImagesIfNeeded(
+    AnalysisTask task, {
+    Uint8List? precompressedPrimary,
+  }) async {
+    final hasPrecompressed =
+        precompressedPrimary != null && precompressedPrimary.isNotEmpty;
     final raw = task.rawImageBytes;
-    if (task.imagePath.isNotEmpty || raw == null || raw.lengthInBytes <= 4) {
+    if (task.imagePath.isNotEmpty ||
+        (!hasPrecompressed && (raw == null || raw.lengthInBytes <= 4))) {
       return null;
     }
     try {
       final rawExtras = (task.extraFrameBytes ?? const <Uint8List>[]).take(2).toList();
+      final primaryFuture = hasPrecompressed
+          ? Future<Uint8List>.value(precompressedPrimary)
+          : ImageProcessingService.instance.compressAndResizeAsync(raw!);
       final allCompressed = await Future.wait([
-        ImageProcessingService.instance.compressAndResizeAsync(raw),
+        primaryFuture,
         for (final frame in rawExtras)
           ImageProcessingService.instance.compressAndResizeAsync(frame),
       ]);
@@ -100,6 +109,12 @@ class AnalysisQueuePersistenceHelper {
     task.extraFrameBytes = null;
     await persistTask(task);
     return (primary: compressed, extras: compressedExtras);
+  }
+
+  static Future<void> deleteWhere(String where, List<Object?> args) async {
+    try {
+      await (await DatabaseService.instance.database).delete('analysis_queue', where: where, whereArgs: args);
+    } catch (_) {}
   }
 
   /// Persists [task] against only the columns currently present in SQLite.

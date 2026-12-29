@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:food_tracker/core/constants/app_constants.dart';
@@ -87,10 +88,17 @@ abstract final class DashboardActionsHelper {
         imageQuality: 85,
       );
       if (file == null || !context.mounted) return;
-      final bytes = await file.readAsBytes();
-      if (!context.mounted) return;
       final mealType = ImageProcessingService.inferMealTypeByTime();
-      final preflight = await ImageProcessingService.instance.compressAndAnalyzeAsync(bytes);
+      Uint8List? fallbackBytes;
+      final ({Uint8List bytes, ImageQualityReport? quality}) preflight;
+      if (file.path.trim().isNotEmpty && await File(file.path).exists()) {
+        preflight = await ImageProcessingService.instance.compressAndAnalyzeFileAsync(file.path);
+      } else {
+        fallbackBytes = await file.readAsBytes();
+        if (!context.mounted) return;
+        preflight = await ImageProcessingService.instance.compressAndAnalyzeAsync(fallbackBytes);
+      }
+      if (!context.mounted) return;
       final quality = preflight.quality;
       if (quality != null && context.mounted) {
         final match = await DatabaseService.instance.findSimilarMealByDhash(quality.dHash);
@@ -115,8 +123,12 @@ abstract final class DashboardActionsHelper {
           _showSnack(context, formatImageQualityWarnings(AppLocalizations.of(context), quality), seconds: 3);
         }
       }
+      final rawBytes = fallbackBytes ?? (quality != null ? await file.readAsBytes() : preflight.bytes);
+      if (!context.mounted) return;
       await AnalysisQueueService.instance.enqueueMealAnalysis(
-        rawImageBytes: bytes,
+        rawImageBytes: rawBytes,
+        precompressedBytes: preflight.bytes,
+        imageDhash: quality?.dHash,
         mealType: mealType,
         date: controller.selectedDate,
       );
