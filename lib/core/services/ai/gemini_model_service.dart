@@ -12,12 +12,19 @@ export 'package:food_tracker/core/errors/gemini_api_exception.dart';
 
 class GeminiModelService {
   final http.Client _client;
+  final bool _ownsClient;
   final AiPersistentCache _persistentCache;
   static const String _baseUrl = 'https://generativelanguage.googleapis.com/v1beta/models';
 
   GeminiModelService({http.Client? client, AiPersistentCache? persistentCache})
       : _client = client ?? http.Client(),
+        _ownsClient = client == null,
         _persistentCache = persistentCache ?? AiPersistentCache.instance;
+
+  /// Closes the underlying HTTP client if owned by this instance.
+  void close() {
+    if (_ownsClient) _client.close();
+  }
 
   static final GeminiModelService instance = GeminiModelService();
 

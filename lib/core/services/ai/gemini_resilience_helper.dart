@@ -40,6 +40,13 @@ class GeminiResilienceHelper {
     return patterns.any(s.contains);
   }
 
+  static Future<void> _defaultTimerDelay(Duration duration) {
+    if (duration <= Duration.zero) return Future<void>.value();
+    final completer = Completer<void>();
+    Timer(duration, completer.complete);
+    return completer.future;
+  }
+
   static Future<T> executeWithRetry<T>({
     required Future<T> Function(int attempt, String currentModel) action,
     required String primaryModel,
@@ -47,9 +54,11 @@ class GeminiResilienceHelper {
     int maxAttempts = 3,
     List<Duration>? customDelays,
     void Function(Object error, String fromModel, String toModel)? onFallback,
+    Future<void> Function(Duration duration)? delayFn,
     @visibleForTesting bool addJitter = true,
   }) async {
     final delays = customDelays ?? const [Duration(seconds: 2), Duration(seconds: 5), Duration(seconds: 10)];
+    final wait = delayFn ?? _defaultTimerDelay;
     dynamic lastError;
     String currentModel = primaryModel;
     final random = Random();
@@ -73,7 +82,7 @@ class GeminiResilienceHelper {
         final waitDuration = baseDelay + Duration(milliseconds: jitterMs);
 
         debugPrint('GeminiResilienceHelper: Retrying in ${waitDuration.inMilliseconds}ms (Attempt ${attempt + 1}/$maxAttempts) due to: $e');
-        await Future.delayed(waitDuration);
+        await wait(waitDuration);
       }
     }
     throw lastError ?? Exception('Operación fallida tras $maxAttempts reintentos');

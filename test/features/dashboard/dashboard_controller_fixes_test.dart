@@ -177,5 +177,29 @@ void main() {
       expect(db.deletedIds, equals(['m1']));
       expect(await primary.exists(), isFalse);
     });
+
+    test('loadDashboardData batches updates into a single notifyListeners call', () async {
+      final today = DateTime.now();
+      final db = _StubDashboardDb()
+        ..defaultMeals = [
+          Meal(id: 'm1', name: 'Avena', date: today, calories: 350, protein: 12, carbs: 60, fat: 7),
+        ];
+      final ctrl = DashboardController(
+        databaseService: db,
+        secureStoragePort: _StubGoalsStorage(),
+        appWidgetSyncPort: _SpyWidgetSync(),
+        initialDate: DateTime(today.year, today.month, today.day),
+      );
+      addTearDown(ctrl.dispose);
+
+      var notifications = 0;
+      ctrl.addListener(() => notifications++);
+
+      await ctrl.loadDashboardData();
+      expect(notifications, equals(1));
+      expect(ctrl.meals, hasLength(1));
+      expect(ctrl.budget.consumedCalories, equals(350.0));
+      expect(ctrl.isLoading, isFalse);
+    });
   });
 }

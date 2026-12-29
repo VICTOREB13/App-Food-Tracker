@@ -10,6 +10,7 @@ import 'package:food_tracker/core/services/ai/ai_cache_telemetry.dart';
 /// Typed REST client for OpenAI-compatible providers (OpenRouter, OpenCode Go, OpenCode API).
 class OpenAiCompatibleRestClient {
   final http.Client _client;
+  final bool _ownsClient;
   final AiCacheTelemetry _telemetry;
 
   static http.Client _createDefaultClient() {
@@ -19,7 +20,13 @@ class OpenAiCompatibleRestClient {
 
   OpenAiCompatibleRestClient({http.Client? client, AiCacheTelemetry? telemetry})
       : _client = client ?? _createDefaultClient(),
+        _ownsClient = client == null,
         _telemetry = telemetry ?? AiCacheTelemetry.instance;
+
+  /// Closes the underlying HTTP client if owned by this instance.
+  void close() {
+    if (_ownsClient) _client.close();
+  }
 
   static final OpenAiCompatibleRestClient instance = OpenAiCompatibleRestClient();
 

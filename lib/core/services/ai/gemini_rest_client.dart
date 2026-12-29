@@ -12,6 +12,7 @@ import 'package:food_tracker/core/services/ai/gemini_payload_codec.dart';
 /// Handles SSE streaming, unary generation, decisions gate, and context caching.
 class GeminiRestClient {
   final http.Client _client;
+  final bool _ownsClient;
   final AiCacheTelemetry _telemetry;
   static const String baseUrl = 'https://generativelanguage.googleapis.com/v1beta';
 
@@ -22,7 +23,13 @@ class GeminiRestClient {
 
   GeminiRestClient({http.Client? client, AiCacheTelemetry? telemetry})
       : _client = client ?? _createDefaultClient(),
+        _ownsClient = client == null,
         _telemetry = telemetry ?? AiCacheTelemetry.instance;
+
+  /// Closes the underlying HTTP client if owned by this instance.
+  void close() {
+    if (_ownsClient) _client.close();
+  }
 
   static final GeminiRestClient instance = GeminiRestClient();
 

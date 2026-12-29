@@ -45,9 +45,10 @@ class _MealDetailViewState extends State<MealDetailView> {
   List<String> _extraImagePaths = [];
   double _calories = 0.0, _protein = 0.0, _carbs = 0.0, _fat = 0.0, _fiber = 0.0, _sodium = 0.0, _sugar = 0.0;
   String? _analysisStage;
-  final ValueNotifier<double> _analysisProgressNotifier =
-      ValueNotifier<double>(MealAnalysisPacing.initialProgress);
+  final ValueNotifier<double> _analysisProgressNotifier = ValueNotifier<double>(MealAnalysisPacing.initialProgress);
   Timer? _progressTimer;
+  Timer? _completionTimer;
+  Completer<void>? _completionCompleter;
 
   @override
   void initState() {
@@ -79,9 +80,9 @@ class _MealDetailViewState extends State<MealDetailView> {
   @override
   void dispose() {
     _progressTimer?.cancel();
-    _analysisProgressNotifier.dispose();
-    _nameController.dispose();
-    _notesController.dispose();
+    _completionTimer?.cancel();
+    if (_completionCompleter != null && !_completionCompleter!.isCompleted) _completionCompleter!.complete();
+    _analysisProgressNotifier.dispose(); _nameController.dispose(); _notesController.dispose();
     super.dispose();
   }
 
@@ -138,7 +139,10 @@ class _MealDetailViewState extends State<MealDetailView> {
         final l10n = AppLocalizations.of(context);
         _analysisStage = l10n.analysisStageComplete;
         _analysisProgressNotifier.value = 1.0;
-        await Future.delayed(const Duration(milliseconds: 350));
+        _completionTimer?.cancel();
+        final completer = Completer<void>(); _completionCompleter = completer;
+        _completionTimer = Timer(const Duration(milliseconds: 350), () { if (!completer.isCompleted) completer.complete(); });
+        await completer.future;
         if (!mounted) return;
         setState(() {
           if (_nameController.text.trim().isEmpty && analysis.dishName.isNotEmpty) {

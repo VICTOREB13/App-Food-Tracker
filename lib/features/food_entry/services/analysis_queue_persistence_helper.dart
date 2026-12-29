@@ -224,6 +224,28 @@ class AnalysisQueuePersistenceHelper {
       task.imagePath.isNotEmpty &&
       File(task.imagePath).existsSync();
 
+  /// Retains all active/pending tasks and at most [maxInactive] newest completed/failed tasks.
+  /// Clears in-memory byte buffers of evicted tasks and returns them for cache cleanup.
+  static List<AnalysisTask> pruneInactiveTasks(
+    List<AnalysisTask> tasks, {
+    int maxInactive = 20,
+  }) {
+    final inactive = tasks.where((t) => !t.isPending).toList();
+    if (inactive.length <= maxInactive) return const [];
+    inactive.sort((a, b) {
+      final cmp = b.updatedAt.compareTo(a.updatedAt);
+      return cmp != 0 ? cmp : b.createdAt.compareTo(a.createdAt);
+    });
+    final evicted = inactive.sublist(maxInactive);
+    final evictedIds = evicted.map((t) => t.id).toSet();
+    for (final task in evicted) {
+      task.rawImageBytes = null;
+      task.extraFrameBytes = null;
+    }
+    tasks.removeWhere((t) => evictedIds.contains(t.id));
+    return evicted;
+  }
+
   /// Deletes task image files that are not referenced by any saved meal.
   static Future<void> deleteUnreferencedImages(
     AnalysisTask task, {

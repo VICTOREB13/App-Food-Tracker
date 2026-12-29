@@ -25,6 +25,15 @@ class HomeWidgetService {
   bool _isInitialized = false;
   Locale _currentLocale = const Locale('es');
   String? _lastSavedLocaleCode;
+  String? _lastSummarySignature;
+  String? _lastFastingSignature;
+  String? _lastBroadcastSignature;
+  bool _pendingBroadcastDirty = false;
+  Future<void>? _inFlightLocaleSave;
+  String? _inFlightLocaleCode;
+  Future<void>? _inFlightUpdateWidgets;
+  Future<void>? _inFlightSyncAll;
+  String? _inFlightSyncAllCode;
 
   @visibleForTesting
   static bool? platformSupportedOverride;
@@ -55,53 +64,28 @@ class HomeWidgetService {
     }
 
     try {
-      await HomeWidget.setAppGroupId(appGroupId).timeout(
-        const Duration(seconds: 2),
-        onTimeout: () {
-          debugPrint('HomeWidget setAppGroupId timeout');
-          return null;
-        },
-      );
-    } catch (e) {
-      debugPrint('HomeWidgetService: Failed to set app group id: $e');
-    }
-
+      await HomeWidget.setAppGroupId(appGroupId).timeout(const Duration(seconds: 2), onTimeout: () {
+        debugPrint('HomeWidget setAppGroupId timeout');
+        return null;
+      });
+    } catch (e) { debugPrint('HomeWidgetService: Failed to set app group id: $e'); }
     try {
       final savedLocale = await HomeWidget.getWidgetData<String>('app_locale_code');
-      if (savedLocale != null && savedLocale.isNotEmpty) {
-        _currentLocale = Locale(savedLocale);
-      }
+      if (savedLocale != null && savedLocale.isNotEmpty) _currentLocale = Locale(savedLocale);
     } catch (_) {}
     await saveLocaleStrings();
     await updateWidgets();
-
     try {
-      final initialUri = await HomeWidget.initiallyLaunchedFromHomeWidget().timeout(
-        const Duration(seconds: 2),
-        onTimeout: () => null,
-      );
-      if (initialUri != null) {
-        handleDeepLink(initialUri);
-      }
-    } catch (e) {
-      debugPrint('HomeWidgetService: Error checking initial launch uri: $e');
-    }
-
+      final initialUri = await HomeWidget.initiallyLaunchedFromHomeWidget().timeout(const Duration(seconds: 2), onTimeout: () => null);
+      if (initialUri != null) handleDeepLink(initialUri);
+    } catch (e) { debugPrint('HomeWidgetService: Error checking initial launch uri: $e'); }
     _widgetClickedSubscription?.cancel();
     try {
       _widgetClickedSubscription = HomeWidget.widgetClicked.listen(
-        (Uri? uri) {
-          if (uri != null) {
-            handleDeepLink(uri);
-          }
-        },
-        onError: (dynamic error) {
-          debugPrint('HomeWidgetService: Widget clicked listener error: $error');
-        },
+        (Uri? uri) { if (uri != null) handleDeepLink(uri); },
+        onError: (dynamic error) => debugPrint('HomeWidgetService: Widget clicked listener error: $error'),
       );
-    } catch (e) {
-      debugPrint('HomeWidgetService: Failed to subscribe to widget clicked: $e');
-    }
+    } catch (e) { debugPrint('HomeWidgetService: Failed to subscribe to widget clicked: $e'); }
   }
 
   /// Sets or updates the active deep link callback.
@@ -118,50 +102,66 @@ class HomeWidgetService {
   }
 
   /// Persists localized string resources to SharedPreferences for Android widgets.
-  /// Skips redundant platform channel writes when [locale] matches the last synced code.
-  Future<void> saveLocaleStrings([Locale? locale, bool force = false]) async {
-    if (!isPlatformSupported) return;
-    if (locale != null) {
-      _currentLocale = locale;
-    }
+  /// Coalesces concurrent calls and skips redundant writes when [locale] matches the last synced code.
+  Future<void> saveLocaleStrings([Locale? locale, bool force = false]) {
+    if (!isPlatformSupported) return Future<void>.value();
+    if (locale != null) _currentLocale = locale;
     final localeCode = _currentLocale.languageCode;
-    if (!force && _lastSavedLocaleCode == localeCode) return;
-    final strings = HomeWidgetStrings.fromLocale(_currentLocale);
-    try {
-      final futures = strings.toMap().entries.map(
-        (e) => HomeWidget.saveWidgetData<String>(e.key, e.value),
-      );
-      await Future.wait(futures).timeout(const Duration(seconds: 4));
-      _lastSavedLocaleCode = localeCode;
-    } catch (e) {
-      debugPrint('HomeWidgetService: Failed saving widget locale strings: $e');
+    if (!force && _lastSavedLocaleCode == localeCode) return Future<void>.value();
+    if (!force && _inFlightLocaleSave != null && _inFlightLocaleCode == localeCode) {
+      return _inFlightLocaleSave!;
     }
+    final strings = HomeWidgetStrings.fromLocale(_currentLocale);
+    late final Future<void> task;
+    task = (() async {
+      try {
+        await Future.wait(strings.toMap().entries.map((e) => HomeWidget.saveWidgetData<String>(e.key, e.value)))
+            .timeout(const Duration(seconds: 4));
+        _lastSavedLocaleCode = localeCode;
+        _pendingBroadcastDirty = true;
+      } catch (e) {
+        debugPrint('HomeWidgetService: Failed saving widget locale strings: $e');
+      } finally {
+        if (identical(_inFlightLocaleSave, task)) { _inFlightLocaleSave = null; _inFlightLocaleCode = null; }
+      }
+    })();
+    _inFlightLocaleSave = task; _inFlightLocaleCode = localeCode;
+    return task;
   }
 
   /// Re-syncs all native widgets with active locale strings and updates their UI.
-  /// Skips duplicate broadcasts when the locale has not changed unless [force] is true.
-  Future<void> syncAllWidgetsWithLocale(Locale locale, {bool force = false}) async {
+  /// Coalesces concurrent calls and skips duplicate broadcasts when the locale has not changed.
+  Future<void> syncAllWidgetsWithLocale(Locale locale, {bool force = false}) {
     final changed = _lastSavedLocaleCode != locale.languageCode;
     setActiveLocale(locale);
-    if (!force && !changed) return;
-    await saveLocaleStrings(locale, force);
-    await updateWidgets();
+    if (!force && !changed) return Future<void>.value();
+    if (!force && _inFlightSyncAll != null && _inFlightSyncAllCode == locale.languageCode) {
+      return _inFlightSyncAll!;
+    }
+    late final Future<void> task;
+    task = (() async {
+      try {
+        await saveLocaleStrings(locale, force);
+        await updateWidgets(force: force);
+      } finally {
+        if (identical(_inFlightSyncAll, task)) { _inFlightSyncAll = null; _inFlightSyncAllCode = null; }
+      }
+    })();
+    _inFlightSyncAll = task; _inFlightSyncAllCode = locale.languageCode;
+    return task;
   }
 
   /// Saves macro & calorie summary values into native widget storage.
   Future<void> saveSummaryData({
-    required int caloriesConsumed,
-    required int caloriesTarget,
-    required int caloriesLeft,
-    required int proteinConsumed,
-    required int proteinLeft,
-    required int carbsConsumed,
-    required int carbsLeft,
-    required int fatConsumed,
-    required int fatLeft,
+    required int caloriesConsumed, required int caloriesTarget, required int caloriesLeft,
+    required int proteinConsumed, required int proteinLeft,
+    required int carbsConsumed, required int carbsLeft,
+    required int fatConsumed, required int fatLeft,
     int streakCount = 0,
   }) async {
     if (!isPlatformSupported) return;
+    final sig = '$caloriesConsumed|$caloriesTarget|$caloriesLeft|$proteinConsumed|$proteinLeft|$carbsConsumed|$carbsLeft|$fatConsumed|$fatLeft|$streakCount';
+    if (_lastSummarySignature == sig) return;
     try {
       await Future.wait([
         HomeWidget.saveWidgetData<int>('calories_consumed', caloriesConsumed),
@@ -175,6 +175,8 @@ class HomeWidgetService {
         HomeWidget.saveWidgetData<int>('fat_left', fatLeft),
         HomeWidget.saveWidgetData<int>('streak_count', streakCount),
       ]).timeout(const Duration(seconds: 2));
+      _lastSummarySignature = sig;
+      _pendingBroadcastDirty = true;
     } catch (e) {
       debugPrint('HomeWidgetService: Failed saving widget data: $e');
     }
@@ -182,82 +184,81 @@ class HomeWidgetService {
 
   /// Synchronizes fasting state and timing into native widget storage.
   Future<void> updateFastingData({
-    required bool isActive,
-    required String timeFormatted,
-    required int targetHours,
+    required bool isActive, required String timeFormatted, required int targetHours,
   }) async {
     if (!isPlatformSupported) return;
+    final sig = '$isActive|$timeFormatted|$targetHours';
     try {
       await saveLocaleStrings();
+      if (_lastFastingSignature == sig && !_pendingBroadcastDirty) return;
       await Future.wait([
         HomeWidget.saveWidgetData<bool>('fasting_active', isActive),
         HomeWidget.saveWidgetData<String>('fasting_time_formatted', timeFormatted),
         HomeWidget.saveWidgetData<int>('fasting_target_hours', targetHours),
       ]).timeout(const Duration(seconds: 2));
-      await HomeWidget.updateWidget(
-        name: fastingWidgetProvider,
-        androidName: fastingWidgetProvider,
-      ).timeout(const Duration(seconds: 2));
+      _lastFastingSignature = sig;
+      await HomeWidget.updateWidget(name: fastingWidgetProvider, androidName: fastingWidgetProvider)
+          .timeout(const Duration(seconds: 2));
     } catch (e) {
       debugPrint('HomeWidgetService: Failed updating fasting widget: $e');
     }
   }
 
   /// Notifies the Android widget subsystem to re-render all Nothing OS widgets.
-  Future<void> updateWidgets() async {
-    if (!isPlatformSupported) return;
-    try {
-      await Future.wait([
-        HomeWidget.updateWidget(name: compactWidgetProvider, androidName: compactWidgetProvider),
-        HomeWidget.updateWidget(name: wideWidgetProvider, androidName: wideWidgetProvider),
-        HomeWidget.updateWidget(name: streakWidgetProvider, androidName: streakWidgetProvider),
-        HomeWidget.updateWidget(name: actionsWidgetProvider, androidName: actionsWidgetProvider),
-        HomeWidget.updateWidget(name: fastingWidgetProvider, androidName: fastingWidgetProvider),
-      ]).timeout(const Duration(seconds: 2));
-    } catch (e) {
-      debugPrint('HomeWidgetService: Failed updating native widgets: $e');
+  /// Coalesces concurrent calls and skips identical consecutive state broadcasts unless [force] is true.
+  Future<void> updateWidgets({bool force = false}) {
+    if (!isPlatformSupported) return Future<void>.value();
+    final sig = '$_lastSavedLocaleCode|$_lastSummarySignature|$_lastFastingSignature';
+    if (!force && !_pendingBroadcastDirty && _lastBroadcastSignature == sig) {
+      return Future<void>.value();
     }
+    if (!force && _inFlightUpdateWidgets != null) return _inFlightUpdateWidgets!;
+    final prevSig = _lastBroadcastSignature;
+    final wasDirty = _pendingBroadcastDirty;
+    _lastBroadcastSignature = sig;
+    _pendingBroadcastDirty = false;
+    late final Future<void> task;
+    task = (() async {
+      try {
+        await Future.wait([
+          HomeWidget.updateWidget(name: compactWidgetProvider, androidName: compactWidgetProvider),
+          HomeWidget.updateWidget(name: wideWidgetProvider, androidName: wideWidgetProvider),
+          HomeWidget.updateWidget(name: streakWidgetProvider, androidName: streakWidgetProvider),
+          HomeWidget.updateWidget(name: actionsWidgetProvider, androidName: actionsWidgetProvider),
+          HomeWidget.updateWidget(name: fastingWidgetProvider, androidName: fastingWidgetProvider),
+        ]).timeout(const Duration(seconds: 2));
+      } catch (e) {
+        _lastBroadcastSignature = prevSig;
+        _pendingBroadcastDirty = wasDirty || _pendingBroadcastDirty;
+        debugPrint('HomeWidgetService: Failed updating native widgets: $e');
+      } finally {
+        if (identical(_inFlightUpdateWidgets, task)) _inFlightUpdateWidgets = null;
+      }
+    })();
+    _inFlightUpdateWidgets = task;
+    return task;
   }
 
   /// Calculates rounded totals and syncs both data and UI for native widgets.
   Future<void> updateFromDailyTotals({
-    required double consumedCalories,
-    required double targetCalories,
-    required double consumedProtein,
-    required double targetProtein,
-    required double consumedCarbs,
-    required double targetCarbs,
-    required double consumedFat,
-    required double targetFat,
+    required double consumedCalories, required double targetCalories,
+    required double consumedProtein, required double targetProtein,
+    required double consumedCarbs, required double targetCarbs,
+    required double consumedFat, required double targetFat,
     int streakCount = 0,
   }) async {
-    final cConsumed = consumedCalories.round();
-    final cTarget = targetCalories.round();
-    final cLeft = (targetCalories - consumedCalories).round().clamp(0, 99999);
-
-    final pConsumed = consumedProtein.round();
-    final pLeft = (targetProtein - consumedProtein).round().clamp(0, 9999);
-
-    final carbConsumed = consumedCarbs.round();
-    final carbLeft = (targetCarbs - consumedCarbs).round().clamp(0, 9999);
-
-    final fConsumed = consumedFat.round();
-    final fLeft = (targetFat - consumedFat).round().clamp(0, 9999);
-
     await saveLocaleStrings();
     await saveSummaryData(
-      caloriesConsumed: cConsumed,
-      caloriesTarget: cTarget,
-      caloriesLeft: cLeft,
-      proteinConsumed: pConsumed,
-      proteinLeft: pLeft,
-      carbsConsumed: carbConsumed,
-      carbsLeft: carbLeft,
-      fatConsumed: fConsumed,
-      fatLeft: fLeft,
+      caloriesConsumed: consumedCalories.round(), caloriesTarget: targetCalories.round(),
+      caloriesLeft: (targetCalories - consumedCalories).round().clamp(0, 99999),
+      proteinConsumed: consumedProtein.round(),
+      proteinLeft: (targetProtein - consumedProtein).round().clamp(0, 9999),
+      carbsConsumed: consumedCarbs.round(),
+      carbsLeft: (targetCarbs - consumedCarbs).round().clamp(0, 9999),
+      fatConsumed: consumedFat.round(),
+      fatLeft: (targetFat - consumedFat).round().clamp(0, 9999),
       streakCount: streakCount,
     );
-
     await updateWidgets();
   }
 
@@ -268,5 +269,11 @@ class HomeWidgetService {
     _deepLinkHandler = null;
     _isInitialized = false;
     _lastSavedLocaleCode = null;
+    _lastSummarySignature = null;
+    _lastFastingSignature = null;
+    _lastBroadcastSignature = null;
+    _pendingBroadcastDirty = false;
+    _inFlightLocaleSave = null; _inFlightLocaleCode = null;
+    _inFlightUpdateWidgets = null; _inFlightSyncAll = null; _inFlightSyncAllCode = null;
   }
 }

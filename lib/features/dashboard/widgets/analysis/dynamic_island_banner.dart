@@ -35,6 +35,7 @@ class DynamicIslandBanner extends StatefulWidget {
 class _DynamicIslandBannerState extends State<DynamicIslandBanner>
     with SingleTickerProviderStateMixin {
   late final AnimationController _ledController;
+  late final CurvedAnimation _ledCurve;
   late final Animation<double> _ledOpacity;
   bool _disableAnimations = false;
 
@@ -42,7 +43,8 @@ class _DynamicIslandBannerState extends State<DynamicIslandBanner>
   void initState() {
     super.initState();
     _ledController = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100));
-    _ledOpacity = Tween<double>(begin: 0.4, end: 1.0).animate(CurvedAnimation(parent: _ledController, curve: Curves.easeInOut));
+    _ledCurve = CurvedAnimation(parent: _ledController, curve: Curves.easeInOut);
+    _ledOpacity = Tween<double>(begin: 0.4, end: 1.0).animate(_ledCurve);
   }
 
   @override
@@ -69,6 +71,7 @@ class _DynamicIslandBannerState extends State<DynamicIslandBanner>
 
   @override
   void dispose() {
+    _ledCurve.dispose();
     _ledController.dispose();
     super.dispose();
   }

@@ -30,8 +30,9 @@ class AnalysisQueueService extends ChangeNotifier {
   AnalysisQueueService._();
 
   static const int maxAutoResumeBatch = 2;
+  static const int maxRetainedInactiveTasks = 20;
 
-  /// Optional hook fired after an analysis commits or fails so outer slices (e.g. dashboard) can refresh.
+  /// Optional hook fired after an analysis commits a meal so outer slices (e.g. dashboard) can refresh.
   FutureOr<void> Function()? onMealCommitted;
 
   @visibleForTesting DecisionGateService? decisionGateOverride;
@@ -65,6 +66,7 @@ class AnalysisQueueService extends ChangeNotifier {
       await DatabaseSchema.createAnalysisQueueTable(db);
       await db.delete('analysis_queue', where: 'status = ?', whereArgs: ['completed']);
       await AnalysisQueuePersistenceHelper.mergeRecoveredTasks(_tasks);
+      _pruneInactive();
       notifyListeners();
       if (_tasks.any((t) => t.status == AnalysisStatus.queued)) _triggerWorker();
     } catch (e) { debugPrint('AnalysisQueueService: Error initializing queue table: $e'); }
@@ -141,10 +143,15 @@ class AnalysisQueueService extends ChangeNotifier {
     }
   }
 
+  void _pruneInactive() {
+    for (final evicted in AnalysisQueuePersistenceHelper.pruneInactiveTasks(_tasks, maxInactive: maxRetainedInactiveTasks)) {
+      _compressedCache.remove(evicted.id); _presaveFutures.remove(evicted.id);
+    }
+  }
   Future<void> _refreshControllers() async {
     try {
-      await onMealCommitted?.call();
-      await resolveService<FoodEntryController>(() => FoodEntryController.instance).loadMeals();
+      if (onMealCommitted != null) { await onMealCommitted!.call(); }
+      else { await resolveService<FoodEntryController>(() => FoodEntryController.instance).loadMeals(); }
     } catch (_) {}
   }
 
@@ -214,17 +221,15 @@ class AnalysisQueueService extends ChangeNotifier {
       await _db.upsertMeal(meal);
       task.status = AnalysisStatus.completed; task.isPartial = analysis.isPartial;
       task.resultMeal = meal; task.error = null; task.errorCode = null;
-      await _updateProgress(task, 1.0, l10n.queueCompleted);
+      await _updateProgress(task, 1.0, l10n.queueCompleted); _pruneInactive();
       await _notif.showMealAnalysisCompleted(mealName: meal.name, calories: meal.calories);
       await _refreshControllers();
     } catch (e) {
-      task.rawImageBytes = null; task.extraFrameBytes = null;
-      task.status = AnalysisStatus.failed;
+      task.rawImageBytes = null; task.extraFrameBytes = null; task.status = AnalysisStatus.failed;
       task.errorCode = DecisionGateReason.classifyError(e);
       task.error = AiErrorMapper.userFriendlyErrorMessage(e, providerName: activeProvider.displayName, language: l10n.localeName);
-      await _updateProgress(task, task.progress, l10n.queueFailed);
+      await _updateProgress(task, task.progress, l10n.queueFailed); _pruneInactive();
       await _notif.showMealAnalysisFailed(error: task.error ?? l10n.queueUnknownError);
-      await _refreshControllers();
     }
   }
 
@@ -289,7 +294,6 @@ class AnalysisQueueService extends ChangeNotifier {
     _tasks.removeWhere((t) => t.status == AnalysisStatus.completed); notifyListeners();
     await AnalysisQueuePersistenceHelper.deleteWhere('status = ?', ['completed']);
   }
-
-  @visibleForTesting void addTaskForTesting(AnalysisTask task) { _tasks.add(task); notifyListeners(); }
+  @visibleForTesting void addTaskForTesting(AnalysisTask task) { _tasks.add(task); _pruneInactive(); notifyListeners(); }
   @visibleForTesting void clearAllTasksForTesting() { _tasks.clear(); _compressedCache.clear(); _presaveFutures.clear(); notifyListeners(); }
 }

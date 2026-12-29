@@ -335,5 +335,46 @@ void main() {
       expect(capturedTo, equals('gemini-3.6-flash'));
       expect(capturedErr.toString(), contains('503'));
     });
+
+    test('executeWithRetry applies Timer-based backoff durations without Future.delayed', () async {
+      final recordedDelays = <Duration>[];
+      var attempts = 0;
+      final sw = Stopwatch()..start();
+
+      final result = await GeminiResilienceHelper.executeWithRetry<String>(
+        primaryModel: 'gemini-3.8-flash',
+        maxAttempts: 3,
+        customDelays: const [Duration(milliseconds: 12), Duration(milliseconds: 24)],
+        addJitter: false,
+        delayFn: (d) async => recordedDelays.add(d),
+        action: (attempt, _) async {
+          attempts++;
+          if (attempt < 2) throw Exception('503 Service Unavailable');
+          return 'done';
+        },
+      );
+
+      expect(result, equals('done'));
+      expect(attempts, equals(3));
+      expect(recordedDelays, equals(const [Duration(milliseconds: 12), Duration(milliseconds: 24)]));
+
+      // Also verify default Timer + Completer delay path waits real elapsed time.
+      sw.reset();
+      var timerAttempts = 0;
+      await GeminiResilienceHelper.executeWithRetry<String>(
+        primaryModel: 'gemini-3.8-flash',
+        maxAttempts: 2,
+        customDelays: const [Duration(milliseconds: 25)],
+        addJitter: false,
+        action: (attempt, _) async {
+          timerAttempts++;
+          if (attempt == 0) throw Exception('429 Rate Limit');
+          return 'ok';
+        },
+      );
+      sw.stop();
+      expect(timerAttempts, equals(2));
+      expect(sw.elapsedMilliseconds, greaterThanOrEqualTo(15));
+    });
   });
 }

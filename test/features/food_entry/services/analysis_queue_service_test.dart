@@ -244,5 +244,48 @@ void main() {
       expect(restored.extraImagePaths, equals(['/photos/p2.jpg', '/photos/p3.jpg']));
       expect(restored.isMultiAngle, isTrue);
     });
+
+    test('retains all active tasks while capping completed and failed tasks at 20 newest', () {
+      final service = AnalysisQueueService.instance;
+      final base = DateTime(2026, 12, 1, 10, 0);
+
+      service.addTaskForTesting(AnalysisTask(
+        id: 'active-1',
+        mealType: 'Desayuno',
+        date: base,
+        status: AnalysisStatus.queued,
+        createdAt: base,
+        updatedAt: base,
+      ));
+      service.addTaskForTesting(AnalysisTask(
+        id: 'active-2',
+        mealType: 'Almuerzo',
+        date: base,
+        status: AnalysisStatus.processing,
+        createdAt: base,
+        updatedAt: base,
+      ));
+
+      for (var i = 0; i < 25; i++) {
+        final ts = base.add(Duration(minutes: i + 1));
+        service.addTaskForTesting(AnalysisTask(
+          id: 'done-$i',
+          mealType: 'Snack',
+          date: base,
+          status: i.isEven ? AnalysisStatus.completed : AnalysisStatus.failed,
+          rawImageBytes: Uint8List.fromList([i]),
+          createdAt: ts,
+          updatedAt: ts,
+        ));
+      }
+
+      expect(service.activeTasks.map((t) => t.id), containsAll(['active-1', 'active-2']));
+      final inactive = service.tasks.where((t) => !t.isPending).toList();
+      expect(inactive, hasLength(AnalysisQueueService.maxRetainedInactiveTasks));
+      expect(inactive.any((t) => t.id == 'done-0'), isFalse);
+      expect(inactive.any((t) => t.id == 'done-4'), isFalse);
+      expect(inactive.any((t) => t.id == 'done-5'), isTrue);
+      expect(inactive.any((t) => t.id == 'done-24'), isTrue);
+    });
   });
 }

@@ -295,5 +295,67 @@ void main() {
       expect(saveCalls, greaterThan(firstSaves));
       expect(updateCalls, equals(firstUpdates + 5));
     });
+
+    test('coalesces concurrent same-locale syncs and skips duplicate summary broadcasts', () async {
+      const channel = MethodChannel('home_widget');
+      var saveCalls = 0;
+      var updateCalls = 0;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+        await Future<void>.microtask(() {});
+        if (call.method == 'saveWidgetData') saveCalls++;
+        if (call.method == 'updateWidget') updateCalls++;
+        return true;
+      });
+      HomeWidgetService.platformSupportedOverride = true;
+      addTearDown(() {
+        HomeWidgetService.platformSupportedOverride = null;
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null);
+      });
+
+      // Three concurrent cold-start locale syncs coalesce into a single write + broadcast wave.
+      await Future.wait([
+        service.syncAllWidgetsWithLocale(const Locale('es')),
+        service.syncAllWidgetsWithLocale(const Locale('es')),
+        service.syncAllWidgetsWithLocale(const Locale('es')),
+      ]);
+      final afterLocaleSaves = saveCalls;
+      expect(updateCalls, equals(5));
+
+      // First daily totals write triggers 10 saves + 5 broadcasts.
+      await service.updateFromDailyTotals(
+        consumedCalories: 1200, targetCalories: 2000,
+        consumedProtein: 90, targetProtein: 150,
+        consumedCarbs: 110, targetCarbs: 200,
+        consumedFat: 40, targetFat: 65,
+        streakCount: 4,
+      );
+      expect(saveCalls, equals(afterLocaleSaves + 10));
+      expect(updateCalls, equals(10));
+
+      // Repeating identical totals skips both platform writes and widget broadcasts.
+      await service.updateFromDailyTotals(
+        consumedCalories: 1200, targetCalories: 2000,
+        consumedProtein: 90, targetProtein: 150,
+        consumedCarbs: 110, targetCarbs: 200,
+        consumedFat: 40, targetFat: 65,
+        streakCount: 4,
+      );
+      await service.updateWidgets();
+      expect(saveCalls, equals(afterLocaleSaves + 10));
+      expect(updateCalls, equals(10));
+
+      // Changing meal totals triggers a fresh write + broadcast wave.
+      await service.updateFromDailyTotals(
+        consumedCalories: 1500, targetCalories: 2000,
+        consumedProtein: 120, targetProtein: 150,
+        consumedCarbs: 140, targetCarbs: 200,
+        consumedFat: 50, targetFat: 65,
+        streakCount: 4,
+      );
+      expect(saveCalls, equals(afterLocaleSaves + 20));
+      expect(updateCalls, equals(15));
+    });
   });
 }

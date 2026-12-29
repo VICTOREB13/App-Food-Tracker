@@ -28,6 +28,7 @@ class UsdaFoodDataService {
   static final UsdaFoodDataService instance = UsdaFoodDataService();
 
   final http.Client _client;
+  final bool _ownsClient;
   final SecureStorageService _storage;
   static const String _baseUrl = 'https://api.nal.usda.gov/fdc/v1';
 
@@ -40,7 +41,13 @@ class UsdaFoodDataService {
     http.Client? client,
     SecureStorageService? storage,
   })  : _client = client ?? http.Client(),
+        _ownsClient = client == null,
         _storage = storage ?? SecureStorageService.instance;
+
+  /// Closes the underlying HTTP client if owned by this instance.
+  void close() {
+    if (_ownsClient) _client.close();
+  }
 
   int? get lastRemainingRequests => _lastRemainingHeader;
 
