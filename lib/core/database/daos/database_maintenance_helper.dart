@@ -1,10 +1,46 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:sqflite/sqflite.dart';
+import 'package:food_tracker/core/database/daos/ai_cache_dao.dart';
+import 'package:food_tracker/core/database/daos/barcode_cache_dao.dart';
 
-/// SQLite maintenance routines: WAL checkpoint, VACUUM, optimize, quick_check, and health stats.
+/// SQLite maintenance routines: cache pruning, WAL checkpoint, VACUUM, quick_check, and health stats.
 class DatabaseMaintenanceHelper {
   const DatabaseMaintenanceHelper._();
+
+  static final Expando<bool> _cachesPruned = Expando<bool>('db_caches_pruned');
+
+  /// Schedules a one-time, non-blocking expired cache prune for [db].
+  static void schedulePruneExpiredCaches(
+    Database db,
+    AiCacheDao aiCacheDao,
+    BarcodeCacheDao barcodeCacheDao,
+  ) {
+    if (_cachesPruned[db] == true || !db.isOpen) return;
+    unawaited(pruneExpiredCachesOnce(db, aiCacheDao, barcodeCacheDao));
+  }
+
+  /// Best-effort deletes expired rows from `ai_cache` and `barcode_cache` once per [db].
+  static Future<void> pruneExpiredCachesOnce(
+    Database db,
+    AiCacheDao aiCacheDao,
+    BarcodeCacheDao barcodeCacheDao,
+  ) async {
+    if (_cachesPruned[db] == true || !db.isOpen) return;
+    _cachesPruned[db] = true;
+    try {
+      await aiCacheDao.pruneExpired();
+    } catch (e) {
+      debugPrint('Warning: ai_cache pruneExpired failed: $e');
+    }
+    if (!db.isOpen) return;
+    try {
+      await barcodeCacheDao.pruneExpired();
+    } catch (e) {
+      debugPrint('Warning: barcode_cache pruneExpired failed: $e');
+    }
+  }
 
   /// Checkpoints and truncates the WAL file, compacts storage via VACUUM, and runs PRAGMA optimize.
   static Future<void> executeVacuum(Database db) async {

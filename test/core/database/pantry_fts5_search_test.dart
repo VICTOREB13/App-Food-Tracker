@@ -313,6 +313,40 @@ void main() {
       expect(recovered.map((e) => e.id), equals(['p2', 'p1']));
       expect(await PantryFts5Helper.isAvailable(db), isFalse);
     });
+
+    test('transient SQLITE_BUSY error does not permanently disable FTS5', () async {
+      expect(PantryFts5Helper.isPermanentFtsError('DatabaseException(database is locked)'), isFalse);
+      expect(PantryFts5Helper.isPermanentFtsError('SQLITE_BUSY: table locked'), isFalse);
+      expect(PantryFts5Helper.isPermanentFtsError('no such table: pantry_fts'), isTrue);
+      expect(PantryFts5Helper.isPermanentFtsError('no such module: fts5'), isTrue);
+      expect(PantryFts5Helper.isPermanentFtsError('fts5 syntax error'), isTrue);
+
+      final db = await _openFreshV8();
+      addTearDown(db.close);
+      final realDao = PantryDao(() async => db);
+      await realDao.insertPantryItem(
+        PantryItem(id: 'b1', name: 'Arepa Dulce', calories: 250),
+      );
+
+      final flakyDb = _TransientBusyDatabase(db);
+      final flakyDao = PantryDao(() async => flakyDb);
+      final fallbackResult = await flakyDao.getPantryItems(query: 'arep');
+      expect(fallbackResult.map((e) => e.id), equals(['b1']));
+      expect(flakyDb.threwOnce, isTrue);
+      // FTS5 remains available on flakyDb itself and succeeds via FTS5 on retry.
+      expect(await PantryFts5Helper.isAvailable(flakyDb), isTrue);
+      final retryResult = await flakyDao.getPantryItems(query: 'arep');
+      expect(retryResult.map((e) => e.id), equals(['b1']));
+      expect(flakyDb.ftsQueries, equals(2));
+    });
+
+    test('verifyRecursiveTriggersEnabled checks returned pragma row value', () async {
+      final db = await _openFreshV8();
+      addTearDown(db.close);
+      expect(await DatabaseConnectionFactory.verifyRecursiveTriggersEnabled(db), isTrue);
+      expect(await DatabaseConnectionFactory.verifyRecursiveTriggersEnabled(_PragmaStubDatabase(0)), isFalse);
+      expect(await DatabaseConnectionFactory.verifyRecursiveTriggersEnabled(_PragmaStubDatabase(1)), isTrue);
+    });
   });
 
   group('FTS5 vs LIKE Latency Benchmark', () {
@@ -365,4 +399,62 @@ void main() {
       });
     }
   });
+}
+
+class _TransientBusyDatabase extends Fake implements Database {
+  final Database _inner;
+  bool threwOnce = false;
+  int ftsQueries = 0;
+
+  _TransientBusyDatabase(this._inner);
+
+  @override
+  Future<List<Map<String, Object?>>> rawQuery(String sql, [List<Object?>? arguments]) async {
+    if (sql.contains('MATCH ?')) {
+      ftsQueries++;
+      if (!threwOnce) {
+        threwOnce = true;
+        throw Exception('DatabaseException(database is locked (code 5 SQLITE_BUSY))');
+      }
+    }
+    return _inner.rawQuery(sql, arguments);
+  }
+
+  @override
+  Future<List<Map<String, Object?>>> query(
+    String table, {
+    bool? distinct,
+    List<String>? columns,
+    String? where,
+    List<Object?>? whereArgs,
+    String? groupBy,
+    String? having,
+    String? orderBy,
+    int? limit,
+    int? offset,
+  }) =>
+      _inner.query(
+        table,
+        distinct: distinct,
+        columns: columns,
+        where: where,
+        whereArgs: whereArgs,
+        groupBy: groupBy,
+        having: having,
+        orderBy: orderBy,
+        limit: limit,
+        offset: offset,
+      );
+}
+
+class _PragmaStubDatabase extends Fake implements DatabaseExecutor {
+  final Object value;
+  _PragmaStubDatabase(this.value);
+
+  @override
+  Future<void> execute(String sql, [List<Object?>? arguments]) async {}
+
+  @override
+  Future<List<Map<String, Object?>>> rawQuery(String sql, [List<Object?>? arguments]) async =>
+      [{'recursive_triggers': value}];
 }

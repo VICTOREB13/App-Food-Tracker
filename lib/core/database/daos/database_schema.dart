@@ -1,4 +1,5 @@
 import 'package:sqflite/sqflite.dart';
+import 'package:food_tracker/core/database/daos/database_schema_indices.dart';
 import 'package:food_tracker/core/database/daos/database_schema_v8.dart';
 import 'package:food_tracker/core/database/daos/pantry_fts5_helper.dart';
 import 'package:food_tracker/core/utils/text_normalizer.dart';
@@ -142,24 +143,8 @@ class DatabaseSchema {
     );
   }
 
-  static Future<void> createIndices(DatabaseExecutor db) async {
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_meals_date ON meals(date);');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_meals_date_key ON meals(date_key);');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_meals_meal_type ON meals(meal_type);');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_meals_image_path ON meals(image_path) WHERE image_path IS NOT NULL;');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_meals_image_dhash ON meals(image_dhash) WHERE image_dhash IS NOT NULL;');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_pantry_name ON pantry_items(name COLLATE NOCASE);');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_pantry_brand ON pantry_items(brand COLLATE NOCASE);');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_pantry_category ON pantry_items(category);');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_pantry_barcode ON pantry_items(barcode);');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_pantry_favorite ON pantry_items(is_favorite);');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_pantry_search_text ON pantry_items(search_text);');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_weight_logs_date ON weight_logs(date);');
-    await db.execute('CREATE UNIQUE INDEX IF NOT EXISTS idx_dishware_single_default ON calibrated_dishware(is_default) WHERE is_default = 1;');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_meal_templates_meal_type ON meal_templates(meal_type);');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_fasting_logs_start ON fasting_logs(start_time);');
-    await db.execute('CREATE UNIQUE INDEX IF NOT EXISTS idx_fasting_logs_single_active ON fasting_logs(is_active) WHERE is_active = 1;');
-  }
+  static Future<void> createIndices(DatabaseExecutor db) =>
+      DatabaseSchemaIndices.createIndices(db);
 
   static Future<bool> _tableExists(DatabaseExecutor db, String table) async {
     final rows = await db.rawQuery(
@@ -291,6 +276,7 @@ class DatabaseSchema {
       if (oldVersion < 8 && newVersion >= 8) {
         await DatabaseSchemaV8.applyV8Upgrade(db);
       }
+      await createIndices(db);
       await PantryFts5Helper.ensureFts5(db);
     } finally {
       invalidateTableCache(db);

@@ -1,4 +1,3 @@
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:food_tracker/core/models/ai_inference_provider.dart';
 import 'package:food_tracker/core/models/daily_goals.dart';
 import 'package:food_tracker/core/models/storage_mode.dart';
@@ -8,71 +7,25 @@ import '../ports/secure_storage_port.dart';
 /// Hardware-backed encrypted storage adapter for [ISecureStoragePort].
 class EncryptedStorageAdapter implements ISecureStoragePort {
   final SecureStorageService _service;
-  final FlutterSecureStorage _storage;
 
-  EncryptedStorageAdapter({
-    SecureStorageService? service,
-    FlutterSecureStorage? storage,
-  })  : _service = service ?? SecureStorageService.instance,
-        _storage = storage ??
-            const FlutterSecureStorage(
-              aOptions: AndroidOptions(resetOnError: true),
-              iOptions: IOSOptions(
-                accessibility: KeychainAccessibility.first_unlock_this_device,
-              ),
-            );
+  EncryptedStorageAdapter({SecureStorageService? service})
+      : _service = service ?? SecureStorageService.instance;
 
   // --- Generic Key-Value Operations ---
   @override
-  Future<String?> read(String key) async {
-    try {
-      return await _storage.read(key: key).timeout(
-            const Duration(seconds: 2),
-            onTimeout: () => null,
-          );
-    } catch (_) {
-      return null;
-    }
-  }
+  Future<String?> read(String key) => _service.readRaw(key);
 
   @override
-  Future<void> write(String key, String value) async {
-    try {
-      await _storage.write(key: key, value: value).timeout(
-            const Duration(seconds: 2),
-          );
-    } catch (_) {}
-  }
+  Future<void> write(String key, String value) => _service.writeRaw(key, value);
 
   @override
-  Future<void> delete(String key) async {
-    try {
-      await _storage.delete(key: key).timeout(
-            const Duration(seconds: 2),
-          );
-    } catch (_) {}
-  }
+  Future<void> delete(String key) => _service.deleteRaw(key);
 
   @override
-  Future<bool> containsKey(String key) async {
-    try {
-      return await _storage.containsKey(key: key).timeout(
-            const Duration(seconds: 2),
-            onTimeout: () => false,
-          );
-    } catch (_) {
-      return false;
-    }
-  }
+  Future<bool> containsKey(String key) => _service.containsKeyRaw(key);
 
   @override
-  Future<void> deleteAll() async {
-    try {
-      await _storage.deleteAll().timeout(
-            const Duration(seconds: 2),
-          );
-    } catch (_) {}
-  }
+  Future<void> deleteAll() => _service.deleteAll();
 
   // --- Active AI Inference Provider (Multi-BYOK) ---
   @override

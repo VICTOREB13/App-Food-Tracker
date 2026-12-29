@@ -68,22 +68,26 @@ class MealDao implements IMealDao {
       if (imageColumns.isNotEmpty) {
         await txn.delete('meal_images', where: 'meal_id = ?', whereArgs: [meal.id]);
         final allPaths = meal.allImagePaths;
-        final now = DateTime.now();
-        for (var i = 0; i < allPaths.length; i++) {
-          final row = existingImages[allPaths[i].trim()];
-          final rowId = row?['id']?.toString().trim();
-          await txn.insert(
-            'meal_images',
-            MealImage(
-              id: (rowId != null && rowId.isNotEmpty) ? rowId : null,
-              mealId: meal.id,
-              imagePath: allPaths[i],
-              sortOrder: i,
-              angleLabel: row?['angle_label']?.toString(),
-              createdAt: DateTime.tryParse(row?['created_at']?.toString() ?? '') ?? now,
-            ).toSqliteMap(),
-            conflictAlgorithm: ConflictAlgorithm.replace,
-          );
+        if (allPaths.isNotEmpty) {
+          final now = DateTime.now();
+          final batch = txn.batch();
+          for (var i = 0; i < allPaths.length; i++) {
+            final row = existingImages[allPaths[i].trim()];
+            final rowId = row?['id']?.toString().trim();
+            batch.insert(
+              'meal_images',
+              MealImage(
+                id: (rowId != null && rowId.isNotEmpty) ? rowId : null,
+                mealId: meal.id,
+                imagePath: allPaths[i],
+                sortOrder: i,
+                angleLabel: row?['angle_label']?.toString(),
+                createdAt: DateTime.tryParse(row?['created_at']?.toString() ?? '') ?? now,
+              ).toSqliteMap(),
+              conflictAlgorithm: ConflictAlgorithm.replace,
+            );
+          }
+          await batch.commit(noResult: true);
         }
       }
       return result;

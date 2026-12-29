@@ -56,7 +56,14 @@ class DatabaseConnectionFactory {
       onConfigure: configurePragmas,
       onCreate: (db, version) => DatabaseSchema.createAllTables(db),
       onUpgrade: DatabaseSchema.onUpgrade,
-      onOpen: (db) => PantryFts5Helper.ensureFts5Once(db),
+      onOpen: (db) async {
+        final recursiveOk = await verifyRecursiveTriggersEnabled(db);
+        if (!recursiveOk) {
+          PantryFts5Helper.markUnavailable(db);
+          return;
+        }
+        await PantryFts5Helper.ensureFts5Once(db);
+      },
     );
   }
 
@@ -97,10 +104,23 @@ class DatabaseConnectionFactory {
       debugPrint('Warning: Failed to set PRAGMA cache_size: $e');
     }
 
+    final recursiveOk = await verifyRecursiveTriggersEnabled(db);
+    if (!recursiveOk) {
+      debugPrint('Warning: PRAGMA recursive_triggers != 1; FTS5 will remain disabled');
+    }
+  }
+
+  /// Enables `PRAGMA recursive_triggers = ON` and verifies the returned row equals `1`.
+  static Future<bool> verifyRecursiveTriggersEnabled(DatabaseExecutor db) async {
     try {
       await db.execute('PRAGMA recursive_triggers = ON;');
+      final rows = await db.rawQuery('PRAGMA recursive_triggers;');
+      if (rows.isEmpty || rows.first.values.isEmpty) return false;
+      final value = rows.first.values.first;
+      return value == 1 || value?.toString().trim() == '1';
     } catch (e) {
-      debugPrint('Warning: Failed to set PRAGMA recursive_triggers: $e');
+      debugPrint('Warning: Failed to verify PRAGMA recursive_triggers: $e');
+      return false;
     }
   }
 }

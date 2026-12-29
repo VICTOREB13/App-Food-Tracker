@@ -162,11 +162,17 @@ class UserProfile {
         'updated_at': updatedAt.toIso8601String(),
       };
 
+  static int _parseInt(dynamic value, int fallback) {
+    final parsed = value is num ? value : num.tryParse(value?.toString().trim() ?? '');
+    if (parsed == null || !parsed.isFinite) return fallback;
+    return parsed.toInt();
+  }
+
   factory UserProfile.fromMap(Map<String, dynamic> map) {
     return UserProfile(
       id: map['id']?.toString(),
       name: map['name']?.toString(),
-      age: (map['age'] as num?)?.toInt() ?? 25,
+      age: _parseInt(map['age'], 25),
       gender: map['gender']?.toString() ?? 'male',
       height: ModelSanitizer.clampDouble(
         map['height'] ?? map['height_cm'],
@@ -180,7 +186,7 @@ class UserProfile {
       ),
       activityLevel: (map['activity_level'] ?? 'sedentary').toString(),
       bodyGoal: (map['body_goal'] ?? map['goal'] ?? 'maintenance').toString(),
-      estimatedSteps: (map['estimated_steps'] as num?)?.toInt() ?? 8000,
+      estimatedSteps: _parseInt(map['estimated_steps'], 8000),
       bmr: ModelSanitizer.clampDouble(
         map['bmr'] ?? map['tmb'],
         min: 500.0,

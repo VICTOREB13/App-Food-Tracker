@@ -41,6 +41,20 @@ class PantryFts5Helper {
     return tokens.map((token) => '"$token"*').join(' ');
   }
 
+  /// Returns true only for permanent schema/module errors that justify disabling FTS5.
+  static bool isPermanentFtsError(Object error) {
+    final msg = error.toString().toLowerCase();
+    if (msg.contains('sqlite_busy') ||
+        msg.contains('database is locked') ||
+        msg.contains('sqlite_locked') ||
+        msg.contains('database table is locked')) {
+      return false;
+    }
+    return msg.contains('no such table') ||
+        msg.contains('no such module') ||
+        msg.contains('fts5');
+  }
+
   /// Ensures `pantry_fts` and sync triggers exist at most once per [Database] handle.
   static Future<bool> ensureFts5Once(Database db) async {
     if (_initialized[db] == true) return _availability[db] ?? false;
@@ -69,10 +83,21 @@ class PantryFts5Helper {
       final wasMissing = existing.isEmpty;
 
       // Required so INSERT OR REPLACE (ConflictAlgorithm.replace) fires AFTER DELETE triggers.
+      var recursiveOk = false;
       try {
         await db.execute('PRAGMA recursive_triggers = ON;');
+        final rtRows = await db.rawQuery('PRAGMA recursive_triggers;');
+        final rtVal = rtRows.isNotEmpty && rtRows.first.values.isNotEmpty
+            ? rtRows.first.values.first
+            : null;
+        recursiveOk = rtVal == 1 || rtVal?.toString().trim() == '1';
       } catch (e) {
-        debugPrint('Warning: Failed to enable PRAGMA recursive_triggers for FTS5: $e');
+        debugPrint('Warning: Failed to verify PRAGMA recursive_triggers for FTS5: $e');
+      }
+      if (!recursiveOk) {
+        debugPrint('Warning: PRAGMA recursive_triggers != 1; disabling FTS5 in favor of LIKE');
+        _setAvailability(db, false);
+        return false;
       }
 
       await db.execute('''CREATE VIRTUAL TABLE IF NOT EXISTS $ftsTableName USING fts5(
@@ -131,8 +156,8 @@ class PantryFts5Helper {
       final available = rows.isNotEmpty;
       _availability[db] = available;
       return available;
-    } catch (_) {
-      _availability[db] = false;
+    } catch (e) {
+      if (isPermanentFtsError(e)) _availability[db] = false;
       return false;
     }
   }

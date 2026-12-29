@@ -25,6 +25,7 @@ class UserProfileDao implements IUserProfileDao {
     final db = await _getDatabase();
     final results = await db.query(
       'user_profile',
+      orderBy: 'updated_at DESC',
       limit: 1,
     );
     if (results.isEmpty) return null;
