@@ -2,8 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:food_tracker/core/services/nutrition/ml_kit_service.dart';
 import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
-import 'package:food_tracker/features/pantry_inventory/models/pantry_item.dart';
-import 'package:food_tracker/features/food_entry/services/barcode_lookup_service.dart';
+import 'package:food_tracker/core/domain/pantry_item.dart';
+import 'package:food_tracker/core/services/nutrition/barcode_lookup_service.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 
 Future<PantryItem?> showBarcodeScannerDialog(

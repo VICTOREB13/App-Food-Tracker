@@ -1,6 +1,6 @@
 import 'dart:io';
 import 'dart:typed_data';
-import 'package:food_tracker/core/di/service_locator.dart';
+import 'package:food_tracker/core/di/service_registry.dart';
 import 'package:food_tracker/core/interfaces/image_processing_service_interface.dart';
 import 'package:food_tracker/features/food_entry/models/meal.dart';
 import 'package:food_tracker/features/food_entry/services/image_processing_service.dart';

@@ -3,7 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:food_tracker/core/database/daos/database_schema.dart';
 import 'package:food_tracker/core/database/database_service.dart';
-import 'package:food_tracker/core/di/service_locator.dart';
+import 'package:food_tracker/core/di/service_registry.dart';
 import 'package:food_tracker/core/interfaces/database_service_interface.dart';
 import 'package:food_tracker/core/models/analysis_task.dart';
 import 'package:food_tracker/core/services/ai/decision_gate_reason.dart';

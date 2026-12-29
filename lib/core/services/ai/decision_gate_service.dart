@@ -7,8 +7,8 @@ import 'package:food_tracker/core/services/ai/decision_gate_reason.dart';
 import 'package:food_tracker/core/services/ai/gemini_rest_client.dart';
 import 'package:food_tracker/core/services/ai/sha256_util.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
-import 'package:food_tracker/features/food_entry/services/image_processing_service.dart';
-import 'package:food_tracker/features/food_entry/services/jpeg_header_reader.dart';
+import 'package:food_tracker/core/services/media/image_processing_service.dart';
+import 'package:food_tracker/core/services/media/jpeg_header_reader.dart';
 
 export 'package:food_tracker/core/interfaces/decision_gate_service_interface.dart';
 

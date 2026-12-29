@@ -4,17 +4,22 @@ import 'package:material_ui/material_ui.dart' show Locale;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
-import 'package:food_tracker/features/settings_profile/settings_profile.dart';
 import 'package:food_tracker/core/interfaces/notification_service_interface.dart';
 import 'package:food_tracker/core/services/ai/ai_error_mapper.dart';
+import 'package:food_tracker/core/services/platform/locale_provider.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 
 /// Service managing local and exact scheduled notifications for meal analysis and intermittent fasting.
 class NotificationService implements INotificationService {
+  static LocaleProvider? _defaultLocaleProvider;
   static NotificationService? _mockInstance;
   static final NotificationService _instance = NotificationService._internal();
 
   static NotificationService get instance => _mockInstance ?? _instance;
+
+  /// Configures the default app locale callback from the composition root.
+  static void configureLocaleProvider(LocaleProvider? provider) =>
+      _defaultLocaleProvider = provider;
 
   @visibleForTesting
   static void setMockInstance(NotificationService? mock) {
@@ -22,15 +27,25 @@ class NotificationService implements INotificationService {
   }
 
   final FlutterLocalNotificationsPlugin _notificationsPlugin;
+  final LocaleProvider? _localeProvider;
   bool _isInitialized = false;
   bool _timeZonesInitialized = false;
 
-  NotificationService._internal({FlutterLocalNotificationsPlugin? plugin})
-      : _notificationsPlugin = plugin ?? FlutterLocalNotificationsPlugin();
+  NotificationService._internal({
+    FlutterLocalNotificationsPlugin? plugin,
+    LocaleProvider? localeProvider,
+  })  : _notificationsPlugin = plugin ?? FlutterLocalNotificationsPlugin(),
+        _localeProvider = localeProvider;
 
-  factory NotificationService({FlutterLocalNotificationsPlugin? plugin}) {
-    if (plugin != null) {
-      return NotificationService._internal(plugin: plugin);
+  factory NotificationService({
+    FlutterLocalNotificationsPlugin? plugin,
+    LocaleProvider? localeProvider,
+  }) {
+    if (plugin != null || localeProvider != null) {
+      return NotificationService._internal(
+        plugin: plugin,
+        localeProvider: localeProvider,
+      );
     }
     return instance;
   }
@@ -51,7 +66,7 @@ class NotificationService implements INotificationService {
 
   AppLocalizations get _currentL10n {
     try {
-      final loc = SettingsProfileController.instance.currentLocale ?? const Locale('es');
+      final loc = (_localeProvider ?? _defaultLocaleProvider)?.call() ?? const Locale('es');
       return lookupAppLocalizations(loc);
     } catch (_) {
       return AppLocalizationsEs();

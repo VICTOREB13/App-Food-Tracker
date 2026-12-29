@@ -2,7 +2,7 @@ import 'package:sqflite/sqflite.dart';
 import 'package:food_tracker/core/errors/failures.dart';
 import 'package:food_tracker/core/errors/result.dart';
 import 'package:food_tracker/core/interfaces/fasting_dao_interface.dart';
-import 'package:food_tracker/features/fasting_tracker/models/fasting_log.dart';
+import 'package:food_tracker/core/domain/fasting_log.dart';
 
 /// Data Access Object for intermittent fasting logs.
 class FastingDao implements IFastingDao {

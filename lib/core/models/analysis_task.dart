@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:uuid/uuid.dart';
 import 'package:food_tracker/core/interfaces/decision_gate_service_interface.dart';
-import 'package:food_tracker/features/food_entry/models/meal.dart';
+import 'package:food_tracker/core/domain/meal.dart';
 
 enum AnalysisStatus { queued, processing, waitingConfirmation, completed, failed }
 

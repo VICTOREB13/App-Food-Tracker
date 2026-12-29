@@ -6,7 +6,7 @@ import 'package:food_tracker/core/errors/failures.dart';
 import 'package:food_tracker/core/errors/result.dart';
 import 'package:food_tracker/core/interfaces/daos_interfaces.dart';
 import 'package:food_tracker/core/utils/text_normalizer.dart';
-import 'package:food_tracker/features/pantry_inventory/models/pantry_item.dart';
+import 'package:food_tracker/core/domain/pantry_item.dart';
 
 /// Data Access Object for pantry catalog and favorites.
 class PantryDao implements IPantryDao {

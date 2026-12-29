@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:food_tracker/core/adapters/encrypted_storage_adapter.dart';
-import 'package:food_tracker/core/di/service_locator.dart';
+import 'package:food_tracker/core/di/service_registry.dart';
 import 'package:food_tracker/core/interfaces/daos_interfaces.dart';
 import 'package:food_tracker/core/ports/database_port.dart';
 import 'package:food_tracker/core/ports/secure_storage_port.dart';

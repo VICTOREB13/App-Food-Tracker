@@ -1,15 +1,17 @@
 import 'package:sqflite/sqflite.dart';
-import 'package:food_tracker/features/food_entry/models/calibrated_dishware.dart';
-import 'package:food_tracker/features/fasting_tracker/models/fasting_log.dart';
-import 'package:food_tracker/features/food_entry/models/meal.dart';
-import 'package:food_tracker/features/food_entry/models/meal_template.dart';
-import 'package:food_tracker/features/pantry_inventory/models/pantry_item.dart';
-import 'package:food_tracker/features/settings_profile/models/user_profile.dart';
-import 'package:food_tracker/features/biometrics_weight/models/weight_log.dart';
+import 'package:food_tracker/core/database/daos/ai_cache_dao.dart';
+import 'package:food_tracker/core/domain/calibrated_dishware.dart';
+import 'package:food_tracker/core/domain/fasting_log.dart';
+import 'package:food_tracker/core/domain/meal.dart';
+import 'package:food_tracker/core/domain/meal_template.dart';
+import 'package:food_tracker/core/domain/pantry_item.dart';
+import 'package:food_tracker/core/domain/user_profile.dart';
+import 'package:food_tracker/core/domain/weight_log.dart';
 import 'package:food_tracker/core/database/database_service.dart';
 import '../errors/failures.dart';
 import '../errors/result.dart';
 import '../interfaces/daos_interfaces.dart';
+import '../models/daily_macro_aggregate.dart';
 import '../ports/database_port.dart';
 
 /// Sqflite implementation adapter for the [IDatabasePort] hexagonal contract.
@@ -19,8 +21,10 @@ class SqfliteDatabaseAdapter implements IDatabasePort {
   SqfliteDatabaseAdapter({DatabaseService? databaseService})
       : _dbService = databaseService ?? DatabaseService.instance;
 
-  @override
+  /// Concrete SQLite handle retained on the adapter (not on [IDatabasePort])
+  /// for low-level backup/snapshot operations.
   Future<Database> get database => _dbService.database;
+
   @override
   Future<void> init() => _dbService.init();
   @override
@@ -43,6 +47,8 @@ class SqfliteDatabaseAdapter implements IDatabasePort {
   IMealTemplateDao get mealTemplateDao => _dbService.mealTemplateDao;
   @override
   IFastingDao get fastingDao => _dbService.fastingDao;
+  @override
+  AiCacheDao get aiCacheDao => _dbService.aiCacheDao;
 
   // --- Meals Persistence ---
   @override
@@ -61,6 +67,9 @@ class SqfliteDatabaseAdapter implements IDatabasePort {
   Future<List<Meal>> getAllMeals() => _dbService.getAllMeals();
   @override
   Future<List<Meal>> getMealsByRange(DateTime s, DateTime e) => _dbService.getMealsByRange(s, e);
+  @override
+  Future<List<DailyMacroAggregate>> getDailyMacroAggregates(DateTime s, DateTime e) =>
+      _dbService.getDailyMacroAggregates(s, e);
   @override
   Future<Meal?> getMealByImagePath(String imagePath) => _dbService.getMealByImagePath(imagePath);
   @override

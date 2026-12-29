@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:food_tracker/core/database/database_service.dart';
-import 'package:food_tracker/core/interfaces/database_service_interface.dart';
 import 'package:food_tracker/core/interfaces/diet_advisor_service_interface.dart';
 import 'package:food_tracker/core/models/models.dart';
+import 'package:food_tracker/core/ports/database_port.dart';
 import 'package:food_tracker/core/services/ai/ai_cache_telemetry.dart';
 import 'package:food_tracker/core/services/ai/ai_response_cache.dart';
 import 'package:food_tracker/core/services/ai/diet_advisor_deterministic_builder.dart';
@@ -11,23 +11,29 @@ import 'package:food_tracker/core/services/ai/diet_advisor_prompt_builder.dart';
 import 'package:food_tracker/core/services/ai/gemini_rest_client.dart';
 import 'package:food_tracker/core/services/ai/openai_compatible_rest_client.dart';
 import 'package:food_tracker/core/services/ai/sha256_util.dart';
+import 'package:food_tracker/core/services/platform/locale_provider.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
-import 'package:food_tracker/features/settings_profile/settings_profile.controller.dart';
 
 /// Clinical Diet Pattern Recommendation Engine powered by Gemini / OpenAI-compatible AI.
 /// Analyzes longitudinal nutritional patterns (7, 14, 30 days) from SQLite with personalized
 /// `masterPrompt` goals and ES/EN parity, keeping coaching bias out of meal vision.
 class DietAdvisorService implements IDietAdvisorService {
-  final IDatabaseService _db;
+  final IDatabasePort _db;
   final SecureStorageService _storage;
   final GeminiRestClient _restClient;
   final OpenAiCompatibleRestClient _openAiRestClient;
   final AiResponseCache _responseCache;
   final AiCacheTelemetry _telemetry;
+  final LocaleProvider? _localeProvider;
 
+  static LocaleProvider? _defaultLocaleProvider;
   static DietAdvisorService? _mockInstance;
   static final DietAdvisorService _defaultInstance = DietAdvisorService();
   static DietAdvisorService get instance => _mockInstance ?? _defaultInstance;
+
+  /// Configures the default app locale callback from the composition root.
+  static void configureLocaleProvider(LocaleProvider? provider) =>
+      _defaultLocaleProvider = provider;
 
   @visibleForTesting
   static void setMockInstance(DietAdvisorService? mock) => _mockInstance = mock;
@@ -51,25 +57,27 @@ class DietAdvisorService implements IDietAdvisorService {
   };
 
   DietAdvisorService({
-    IDatabaseService? dbService,
+    IDatabasePort? dbService,
     SecureStorageService? storageService,
     GeminiRestClient? restClient,
     OpenAiCompatibleRestClient? openAiRestClient,
     AiResponseCache? responseCache,
     AiCacheTelemetry? telemetry,
+    LocaleProvider? localeProvider,
   })  : _db = dbService ?? DatabaseService.instance,
         _storage = storageService ?? SecureStorageService.instance,
         _restClient = restClient ?? GeminiRestClient.instance,
         _openAiRestClient = openAiRestClient ?? OpenAiCompatibleRestClient.instance,
         _responseCache = responseCache ?? AiResponseCache.instance,
-        _telemetry = telemetry ?? AiCacheTelemetry.instance;
+        _telemetry = telemetry ?? AiCacheTelemetry.instance,
+        _localeProvider = localeProvider;
 
   String _resolveLanguage(String? explicit) {
     if (explicit != null && explicit.trim().isNotEmpty) {
       return explicit.trim().toLowerCase().startsWith('en') ? 'en' : 'es';
     }
     try {
-      final code = SettingsProfileController.instance.currentLocale?.languageCode;
+      final code = (_localeProvider ?? _defaultLocaleProvider)?.call()?.languageCode;
       if (code != null && code.trim().isNotEmpty) {
         return code.trim().toLowerCase().startsWith('en') ? 'en' : 'es';
       }

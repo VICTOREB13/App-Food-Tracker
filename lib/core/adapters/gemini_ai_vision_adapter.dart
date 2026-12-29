@@ -1,6 +1,6 @@
 import 'dart:typed_data';
-import 'package:food_tracker/features/food_entry/models/food_item.dart';
-import 'package:food_tracker/features/food_entry/models/meal_analysis_result.dart';
+import 'package:food_tracker/core/domain/food_item.dart';
+import 'package:food_tracker/core/domain/meal_analysis_result.dart';
 import 'package:food_tracker/core/services/ai/ai_vision_provider_factory.dart';
 import 'package:food_tracker/core/services/ai/gemini_vision_service.dart';
 import 'package:food_tracker/core/services/ai/gemini_rest_client.dart';

@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:collection';
 import 'package:flutter/foundation.dart';
 import 'package:food_tracker/core/database/database_service.dart';
-import 'package:food_tracker/core/di/service_locator.dart';
+import 'package:food_tracker/core/di/service_registry.dart';
 import 'package:food_tracker/core/models/nutritional_recommendation.dart';
 import 'package:food_tracker/core/models/usda_food_item.dart';
 import 'package:food_tracker/core/services/nutrition/open_food_facts_service.dart';

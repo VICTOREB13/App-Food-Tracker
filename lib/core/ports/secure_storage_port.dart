@@ -26,10 +26,12 @@ abstract interface class ISecureStoragePort {
   Future<void> setGeminiApiKey(String apiKey);
   Future<void> deleteGeminiApiKey();
 
-  // --- Gemini Selected Model ---
+  // --- Gemini Selected Model & Inference Tuning ---
   Future<String?> getSelectedGeminiModel();
   Future<void> setSelectedGeminiModel(String model);
   Future<void> deleteSelectedGeminiModel();
+  Future<String?> getThinkingLevel();
+  Future<int?> getMaxOutputTokens();
 
   // --- USDA API Key ---
   Future<String?> getUsdaApiKey();

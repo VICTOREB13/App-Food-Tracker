@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 import 'package:food_tracker/core/interfaces/decision_gate_service_interface.dart';
-import 'package:food_tracker/features/food_entry/models/food_item.dart';
-import 'package:food_tracker/features/food_entry/models/meal_analysis_result.dart';
+import 'package:food_tracker/core/domain/food_item.dart';
+import 'package:food_tracker/core/domain/meal_analysis_result.dart';
 
 /// Contract for AI Vision models analyzing meal images, speech, and video frames.
 /// Enables seamless plug-and-play decoupling for Gemini, OpenRouter, and future LLM providers.

@@ -9,10 +9,10 @@ import 'package:food_tracker/core/services/ai/ai_response_cache.dart';
 import 'package:food_tracker/core/services/ai/gemini_resilience_helper.dart';
 import 'package:food_tracker/core/services/ai/openai_compatible_rest_client.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
-import 'package:food_tracker/features/food_entry/models/food_item.dart';
-import 'package:food_tracker/features/food_entry/models/meal_analysis_result.dart';
-import 'package:food_tracker/features/food_entry/services/image_processing_service.dart';
-import 'package:food_tracker/features/food_entry/services/jpeg_header_reader.dart';
+import 'package:food_tracker/core/domain/food_item.dart';
+import 'package:food_tracker/core/domain/meal_analysis_result.dart';
+import 'package:food_tracker/core/services/media/image_processing_service.dart';
+import 'package:food_tracker/core/services/media/jpeg_header_reader.dart';
 
 /// Multimodal vision provider for OpenAI-compatible BYOK APIs (OpenRouter, OpenCode Go, OpenCode API).
 /// Intentionally never invokes Google Gemini's Decision Gate service.

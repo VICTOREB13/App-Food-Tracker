@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
-import 'package:food_tracker/features/food_entry/models/food_item.dart';
-import 'package:food_tracker/features/food_entry/services/atwater_validator.dart';
-import 'package:food_tracker/features/pantry_inventory/models/pantry_item.dart';
+import 'package:food_tracker/core/domain/food_item.dart';
+import 'package:food_tracker/core/services/nutrition/atwater_validator.dart';
+import 'package:food_tracker/core/domain/pantry_item.dart';
 
 /// Structured outcome from local regex parsing of OCR nutrition-label text.
 @immutable

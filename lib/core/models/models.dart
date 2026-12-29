@@ -13,12 +13,12 @@ export 'package:food_tracker/core/models/usda_food_item.dart';
 export 'usda_nutrient_parser.dart';
 
 // Domain entity models migrated to features (backward compatibility)
-export 'package:food_tracker/features/food_entry/models/meal.dart';
-export 'package:food_tracker/features/food_entry/models/food_item.dart';
-export 'package:food_tracker/features/food_entry/models/meal_template.dart';
-export 'package:food_tracker/features/food_entry/models/calibrated_dishware.dart';
-export 'package:food_tracker/features/food_entry/models/meal_analysis_result.dart';
-export 'package:food_tracker/features/pantry_inventory/models/pantry_item.dart';
-export 'package:food_tracker/features/biometrics_weight/models/weight_log.dart';
-export 'package:food_tracker/features/fasting_tracker/models/fasting_log.dart';
-export 'package:food_tracker/features/settings_profile/models/user_profile.dart';
+export 'package:food_tracker/core/domain/meal.dart';
+export 'package:food_tracker/core/domain/food_item.dart';
+export 'package:food_tracker/core/domain/meal_template.dart';
+export 'package:food_tracker/core/domain/calibrated_dishware.dart';
+export 'package:food_tracker/core/domain/meal_analysis_result.dart';
+export 'package:food_tracker/core/domain/pantry_item.dart';
+export 'package:food_tracker/core/domain/weight_log.dart';
+export 'package:food_tracker/core/domain/fasting_log.dart';
+export 'package:food_tracker/core/domain/user_profile.dart';

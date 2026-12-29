@@ -7,7 +7,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:food_tracker/core/interfaces/clinical_pdf_export_service_interface.dart';
 import 'package:food_tracker/core/interfaces/database_service_interface.dart';
-import 'package:food_tracker/features/food_entry/models/meal.dart';
+import 'package:food_tracker/core/domain/meal.dart';
 import 'package:food_tracker/core/services/storage/accessible_storage_resolver.dart';
 import 'package:food_tracker/core/database/database_service.dart';
 

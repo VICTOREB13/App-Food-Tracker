@@ -6,10 +6,10 @@ import 'package:food_tracker/core/errors/result.dart';
 import 'package:food_tracker/core/interfaces/daos_interfaces.dart';
 import 'package:food_tracker/core/interfaces/database_service_interface.dart';
 import 'package:food_tracker/core/models/daily_macro_aggregate.dart';
-import 'package:food_tracker/features/food_entry/models/meal.dart';
-import 'package:food_tracker/features/pantry_inventory/models/pantry_item.dart';
-import 'package:food_tracker/features/settings_profile/models/user_profile.dart';
-import 'package:food_tracker/features/biometrics_weight/models/weight_log.dart';
+import 'package:food_tracker/core/domain/meal.dart';
+import 'package:food_tracker/core/domain/pantry_item.dart';
+import 'package:food_tracker/core/domain/user_profile.dart';
+import 'package:food_tracker/core/domain/weight_log.dart';
 import 'package:food_tracker/core/database/daos/ai_cache_dao.dart';
 import 'package:food_tracker/core/database/daos/barcode_cache_dao.dart';
 import 'package:food_tracker/core/database/daos/correction_memory_dao.dart';
@@ -21,10 +21,11 @@ import 'package:food_tracker/core/database/daos/meal_dao.dart';
 import 'package:food_tracker/core/database/daos/meal_template_dao.dart';
 import 'package:food_tracker/core/database/daos/pantry_dao.dart';
 import 'package:food_tracker/core/database/daos/user_profile_dao.dart';
+import 'package:food_tracker/core/database/database_service_secondary_daos_mixin.dart';
 import 'package:food_tracker/core/database/daos/weight_log_dao.dart';
 
 /// Central database orchestrator managing SQLite lifecycle, WAL configuration, and DAOs.
-class DatabaseService implements IDatabaseService {
+class DatabaseService with DatabaseServiceSecondaryDaosMixin implements IDatabaseService {
   static DatabaseService? _instance;
   static Database? _database;
   static Future<Database>? _initFuture;
@@ -106,6 +107,7 @@ class DatabaseService implements IDatabaseService {
   IFastingDao get fastingDao => _fastingDao;
 
   BarcodeCacheDao get barcodeCacheDao => _barcodeCacheDao;
+  @override
   AiCacheDao get aiCacheDao => _aiCacheDao;
   CorrectionMemoryDao get correctionMemoryDao => _correctionMemoryDao;
 
@@ -180,6 +182,7 @@ class DatabaseService implements IDatabaseService {
   @override
   Future<List<Meal>> getMealsOlderThanWithImages(DateTime c) =>
       _mealDao.getMealsOlderThanWithImages(c);
+  @override
   Future<List<DailyMacroAggregate>> getDailyMacroAggregates(DateTime start, DateTime end) {
     final dao = _mealDao;
     if (dao is MealDao) return dao.getDailyMacroAggregates(start, end);

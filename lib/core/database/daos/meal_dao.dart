@@ -5,8 +5,8 @@ import 'package:food_tracker/core/errors/failures.dart';
 import 'package:food_tracker/core/errors/result.dart';
 import 'package:food_tracker/core/interfaces/daos_interfaces.dart';
 import 'package:food_tracker/core/models/daily_macro_aggregate.dart';
-import 'package:food_tracker/features/food_entry/models/meal.dart';
-import 'package:food_tracker/features/food_entry/models/meal_image.dart';
+import 'package:food_tracker/core/domain/meal.dart';
+import 'package:food_tracker/core/domain/meal_image.dart';
 
 /// Data Access Object for meals, constituent food items, and multi-angle images.
 class MealDao implements IMealDao {

@@ -7,7 +7,7 @@ import 'package:food_tracker/features/food_entry/food_entry.dart';
 import 'package:food_tracker/features/dashboard/dashboard.controller.dart';
 import 'package:food_tracker/core/database/daos/database_schema.dart';
 import 'package:food_tracker/core/database/database_service.dart';
-import 'package:food_tracker/core/di/service_locator.dart';
+import 'package:food_tracker/core/di/service_registry.dart';
 import 'package:food_tracker/core/interfaces/vision_model_provider_interface.dart';
 import 'package:food_tracker/core/models/ai_inference_provider.dart';
 import 'package:food_tracker/core/models/analysis_task.dart';

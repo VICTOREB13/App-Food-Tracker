@@ -63,6 +63,8 @@ class _FakeSecureStoragePort implements ISecureStoragePort {
   @override Future<String?> getSelectedGeminiModel() async => _storage['selected_gemini_model'];
   @override Future<void> setSelectedGeminiModel(String model) async => _storage['selected_gemini_model'] = model;
   @override Future<void> deleteSelectedGeminiModel() async => _storage.remove('selected_gemini_model');
+  @override Future<String?> getThinkingLevel() async => _storage['thinking_level'];
+  @override Future<int?> getMaxOutputTokens() async => int.tryParse(_storage['max_output_tokens'] ?? '');
 
   @override Future<String?> getUsdaApiKey() async => _storage['usda_api_key'];
   @override Future<void> setUsdaApiKey(String key) async => _storage['usda_api_key'] = key;
