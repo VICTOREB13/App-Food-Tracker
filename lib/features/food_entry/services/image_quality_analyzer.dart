@@ -1,3 +1,4 @@
+import 'dart:isolate';
 import 'package:flutter/foundation.dart';
 import 'package:image/image.dart' as img;
 
@@ -126,6 +127,10 @@ class ImageQualityAnalyzer {
       return null;
     }
   }
+
+  /// Computes `dHash` inside a background isolate with zero UI-thread decoding.
+  static Future<String?> computeDHashAsync(Uint8List bytes) =>
+      Isolate.run(() => analyzeBytes(bytes)?.dHash);
 
   /// Single-decode compress/resize AND quality/`dHash` analysis (safe inside `Isolate.run`).
   static ({Uint8List bytes, ImageQualityReport? quality}) compressAndAnalyze(

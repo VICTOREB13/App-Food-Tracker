@@ -113,11 +113,33 @@ class ImageProcessingService implements IImageProcessingService {
     return Uint8List.fromList(img.encodeJpg(processed, quality: quality));
   }
 
-  /// Runs single-decode quality/dHash analysis and compression inside `Isolate.run`.
+  static Future<({Uint8List bytes, ImageQualityReport? quality})> _analyzeInIsolate(
+    Uint8List bytes,
+  ) async =>
+      (bytes: bytes, quality: await Isolate.run(() => ImageQualityAnalyzer.analyzeBytes(bytes)));
+
+  /// Native-first compression with isolate quality/dHash analysis (zero UI decode).
   Future<({Uint8List bytes, ImageQualityReport? quality})> compressAndAnalyzeAsync(
-    Uint8List rawBytes, {int targetMaxDimension = maxDimension, int quality = jpegQuality}) =>
-      Isolate.run(() => ImageQualityAnalyzer.compressAndAnalyze(
-        rawBytes, targetMaxDimension: targetMaxDimension, quality: quality, compactBytesLimit: compactJpegBytesLimit));
+    Uint8List rawBytes, {int targetMaxDimension = maxDimension, int quality = jpegQuality}) async {
+    if (JpegHeaderReader.isCompactUprightJpeg(rawBytes, maxDimension: targetMaxDimension, maxBytes: compactJpegBytesLimit)) {
+      return _analyzeInIsolate(rawBytes);
+    }
+    final native = await NativeImageTransformBridge.transformBytes(bytes: rawBytes, maxDimension: targetMaxDimension, quality: quality);
+    final scaled = native?.primaryBytes;
+    if (scaled != null && scaled.isNotEmpty) return _analyzeInIsolate(scaled);
+    return Isolate.run(() => ImageQualityAnalyzer.compressAndAnalyze(
+      rawBytes, targetMaxDimension: targetMaxDimension, quality: quality, compactBytesLimit: compactJpegBytesLimit));
+  }
+
+  /// Disk native two-pass compression first, then isolate quality/dHash analysis.
+  Future<({Uint8List bytes, ImageQualityReport? quality})> compressAndAnalyzeFileAsync(
+    String inputPath, {int targetMaxDimension = maxDimension, int quality = jpegQuality}) async {
+    final native = await NativeImageTransformBridge.transformFile(inputPath: inputPath, maxDimension: targetMaxDimension, quality: quality);
+    final scaled = native?.primaryBytes;
+    if (scaled != null && scaled.isNotEmpty) return _analyzeInIsolate(scaled);
+    return Isolate.run(() => ImageQualityAnalyzer.compressAndAnalyze(
+      File(inputPath).readAsBytesSync(), targetMaxDimension: targetMaxDimension, quality: quality, compactBytesLimit: compactJpegBytesLimit));
+  }
 
   @override
   Future<Uint8List> compressAndResizeAsync(
@@ -230,55 +252,23 @@ class ImageProcessingService implements IImageProcessingService {
 
   @override
   Future<Result<String, ImageProcessingFailure>> saveMealImageResult(
-    Uint8List imageBytes, {
-    String? mealType,
-    DateTime? date,
-    String? mealId,
-    int? index,
-    Directory? customDirectory,
+    Uint8List imageBytes, {String? mealType, DateTime? date, String? mealId, int? index, Directory? customDirectory,
   }) async {
     try {
-      final path = await saveMealImage(
-        imageBytes,
-        mealType: mealType,
-        date: date,
-        mealId: mealId,
-        index: index,
-        customDirectory: customDirectory,
-      );
-      return Result.ok(path);
+      return Result.ok(await saveMealImage(imageBytes, mealType: mealType, date: date, mealId: mealId, index: index, customDirectory: customDirectory));
     } catch (e, stack) {
-      return Result.err(
-        ImageProcessingFailure(
-          message: 'Error al guardar imagen de comida: $e',
-          cause: e,
-          stackTrace: stack,
-        ),
-      );
+      return Result.err(ImageProcessingFailure(message: 'Error al guardar imagen de comida: $e', cause: e, stackTrace: stack));
     }
   }
 
   @override
   Future<Result<Uint8List, ImageProcessingFailure>> compressAndResizeAsyncResult(
-    Uint8List rawBytes, {
-    int targetMaxDimension = maxDimension,
-    int quality = jpegQuality,
+    Uint8List rawBytes, {int targetMaxDimension = maxDimension, int quality = jpegQuality,
   }) async {
     try {
-      final bytes = await compressAndResizeAsync(
-        rawBytes,
-        targetMaxDimension: targetMaxDimension,
-        quality: quality,
-      );
-      return Result.ok(bytes);
+      return Result.ok(await compressAndResizeAsync(rawBytes, targetMaxDimension: targetMaxDimension, quality: quality));
     } catch (e, stack) {
-      return Result.err(
-        ImageProcessingFailure(
-          message: 'Error al procesar/comprimir imagen: $e',
-          cause: e,
-          stackTrace: stack,
-        ),
-      );
+      return Result.err(ImageProcessingFailure(message: 'Error al procesar/comprimir imagen: $e', cause: e, stackTrace: stack));
     }
   }
 }
