@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:food_tracker/core/database/daos/barcode_cache_dao.dart';
 import 'package:food_tracker/core/database/database_service.dart';
+import 'package:food_tracker/core/di/service_locator.dart';
 import 'package:food_tracker/core/interfaces/database_service_interface.dart';
 import 'package:food_tracker/core/services/nutrition/open_food_facts_service.dart';
 import 'package:food_tracker/core/services/nutrition/usda_food_data_service.dart';
@@ -40,10 +41,10 @@ class BarcodeLookupService {
     OpenFoodFactsService? offService,
     IDatabaseService? databaseService,
     DateTime Function()? clock,
-  })  : _secureStorage = secureStorage ?? SecureStorageService.instance,
-        _usdaService = usdaService ?? UsdaFoodDataService.instance,
-        _offService = offService ?? OpenFoodFactsService.instance,
-        _databaseService = databaseService ?? DatabaseService.instance,
+  })  : _secureStorage = secureStorage ?? resolveService<SecureStorageService>(() => SecureStorageService.instance),
+        _usdaService = usdaService ?? resolveService<UsdaFoodDataService>(() => UsdaFoodDataService.instance),
+        _offService = offService ?? resolveService<OpenFoodFactsService>(() => OpenFoodFactsService.instance),
+        _databaseService = databaseService ?? resolveService<IDatabaseService>(() => DatabaseService.instance),
         _clock = clock ?? DateTime.now;
 
   @visibleForTesting

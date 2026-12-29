@@ -10,6 +10,7 @@ import 'package:food_tracker/core/errors/result.dart';
 import 'package:food_tracker/core/interfaces/database_service_interface.dart';
 import 'package:food_tracker/core/interfaces/image_processing_service_interface.dart';
 import 'package:food_tracker/core/database/database_service.dart';
+import 'package:food_tracker/core/di/service_locator.dart';
 import 'package:food_tracker/features/food_entry/services/image_quality_analyzer.dart';
 import 'package:food_tracker/features/food_entry/services/jpeg_header_reader.dart';
 import 'package:food_tracker/features/food_entry/services/meal_image_file_namer.dart';
@@ -36,12 +37,16 @@ class ImageProcessingService implements IImageProcessingService {
   static void resetInstance() => _mockInstance = null;
 
   final IDatabaseService? _dbOverride;
-  IDatabaseService get _db => _dbOverride ?? DatabaseService.instance;
+  final SecureStorageService? _storageOverride;
+  IDatabaseService get _db => _dbOverride ?? resolveService<IDatabaseService>(() => DatabaseService.instance);
+  SecureStorageService get _storage => _storageOverride ?? resolveService<SecureStorageService>(() => SecureStorageService.instance);
 
-  ImageProcessingService._([IDatabaseService? databaseService])
-      : _dbOverride = databaseService;
-  ImageProcessingService({IDatabaseService? databaseService})
-      : _dbOverride = databaseService;
+  ImageProcessingService._([IDatabaseService? databaseService, SecureStorageService? storageService])
+      : _dbOverride = databaseService,
+        _storageOverride = storageService;
+  ImageProcessingService({IDatabaseService? databaseService, SecureStorageService? storageService})
+      : _dbOverride = databaseService,
+        _storageOverride = storageService;
 
   static const int maxDimension = 768;
   static const int highDetailDimension = 1024;
@@ -187,7 +192,7 @@ class ImageProcessingService implements IImageProcessingService {
     final effectiveMealType = mealType ?? MealImageFileNamer.inferMealTypeByTime(effectiveDate);
     final typeCode = MealImageFileNamer.getMealTypeCode(effectiveMealType);
 
-    final storageMode = await SecureStorageService.instance.getStorageMode();
+    final storageMode = await _storage.getStorageMode();
     return await MealImageStorageResolver.writeImageWithAntiCollision(
       imageBytes: imageBytes,
       date: effectiveDate,

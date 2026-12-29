@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:food_tracker/core/di/service_locator.dart';
 import 'package:food_tracker/core/interfaces/database_service_interface.dart';
 import 'package:food_tracker/core/interfaces/image_processing_service_interface.dart';
 import '../biometrics_weight/biometrics_weight.dart';
@@ -27,6 +28,9 @@ class MealController extends ChangeNotifier {
   final IImageProcessingService _imageService;
   final FoodEntryController _foodEntry;
   final BiometricsWeightController _biometrics;
+  final SecureStorageService? _secureStorageOverride;
+  final SettingsProfileController? _settingsOverride;
+  final HomeWidgetService? _homeWidgetOverride;
 
   DailyGoals _dailyGoals = const DailyGoals();
   int _currentStreak = 0;
@@ -37,10 +41,19 @@ class MealController extends ChangeNotifier {
     IImageProcessingService? imageProcessingService,
     FoodEntryController? foodEntryController,
     BiometricsWeightController? biometricsController,
-  })  : _db = databaseService ?? DatabaseService.instance,
-        _imageService = imageProcessingService ?? ImageProcessingService.instance,
-        _foodEntry = foodEntryController ?? FoodEntryController.instance,
-        _biometrics = biometricsController ?? BiometricsWeightController.instance {
+    SecureStorageService? secureStorageService,
+    SettingsProfileController? settingsController,
+    HomeWidgetService? homeWidgetService,
+  })  : _db = databaseService ?? resolveService<IDatabaseService>(() => DatabaseService.instance),
+        _imageService = imageProcessingService ??
+            resolveService<IImageProcessingService>(() => ImageProcessingService.instance),
+        _foodEntry = foodEntryController ??
+            resolveService<FoodEntryController>(() => FoodEntryController.instance),
+        _biometrics = biometricsController ??
+            resolveService<BiometricsWeightController>(() => BiometricsWeightController.instance),
+        _secureStorageOverride = secureStorageService,
+        _settingsOverride = settingsController,
+        _homeWidgetOverride = homeWidgetService {
     _foodEntry.addListener(notifyListeners);
     _biometrics.addListener(notifyListeners);
   }
@@ -100,7 +113,9 @@ class MealController extends ChangeNotifier {
 
   Future<void> refreshGoals() async {
     try {
-      _dailyGoals = await SecureStorageService.instance.getDailyGoals();
+      final storage = _secureStorageOverride ??
+          resolveService<SecureStorageService>(() => SecureStorageService.instance);
+      _dailyGoals = await storage.getDailyGoals();
     } catch (_) {
       _dailyGoals = const DailyGoals();
     }
@@ -159,8 +174,10 @@ class MealController extends ChangeNotifier {
     try {
       final profile = await _db.getUserProfile();
       if (profile != null) {
-        await SettingsController.instance.refreshDailyGoals(profile.dailyGoals);
-        SettingsController.instance.notifyProfileUpdated();
+        final settings = _settingsOverride ??
+            resolveService<SettingsProfileController>(() => SettingsController.instance);
+        await settings.refreshDailyGoals(profile.dailyGoals);
+        settings.notifyProfileUpdated();
       }
     } catch (_) {}
     notifyListeners();
@@ -185,7 +202,9 @@ class MealController extends ChangeNotifier {
       for (final m in todayMeals) {
         cal += m.calories; p += m.protein; c += m.carbs; f += m.fat;
       }
-      await HomeWidgetService.instance.updateFromDailyTotals(
+      final homeWidget = _homeWidgetOverride ??
+          resolveService<HomeWidgetService>(() => HomeWidgetService.instance);
+      await homeWidget.updateFromDailyTotals(
         consumedCalories: cal, targetCalories: _dailyGoals.calories,
         consumedProtein: p, targetProtein: _dailyGoals.protein,
         consumedCarbs: c, targetCarbs: _dailyGoals.carbs,

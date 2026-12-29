@@ -65,8 +65,11 @@ abstract final class DashboardActionsHelper {
     }
   }
 
-  static Future<bool> _ensureApiKeyOrPrompt(BuildContext context) async {
-    final storage = SecureStorageService.instance;
+  static Future<bool> _ensureApiKeyOrPrompt(
+    BuildContext context, {
+    SecureStorageService? storageService,
+  }) async {
+    final storage = storageService ?? resolveService<SecureStorageService>(() => SecureStorageService.instance);
     final activeProvider = await storage.getAiInferenceProvider();
     final apiKey = await storage.getApiKeyForProvider(activeProvider);
     if (!context.mounted) return false;
@@ -77,8 +80,16 @@ abstract final class DashboardActionsHelper {
     return true;
   }
 
-  static Future<void> handleAiPhotoScan(BuildContext context, DashboardController controller, [ImageSource source = ImageSource.camera]) async {
-    if (!await _ensureApiKeyOrPrompt(context)) return;
+  static Future<void> handleAiPhotoScan(
+    BuildContext context,
+    DashboardController controller, [
+    ImageSource source = ImageSource.camera,
+    SecureStorageService? storageService,
+    ImageProcessingService? imageService,
+    DatabaseService? databaseService,
+    AnalysisQueueService? analysisQueueService,
+  ]) async {
+    if (!await _ensureApiKeyOrPrompt(context, storageService: storageService)) return;
     XFile? file;
     try {
       file = await ImagePicker().pickImage(
@@ -89,19 +100,22 @@ abstract final class DashboardActionsHelper {
       );
       if (file == null || !context.mounted) return;
       final mealType = ImageProcessingService.inferMealTypeByTime();
+      final images = imageService ?? resolveService<ImageProcessingService>(() => ImageProcessingService.instance);
+      final db = databaseService ?? resolveService<DatabaseService>(() => DatabaseService.instance);
+      final queue = analysisQueueService ?? resolveService<AnalysisQueueService>(() => AnalysisQueueService.instance);
       Uint8List? fallbackBytes;
       final ({Uint8List bytes, ImageQualityReport? quality}) preflight;
       if (file.path.trim().isNotEmpty && await File(file.path).exists()) {
-        preflight = await ImageProcessingService.instance.compressAndAnalyzeFileAsync(file.path);
+        preflight = await images.compressAndAnalyzeFileAsync(file.path);
       } else {
         fallbackBytes = await file.readAsBytes();
         if (!context.mounted) return;
-        preflight = await ImageProcessingService.instance.compressAndAnalyzeAsync(fallbackBytes);
+        preflight = await images.compressAndAnalyzeAsync(fallbackBytes);
       }
       if (!context.mounted) return;
       final quality = preflight.quality;
       if (quality != null && context.mounted) {
-        final match = await DatabaseService.instance.findSimilarMealByDhash(quality.dHash);
+        final match = await db.findSimilarMealByDhash(quality.dHash);
         if (match != null && context.mounted) {
           final choice = await showDuplicateMealDialog(context, match: match.meal, distance: match.distance);
           if (!context.mounted) return;
@@ -125,7 +139,7 @@ abstract final class DashboardActionsHelper {
       }
       final rawBytes = fallbackBytes ?? (quality != null ? await file.readAsBytes() : preflight.bytes);
       if (!context.mounted) return;
-      await AnalysisQueueService.instance.enqueueMealAnalysis(
+      await queue.enqueueMealAnalysis(
         rawImageBytes: rawBytes,
         precompressedBytes: preflight.bytes,
         imageDhash: quality?.dHash,
@@ -146,11 +160,17 @@ abstract final class DashboardActionsHelper {
     }
   }
 
-  static Future<void> handleMultiAngleScan(BuildContext context, DashboardController controller) async {
-    if (!await _ensureApiKeyOrPrompt(context) || !context.mounted) return;
+  static Future<void> handleMultiAngleScan(
+    BuildContext context,
+    DashboardController controller, {
+    SecureStorageService? storageService,
+    AnalysisQueueService? analysisQueueService,
+  }) async {
+    if (!await _ensureApiKeyOrPrompt(context, storageService: storageService) || !context.mounted) return;
     final frames = await pickMultiAngleMealImages(context: context);
     if (frames == null || frames.isEmpty || !context.mounted) return;
-    await AnalysisQueueService.instance.enqueueMultiAngleMealAnalysis(rawFramesBytes: frames, mealType: ImageProcessingService.inferMealTypeByTime(), date: controller.selectedDate);
+    final queue = analysisQueueService ?? resolveService<AnalysisQueueService>(() => AnalysisQueueService.instance);
+    await queue.enqueueMultiAngleMealAnalysis(rawFramesBytes: frames, mealType: ImageProcessingService.inferMealTypeByTime(), date: controller.selectedDate);
     if (context.mounted) _showSnack(context, AppLocalizations.of(context).analyzingMealBackground, bg: AppColors.primary, seconds: 3);
   }
 

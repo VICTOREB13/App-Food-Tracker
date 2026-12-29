@@ -20,12 +20,12 @@ class PantryInventoryController extends ChangeNotifier {
     IDatabasePort? databasePort,
     IPantryDao? pantryDao,
   }) : _dao = pantryDao ??
-            (databasePort?.pantryDao ??
-                (getIt.isRegistered<IDatabasePort>()
-                    ? getIt<IDatabasePort>().pantryDao
-                    : (getIt.isRegistered<IPantryDao>()
-                        ? getIt<IPantryDao>()
-                        : DatabaseService.instance.pantryDao)));
+            databasePort?.pantryDao ??
+            (getIt.isRegistered<IDatabasePort>()
+                ? getIt<IDatabasePort>().pantryDao
+                : resolveService<IPantryDao>(
+                    () => resolveService<DatabaseService>(() => DatabaseService.instance).pantryDao,
+                  ));
 
   @visibleForTesting
   static void setMockInstance(PantryInventoryController mock) {

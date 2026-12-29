@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:food_tracker/core/database/database_service.dart';
 import 'package:food_tracker/core/di/service_locator.dart';
 import 'package:food_tracker/core/interfaces/daos_interfaces.dart';
+import 'package:food_tracker/core/interfaces/image_processing_service_interface.dart';
 import 'package:food_tracker/core/models/usda_food_item.dart';
 import 'package:food_tracker/core/ports/ai_vision_port.dart';
 import 'package:food_tracker/core/ports/database_port.dart';
@@ -21,6 +22,8 @@ class FoodEntryController extends ChangeNotifier {
   final IAiVisionPort? _aiVision;
   final INutritionCatalogPort? _nutrition;
   final ISecureStoragePort? _secureStorage;
+  final IImageProcessingService? _imageServiceOverride;
+  final HomeWidgetService? _homeWidgetOverride;
   final IMealDao _mealDao;
   final IDishwareDao _dishwareDao;
   final IMealTemplateDao _templateDao;
@@ -33,6 +36,8 @@ class FoodEntryController extends ChangeNotifier {
     IAiVisionPort? aiVisionPort,
     INutritionCatalogPort? nutritionCatalogPort,
     ISecureStoragePort? secureStoragePort,
+    IImageProcessingService? imageProcessingService,
+    HomeWidgetService? homeWidgetService,
     IMealDao? mealDao,
     IDishwareDao? dishwareDao,
     IMealTemplateDao? mealTemplateDao,
@@ -41,19 +46,17 @@ class FoodEntryController extends ChangeNotifier {
         _nutrition = nutritionCatalogPort ??
             (getIt.isRegistered<INutritionCatalogPort>() ? getIt<INutritionCatalogPort>() : null),
         _secureStorage = secureStoragePort,
+        _imageServiceOverride = imageProcessingService,
+        _homeWidgetOverride = homeWidgetService,
         _mealDao = mealDao ??
-            (databasePort?.mealDao ??
-                (getIt.isRegistered<IMealDao>() ? getIt<IMealDao>() : DatabaseService.instance.mealDao)),
+            databasePort?.mealDao ??
+            resolveService<IMealDao>(() => resolveService<DatabaseService>(() => DatabaseService.instance).mealDao),
         _dishwareDao = dishwareDao ??
-            (databasePort?.dishwareDao ??
-                (getIt.isRegistered<IDishwareDao>()
-                    ? getIt<IDishwareDao>()
-                    : DatabaseService.instance.dishwareDao)),
+            databasePort?.dishwareDao ??
+            resolveService<IDishwareDao>(() => resolveService<DatabaseService>(() => DatabaseService.instance).dishwareDao),
         _templateDao = mealTemplateDao ??
-            (databasePort?.mealTemplateDao ??
-                (getIt.isRegistered<IMealTemplateDao>()
-                    ? getIt<IMealTemplateDao>()
-                    : DatabaseService.instance.mealTemplateDao));
+            databasePort?.mealTemplateDao ??
+            resolveService<IMealTemplateDao>(() => resolveService<DatabaseService>(() => DatabaseService.instance).mealTemplateDao);
 
   @visibleForTesting
   static void setMockInstance(FoodEntryController mock) => instance = mock;
@@ -125,8 +128,10 @@ class FoodEntryController extends ChangeNotifier {
   Future<void> updateMeal(Meal meal) async { await _mealDao.updateMeal(meal); await loadMeals(); }
   Future<void> deleteMeal(Meal meal) async {
     await _mealDao.deleteMeal(meal.id);
+    final imageService = _imageServiceOverride ??
+        resolveService<IImageProcessingService>(() => ImageProcessingService.instance);
     for (final path in meal.allImagePaths) {
-      await ImageProcessingService.instance.deleteMealImage(path);
+      await imageService.deleteMealImage(path);
     }
     await loadMeals();
   }
@@ -251,13 +256,15 @@ class FoodEntryController extends ChangeNotifier {
           (getIt.isRegistered<ISecureStoragePort>() ? getIt<ISecureStoragePort>() : null);
       final goals = storagePort != null
           ? await storagePort.getDailyGoals()
-          : await SecureStorageService.instance.getDailyGoals();
+          : await resolveService<SecureStorageService>(() => SecureStorageService.instance).getDailyGoals();
       int streak = 0;
       try {
         final dates = await _mealDao.getDistinctMealDates();
         streak = StreakCalculator.calculateStreakFromDates(dates);
       } catch (_) {}
-      await HomeWidgetService.instance.updateFromDailyTotals(
+      final homeWidget = _homeWidgetOverride ??
+          resolveService<HomeWidgetService>(() => HomeWidgetService.instance);
+      await homeWidget.updateFromDailyTotals(
         consumedCalories: cal, targetCalories: goals.calories,
         consumedProtein: p, targetProtein: goals.protein,
         consumedCarbs: c, targetCarbs: goals.carbs,

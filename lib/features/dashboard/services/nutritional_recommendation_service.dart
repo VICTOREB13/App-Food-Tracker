@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'package:flutter/foundation.dart';
+import 'package:food_tracker/core/di/service_locator.dart';
 import 'package:food_tracker/core/interfaces/database_service_interface.dart';
 import 'package:food_tracker/core/interfaces/diet_advisor_service_interface.dart';
 import 'package:food_tracker/core/interfaces/nutritional_recommendation_service_interface.dart';
@@ -29,9 +30,9 @@ class NutritionalRecommendationService implements INutritionalRecommendationServ
   final SecureStorageService? _storageOverride;
   final IDietAdvisorService? _dietAdvisorOverride;
 
-  IDatabaseService get _db => _dbOverride ?? DatabaseService.instance;
-  SecureStorageService get _storage => _storageOverride ?? SecureStorageService.instance;
-  IDietAdvisorService get _dietAdvisor => _dietAdvisorOverride ?? DietAdvisorService.instance;
+  IDatabaseService get _db => _dbOverride ?? resolveService<IDatabaseService>(() => DatabaseService.instance);
+  SecureStorageService get _storage => _storageOverride ?? resolveService<SecureStorageService>(() => SecureStorageService.instance);
+  IDietAdvisorService get _dietAdvisor => _dietAdvisorOverride ?? resolveService<IDietAdvisorService>(() => DietAdvisorService.instance);
 
   NutritionalRecommendationService({
     IDatabaseService? databaseService,

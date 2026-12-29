@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+import 'package:food_tracker/core/adapters/encrypted_storage_adapter.dart';
 import 'package:food_tracker/core/di/service_locator.dart';
 import 'package:food_tracker/core/interfaces/daos_interfaces.dart';
 import 'package:food_tracker/core/ports/database_port.dart';
+import 'package:food_tracker/core/ports/secure_storage_port.dart';
 import 'package:food_tracker/core/database/database_service.dart';
 import 'package:food_tracker/features/biometrics_weight/services/metabolic_calculator.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
@@ -16,6 +18,7 @@ class BiometricsWeightController extends ChangeNotifier {
 
   final IWeightLogDao _weightDao;
   final IUserProfileDao? _profileDao;
+  final ISecureStoragePort? _secureStorageOverride;
   BiometricsWeightState _state = BiometricsWeightState.initial;
   int _loadRequestId = 0;
 
@@ -23,20 +26,18 @@ class BiometricsWeightController extends ChangeNotifier {
     IDatabasePort? databasePort,
     IWeightLogDao? weightLogDao,
     IUserProfileDao? userProfileDao,
+    ISecureStoragePort? secureStoragePort,
   })  : _weightDao = weightLogDao ??
-            (databasePort?.weightLogDao ??
-                (getIt.isRegistered<IDatabasePort>()
-                    ? getIt<IDatabasePort>().weightLogDao
-                    : (getIt.isRegistered<IWeightLogDao>()
-                        ? getIt<IWeightLogDao>()
-                        : DatabaseService.instance.weightLogDao))),
+            databasePort?.weightLogDao ??
+            (getIt.isRegistered<IDatabasePort>()
+                ? getIt<IDatabasePort>().weightLogDao
+                : resolveService<IWeightLogDao>(() => resolveService<DatabaseService>(() => DatabaseService.instance).weightLogDao)),
         _profileDao = userProfileDao ??
-            (databasePort?.userProfileDao ??
-                (getIt.isRegistered<IDatabasePort>()
-                    ? getIt<IDatabasePort>().userProfileDao
-                    : (getIt.isRegistered<IUserProfileDao>()
-                        ? getIt<IUserProfileDao>()
-                        : DatabaseService.instance.userProfileDao)));
+            databasePort?.userProfileDao ??
+            (getIt.isRegistered<IDatabasePort>()
+                ? getIt<IDatabasePort>().userProfileDao
+                : resolveService<IUserProfileDao>(() => resolveService<DatabaseService>(() => DatabaseService.instance).userProfileDao)),
+        _secureStorageOverride = secureStoragePort;
 
   @visibleForTesting
   static void setMockInstance(BiometricsWeightController mock) {
@@ -240,8 +241,14 @@ class BiometricsWeightController extends ChangeNotifier {
 
       await profileDao.saveUserProfile(finalProfile);
       try {
-        await SecureStorageService.instance.setMasterPrompt(newPrompt);
-        await SecureStorageService.instance.setDailyGoals(finalProfile.dailyGoals);
+        final storage = _secureStorageOverride ??
+            resolveService<ISecureStoragePort>(
+              () => EncryptedStorageAdapter(
+                service: resolveService<SecureStorageService>(() => SecureStorageService.instance),
+              ),
+            );
+        await storage.setMasterPrompt(newPrompt);
+        await storage.setDailyGoals(finalProfile.dailyGoals);
       } catch (_) {}
     } catch (e) {
       debugPrint('BiometricsWeightController: _syncWeightToProfile error: $e');

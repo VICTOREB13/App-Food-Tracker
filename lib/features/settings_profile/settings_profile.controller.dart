@@ -28,6 +28,8 @@ class SettingsProfileController extends ChangeNotifier with AiProviderSettingsMi
   GeminiModelService _geminiModelService;
   final OpenAiCompatibleModelService _openAiModelService;
   final ThemeManager _themeManager;
+  final HomeWidgetService? _homeWidgetOverride;
+  final BackupService? _backupOverride;
   SettingsProfileState _state = SettingsProfileState.initial;
   int _requestSeq = 0;
   int _modelsRequestSeq = 0;
@@ -39,12 +41,20 @@ class SettingsProfileController extends ChangeNotifier with AiProviderSettingsMi
     GeminiModelService? geminiModelService,
     OpenAiCompatibleModelService? openAiModelService,
     ThemeManager? themeManager,
-  })  : _secureStorage = secureStoragePort ?? (getIt.isRegistered<ISecureStoragePort>() ? getIt<ISecureStoragePort>() : EncryptedStorageAdapter(service: SecureStorageService.instance)),
+    HomeWidgetService? homeWidgetService,
+    BackupService? backupService,
+  })  : _secureStorage = secureStoragePort ?? resolveService<ISecureStoragePort>(() => EncryptedStorageAdapter(service: resolveService<SecureStorageService>(() => SecureStorageService.instance))),
         _dbPort = databasePort ?? (getIt.isRegistered<IDatabasePort>() ? getIt<IDatabasePort>() : null),
-        _userProfileDao = userProfileDao ?? (databasePort?.userProfileDao ?? (getIt.isRegistered<IUserProfileDao>() ? getIt<IUserProfileDao>() : DatabaseService.instance.userProfileDao)),
-        _geminiModelService = geminiModelService ?? GeminiModelService.instance,
-        _openAiModelService = openAiModelService ?? OpenAiCompatibleModelService.instance,
-        _themeManager = themeManager ?? ThemeManager.instance;
+        _userProfileDao = userProfileDao ?? (databasePort?.userProfileDao ?? resolveService<IUserProfileDao>(() => resolveService<DatabaseService>(() => DatabaseService.instance).userProfileDao)),
+        _geminiModelService = geminiModelService ?? resolveService<GeminiModelService>(() => GeminiModelService.instance),
+        _openAiModelService = openAiModelService ?? resolveService<OpenAiCompatibleModelService>(() => OpenAiCompatibleModelService.instance),
+        _themeManager = themeManager ?? resolveService<ThemeManager>(() => ThemeManager.instance),
+        _homeWidgetOverride = homeWidgetService,
+        _backupOverride = backupService;
+
+  HomeWidgetService get _homeWidget => _homeWidgetOverride ?? resolveService<HomeWidgetService>(() => HomeWidgetService.instance);
+  BackupService get _backup => _backupOverride ?? resolveService<BackupService>(() => BackupService.instance);
+  Future<Map<String, dynamic>> _dbStats() => _dbPort?.getDatabaseStats() ?? resolveService<DatabaseService>(() => DatabaseService.instance).getDatabaseStats();
 
   @visibleForTesting static void setMockInstance(SettingsProfileController mock) => instance = mock;
   @visibleForTesting static void resetInstance() => instance = SettingsProfileController();
@@ -91,7 +101,7 @@ class SettingsProfileController extends ChangeNotifier with AiProviderSettingsMi
         debugPrint('SettingsProfileController: failed to load profile in init: $e');
         userProf = null;
       }
-      final stats = await (_dbPort?.getDatabaseStats() ?? DatabaseService.instance.getDatabaseStats());
+      final stats = await _dbStats();
       if (seq != _requestSeq) return;
       _state = _state.copyWith(
         storageMode: mode, geminiApiKey: gemKey, selectedGeminiModel: model,
@@ -148,7 +158,7 @@ class SettingsProfileController extends ChangeNotifier with AiProviderSettingsMi
       final code = prefs.getString('app_locale_code');
       final loc = (code != null && code.isNotEmpty) ? Locale(code) : null;
       _state = _state.copyWith(locale: loc);
-      await HomeWidgetService.instance.syncAllWidgetsWithLocale(loc ?? const Locale('es'));
+      await _homeWidget.syncAllWidgetsWithLocale(loc ?? const Locale('es'));
     } catch (_) {}
   }
 
@@ -158,7 +168,7 @@ class SettingsProfileController extends ChangeNotifier with AiProviderSettingsMi
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('app_locale_code', locale.languageCode);
-      await HomeWidgetService.instance.syncAllWidgetsWithLocale(locale);
+      await _homeWidget.syncAllWidgetsWithLocale(locale);
     } catch (_) {}
   }
 
@@ -263,19 +273,19 @@ class SettingsProfileController extends ChangeNotifier with AiProviderSettingsMi
   Future<void> setThemeMode(ThemeMode mode) async { _state = _state.copyWith(themeMode: mode); notifyListeners(); await _themeManager.setThemeMode(mode); }
   Future<void> toggleTheme() async { await _themeManager.toggleTheme(); _state = _state.copyWith(themeMode: _themeManager.themeMode); notifyListeners(); }
 
-  Future<void> optimizeDatabase() => _runWithDbSync(() => _dbPort != null ? _dbPort.executeVacuum() : DatabaseService.instance.executeVacuum());
-  Future<String> exportBackup() async => BackupService.instance.exportToJsonString();
-  Future<File> exportBackupToFile({String? customDirectoryPath}) => BackupService.instance.exportToJsonFile(customDirectoryPath: customDirectoryPath);
-  Future<List<File>> listBackups({String? customDirectoryPath}) async => BackupService.instance.listAvailableBackups(customDirectoryPath: customDirectoryPath);
-  Future<Map<String, int>> importBackup(String jsonContent) => _runWithDbSync(() => BackupService.instance.importFromJsonString(jsonContent));
-  Future<Map<String, int>> importBackupFromFile(File file) => _runWithDbSync(() => BackupService.instance.importFromFile(file));
+  Future<void> optimizeDatabase() => _runWithDbSync(() => _dbPort != null ? _dbPort.executeVacuum() : resolveService<DatabaseService>(() => DatabaseService.instance).executeVacuum());
+  Future<String> exportBackup() async => _backup.exportToJsonString();
+  Future<File> exportBackupToFile({String? customDirectoryPath}) => _backup.exportToJsonFile(customDirectoryPath: customDirectoryPath);
+  Future<List<File>> listBackups({String? customDirectoryPath}) async => _backup.listAvailableBackups(customDirectoryPath: customDirectoryPath);
+  Future<Map<String, int>> importBackup(String jsonContent) => _runWithDbSync(() => _backup.importFromJsonString(jsonContent));
+  Future<Map<String, int>> importBackupFromFile(File file) => _runWithDbSync(() => _backup.importFromFile(file));
 
   Future<T> _runWithDbSync<T>(Future<T> Function() action) async {
     _state = _state.copyWith(isLoading: true);
     notifyListeners();
     try {
       final res = await action();
-      _state = _state.copyWith(dbStats: await (_dbPort?.getDatabaseStats() ?? DatabaseService.instance.getDatabaseStats()));
+      _state = _state.copyWith(dbStats: await _dbStats());
       return res;
     } finally {
       _state = _state.copyWith(isLoading: false);

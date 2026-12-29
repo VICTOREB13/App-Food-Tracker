@@ -1,3 +1,4 @@
+import 'package:food_tracker/core/di/service_locator.dart';
 import 'package:food_tracker/core/interfaces/vision_model_provider_interface.dart';
 import 'package:food_tracker/core/models/ai_inference_provider.dart';
 import 'package:food_tracker/core/services/ai/ai_vision_provider_factory.dart';
@@ -30,8 +31,12 @@ class ResolvedAnalysisConfig {
 
 /// Helper resolving BYOK provider configuration and vision service instances for the analysis queue.
 class AnalysisProviderHelper {
-  static Future<ResolvedAnalysisConfig> resolve({SecureStorageService? storage}) async {
-    final secure = storage ?? SecureStorageService.instance;
+  static Future<ResolvedAnalysisConfig> resolve({
+    SecureStorageService? storage,
+    SettingsProfileController? settingsController,
+  }) async {
+    final secure = storage ?? resolveService<SecureStorageService>(() => SecureStorageService.instance);
+    final settings = settingsController ?? resolveService<SettingsProfileController>(() => SettingsProfileController.instance);
     final provider = await secure.getAiInferenceProvider();
     final apiKey = await secure.getApiKeyForProvider(provider);
     if (apiKey == null || apiKey.trim().isEmpty) {
@@ -50,12 +55,13 @@ class AnalysisProviderHelper {
       masterPrompt: await secure.getMasterPrompt(),
       thinkingLevel: await secure.getThinkingLevel(),
       maxOutputTokens: await secure.getMaxOutputTokens(),
-      language: SettingsProfileController.instance.currentLocale?.languageCode ?? 'es',
+      language: settings.currentLocale?.languageCode ?? 'es',
     );
   }
 
   static IVisionModelProvider buildProvider({
     required ResolvedAnalysisConfig config,
+    AiVisionProviderFactory? providerFactory,
     IVisionModelProvider Function({
       required String apiKey,
       required String modelName,
@@ -69,7 +75,9 @@ class AnalysisProviderHelper {
         masterPrompt: config.masterPrompt,
       );
     }
-    return AiVisionProviderFactory.instance.createProvider(
+    final factory = providerFactory ??
+        resolveService<AiVisionProviderFactory>(() => AiVisionProviderFactory.instance);
+    return factory.createProvider(
       provider: config.provider,
       apiKey: config.apiKey,
       modelName: config.effectiveModel,

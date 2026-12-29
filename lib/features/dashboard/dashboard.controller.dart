@@ -5,6 +5,7 @@ import 'package:food_tracker/core/adapters/home_widget_sync_adapter.dart';
 import 'package:food_tracker/core/database/database_service.dart';
 import 'package:food_tracker/core/di/service_locator.dart';
 import 'package:food_tracker/core/interfaces/database_service_interface.dart';
+import 'package:food_tracker/core/interfaces/image_processing_service_interface.dart';
 import 'package:food_tracker/core/models/daily_goals.dart';
 import 'package:food_tracker/core/ports/app_widget_sync_port.dart';
 import 'package:food_tracker/core/ports/database_port.dart';
@@ -34,6 +35,7 @@ class DashboardController extends ChangeNotifier {
   final IDatabasePort? _dbPort;
   final ISecureStoragePort _secureStorage;
   final IAppWidgetSyncPort _widgetSync;
+  final IImageProcessingService? _imageServiceOverride;
   final BiometricsWeightController _biometrics;
   final FastingTrackerController _fasting;
 
@@ -46,22 +48,23 @@ class DashboardController extends ChangeNotifier {
     IDatabasePort? databasePort,
     ISecureStoragePort? secureStoragePort,
     IAppWidgetSyncPort? appWidgetSyncPort,
+    IImageProcessingService? imageProcessingService,
     BiometricsWeightController? biometricsController,
     FastingTrackerController? fastingController,
     DateTime? initialDate,
-  })  : _db = databaseService ?? DatabaseService.instance,
-        _dbPort = databasePort ??
-            (getIt.isRegistered<IDatabasePort>() ? getIt<IDatabasePort>() : null),
+  })  : _db = databaseService ?? resolveService<IDatabaseService>(() => DatabaseService.instance),
+        _dbPort = databasePort ?? (getIt.isRegistered<IDatabasePort>() ? getIt<IDatabasePort>() : null),
         _secureStorage = secureStoragePort ??
-            (getIt.isRegistered<ISecureStoragePort>()
-                ? getIt<ISecureStoragePort>()
-                : EncryptedStorageAdapter(service: SecureStorageService.instance)),
+            resolveService<ISecureStoragePort>(
+              () => EncryptedStorageAdapter(service: resolveService<SecureStorageService>(() => SecureStorageService.instance)),
+            ),
         _widgetSync = appWidgetSyncPort ??
-            (getIt.isRegistered<IAppWidgetSyncPort>()
-                ? getIt<IAppWidgetSyncPort>()
-                : HomeWidgetSyncAdapter(service: HomeWidgetService.instance)),
-        _biometrics = biometricsController ?? BiometricsWeightController.instance,
-        _fasting = fastingController ?? FastingTrackerController.instance,
+            resolveService<IAppWidgetSyncPort>(
+              () => HomeWidgetSyncAdapter(service: resolveService<HomeWidgetService>(() => HomeWidgetService.instance)),
+            ),
+        _imageServiceOverride = imageProcessingService,
+        _biometrics = biometricsController ?? resolveService<BiometricsWeightController>(() => BiometricsWeightController.instance),
+        _fasting = fastingController ?? resolveService<FastingTrackerController>(() => FastingTrackerController.instance),
         _state = initialDate != null
             ? DashboardState(selectedDate: initialDate)
             : DashboardState.initial;
@@ -216,8 +219,10 @@ class DashboardController extends ChangeNotifier {
 
   Future<void> deleteMeal(Meal meal) async {
     await _db.deleteMeal(meal.id);
+    final imageService = _imageServiceOverride ??
+        resolveService<IImageProcessingService>(() => ImageProcessingService.instance);
     for (final path in meal.allImagePaths) {
-      await ImageProcessingService.instance.deleteMealImage(path);
+      await imageService.deleteMealImage(path);
     }
     await loadMeals();
   }
