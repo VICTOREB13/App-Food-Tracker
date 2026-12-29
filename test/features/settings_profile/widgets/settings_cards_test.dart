@@ -69,6 +69,9 @@ class _UpdateCardFakeService implements IAppUpdateService {
   bool isUpdateAvailable(String currentVersion, String latestTag) => updateAvailable;
 
   @override
+  Future<List<String>> getSupportedAbis() async => const [];
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 

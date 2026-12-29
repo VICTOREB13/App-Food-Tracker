@@ -39,12 +39,17 @@ class _FakeUpdateService implements IAppUpdateService {
       latestTag.contains('1.7.0');
 
   @override
+  Future<List<String>> getSupportedAbis() async => const [];
+
+  @override
   Future<File> downloadApk({
     required String downloadUrl,
     required String versionTag,
     UpdateDownloadProgressCallback? onProgress,
     http.Client? client,
     Directory? destinationDirectory,
+    String? expectedSha256,
+    String? assetKey,
   }) => throw UnimplementedError();
 }
 

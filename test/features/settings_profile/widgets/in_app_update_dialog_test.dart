@@ -10,7 +10,13 @@ import 'package:http/http.dart' as http;
 
 class _MockUpdateService implements IAppUpdateService {
   bool downloadCalled = false;
+  String? lastDownloadUrl;
+  String? lastExpectedSha256;
+  String? lastAssetKey;
+  List<String> supportedAbis;
   UpdateDownloadProgressCallback? capturedProgress;
+
+  _MockUpdateService({this.supportedAbis = const []});
 
   @override
   Future<GitHubReleaseModel?> checkLatestRelease() async => null;
@@ -25,14 +31,22 @@ class _MockUpdateService implements IAppUpdateService {
   bool isUpdateAvailable(String currentVersion, String latestTag) => true;
 
   @override
+  Future<List<String>> getSupportedAbis() async => supportedAbis;
+
+  @override
   Future<File> downloadApk({
     required String downloadUrl,
     required String versionTag,
     UpdateDownloadProgressCallback? onProgress,
     http.Client? client,
     Directory? destinationDirectory,
+    String? expectedSha256,
+    String? assetKey,
   }) async {
     downloadCalled = true;
+    lastDownloadUrl = downloadUrl;
+    lastExpectedSha256 = expectedSha256;
+    lastAssetKey = assetKey;
     capturedProgress = onProgress;
     onProgress?.call(0.5, 20971520, 41943040);
     return File('/tmp/test_update.apk');
@@ -55,12 +69,17 @@ class _SlowMockUpdateService implements IAppUpdateService {
   bool isUpdateAvailable(String currentVersion, String latestTag) => true;
 
   @override
+  Future<List<String>> getSupportedAbis() async => const [];
+
+  @override
   Future<File> downloadApk({
     required String downloadUrl,
     required String versionTag,
     UpdateDownloadProgressCallback? onProgress,
     http.Client? client,
     Directory? destinationDirectory,
+    String? expectedSha256,
+    String? assetKey,
   }) {
     onProgress?.call(0.2, 1000, 5000);
     return completer.future;
@@ -84,12 +103,17 @@ class _FailingMockUpdateService implements IAppUpdateService {
   bool isUpdateAvailable(String currentVersion, String latestTag) => true;
 
   @override
+  Future<List<String>> getSupportedAbis() async => const [];
+
+  @override
   Future<File> downloadApk({
     required String downloadUrl,
     required String versionTag,
     UpdateDownloadProgressCallback? onProgress,
     http.Client? client,
     Directory? destinationDirectory,
+    String? expectedSha256,
+    String? assetKey,
   }) async => throw errorToThrow;
 }
 
@@ -262,6 +286,79 @@ void main() {
       expect(find.text('Fallo al descargar el archivo APK (HTTP 403)'), findsOneWidget);
       expect(find.textContaining('AWSAccessKeyId'), findsNothing);
       expect(find.textContaining('objects.githubusercontent.com'), findsNothing);
+    });
+
+    testWidgets('displays selected ABI badge, passes sha256/assetKey, and renders cleanly at 360dp', (tester) async {
+      tester.view.physicalSize = const Size(360, 740);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final armSha = 'a' * 64;
+      final splitRelease = GitHubReleaseModel.fromJson({
+        'tag_name': 'v1.10.2',
+        'name': 'v1.10.2',
+        'body': '',
+        'html_url': 'https://github.com/owner/repo/releases/tag/v1.10.2',
+        'published_at': '2026-12-29T00:00:00Z',
+        'assets': [
+          {'name': 'Victor-Engineer-Food-Tracker-Android-arm64-v8a.apk', 'browser_download_url': 'https://example.com/arm64.apk', 'size': 31457280, 'digest': 'sha256:$armSha'},
+          {'name': 'Victor-Engineer-Food-Tracker-Android.apk', 'browser_download_url': 'https://example.com/universal.apk', 'size': 83886080, 'digest': 'sha256:${'b' * 64}'},
+        ],
+      });
+      final mockUpdate = _MockUpdateService(supportedAbis: const ['arm64-v8a', 'armeabi-v7a']);
+      final mockInstaller = _MockInstallerService();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: InAppUpdateDialog(release: splitRelease, updateService: mockUpdate, installerService: mockInstaller),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const Key('update_abi_badge')), findsOneWidget);
+      expect(find.text('arm64-v8a'), findsOneWidget);
+      expect(find.textContaining('30.0 MB'), findsOneWidget);
+      expect(find.text('Sin notas en esta versión.'), findsOneWidget);
+      expect(find.text('v1.10.2'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('start_in_app_update_button')));
+      await tester.pumpAndSettle();
+
+      expect(mockUpdate.lastDownloadUrl, equals('https://example.com/arm64.apk'));
+      expect(mockUpdate.lastAssetKey, equals('arm64-v8a'));
+      expect(mockUpdate.lastExpectedSha256, equals(armSha));
+    });
+
+    testWidgets('showInAppUpdateDialog is barrierDismissible when idle', (tester) async {
+      final mockUpdate = _MockUpdateService();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (ctx) => ElevatedButton(
+                onPressed: () => showInAppUpdateDialog(
+                  ctx,
+                  release: testRelease,
+                  updateService: mockUpdate,
+                  installerService: _MockInstallerService(),
+                ),
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      expect(find.byType(InAppUpdateDialog), findsOneWidget);
+
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+      expect(find.byType(InAppUpdateDialog), findsNothing);
     });
   });
 }

@@ -132,6 +132,9 @@ open class MainActivity: FlutterActivity() {
                             result.success(true)
                         }
                     }
+                    "getSupportedAbis" -> {
+                        result.success(Build.SUPPORTED_ABIS.toList())
+                    }
                     "openInstallPermissionSettings" -> {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                             try {

@@ -400,20 +400,28 @@ jobs:
         id: app_version
         run: |
           VERSION=$(grep '^version:' pubspec.yaml | sed 's/version: //' | cut -d '+' -f 1 | tr -d ' ')
+          BUILD_NUMBER=$((10000 + GITHUB_RUN_NUMBER))
           echo "VERSION=$VERSION" >> $GITHUB_OUTPUT
-          echo "Versión detectada para APK: $VERSION"
+          echo "BUILD_NUMBER=$BUILD_NUMBER" >> $GITHUB_OUTPUT
+          echo "Versión detectada para APK: $VERSION (build $BUILD_NUMBER)"
 
       - name: Compilar APK Universal (Fat APK)
-        run: flutter build apk --release --build-name=${{ steps.app_version.outputs.VERSION }} --build-number=${{ github.run_number }} --dart-define=APP_VERSION=${{ steps.app_version.outputs.VERSION }}
+        run: flutter build apk --release --build-name=${{ steps.app_version.outputs.VERSION }} --build-number=${{ steps.app_version.outputs.BUILD_NUMBER }} --dart-define=APP_VERSION=${{ steps.app_version.outputs.VERSION }}
 
       - name: Compilar APKs por Arquitectura (--split-per-abi)
-        run: flutter build apk --release --split-per-abi --build-name=${{ steps.app_version.outputs.VERSION }} --build-number=${{ github.run_number }} --dart-define=APP_VERSION=${{ steps.app_version.outputs.VERSION }}
+        run: flutter build apk --release --split-per-abi --build-name=${{ steps.app_version.outputs.VERSION }} --build-number=${{ steps.app_version.outputs.BUILD_NUMBER }} --dart-define=APP_VERSION=${{ steps.app_version.outputs.VERSION }}
 
-      - name: Verificar Firma Criptográfica de los APKs Compilados
+      - name: Verificar Firma y versionCode de los APKs Compilados
+        env:
+          EXPECTED_VERSION_CODE: ${{ steps.app_version.outputs.BUILD_NUMBER }}
         run: |
           BUILD_TOOLS_DIR=$(find /usr/local/lib/android/sdk/build-tools -maxdepth 1 -mindepth 1 2>/dev/null | sort -V | tail -n 1)
           if [ -z "$BUILD_TOOLS_DIR" ] && [ -n "$ANDROID_SDK_ROOT" ]; then
             BUILD_TOOLS_DIR=$(find "$ANDROID_SDK_ROOT/build-tools" -maxdepth 1 -mindepth 1 2>/dev/null | sort -V | tail -n 1)
+          fi
+          if [ ! -f "$BUILD_TOOLS_DIR/aapt2" ]; then
+            echo "❌ ERROR: aapt2 no encontrado en $BUILD_TOOLS_DIR"
+            exit 1
           fi
           APKS="app-release.apk app-arm64-v8a-release.apk app-armeabi-v7a-release.apk app-x86_64-release.apk"
           for apk in $APKS; do
@@ -424,6 +432,12 @@ jobs:
               "$BUILD_TOOLS_DIR/apksigner" verify --print-certs "$full"
             else
               ls -lh "$full"
+            fi
+            ACTUAL_VERSION_CODE=$("$BUILD_TOOLS_DIR/aapt2" dump badging "$full" | sed -n "s/.*versionCode='\([^']*\)'.*/\1/p" | head -n 1)
+            echo "📦 $apk -> versionCode='$ACTUAL_VERSION_CODE' (esperado '$EXPECTED_VERSION_CODE')"
+            if [ "$ACTUAL_VERSION_CODE" != "$EXPECTED_VERSION_CODE" ]; then
+              echo "❌ ERROR: versionCode mismatch en $apk: obtuvo '$ACTUAL_VERSION_CODE', esperaba '$EXPECTED_VERSION_CODE'"
+              exit 1
             fi
           done
 
