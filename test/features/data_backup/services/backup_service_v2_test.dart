@@ -39,7 +39,7 @@ void main() {
       await DatabaseService.instance.closeForTesting();
     });
 
-    test('exportToJsonString genera JSON v3 completo con las 8 tablas SQLite', () async {
+    test('exportToJsonString genera JSON v4 completo con las 9 tablas de negocio', () async {
       final dbService = DatabaseService.instance;
 
       await dbService.insertMeal(Meal(id: 'm1', name: 'Almuerzo 1', calories: 500));
@@ -65,8 +65,8 @@ void main() {
       final decoded = json.decode(jsonString) as Map<String, dynamic>;
 
       expect(decoded['app'], equals('Victor Engineer Food Tracker'));
-      expect(decoded['version'], equals('3.0.0'));
-      expect(decoded['schema_version'], equals(3));
+      expect(decoded['version'], equals('4.0.0'));
+      expect(decoded['schema_version'], equals(4));
       expect(decoded['meals_count'], equals(1));
       expect(decoded['meal_images_count'], equals(0));
       expect(decoded['pantry_count'], equals(1));
@@ -75,6 +75,7 @@ void main() {
       expect(decoded['fasting_logs_count'], equals(0));
       expect(decoded['calibrated_dishware_count'], equals(0));
       expect(decoded['meal_templates_count'], equals(0));
+      expect(decoded['food_correction_memory_count'], equals(0));
 
       expect((decoded['meals'] as List).length, equals(1));
       expect(decoded['meal_images'], isEmpty);
@@ -85,6 +86,9 @@ void main() {
       expect(decoded['fasting_logs'], isEmpty);
       expect(decoded['calibrated_dishware'], isEmpty);
       expect(decoded['meal_templates'], isEmpty);
+      expect(decoded['food_correction_memory'], isEmpty);
+      expect(decoded.containsKey('ai_cache'), isFalse);
+      expect(decoded.containsKey('barcode_cache'), isFalse);
     });
 
     test('importFromJsonString restaura fielmente todas las entidades v2 en SQLite', () async {
@@ -268,6 +272,7 @@ void main() {
       expect(metadata['fasting_logs_count'], equals(0));
       expect(metadata['calibrated_dishware_count'], equals(0));
       expect(metadata['meal_templates_count'], equals(0));
+      expect(metadata['food_correction_memory_count'], equals(0));
       expect(metadata['filename'], contains('food_tracker_backup_'));
     });
 

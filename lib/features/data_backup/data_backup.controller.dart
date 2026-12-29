@@ -73,7 +73,7 @@ class DataBackupController extends ChangeNotifier {
     return backupDir;
   }
 
-  /// Exports full schema v3 database snapshot (all 8 tables) to indented JSON.
+  /// Exports full schema v4 database snapshot (9 business tables, no ephemeral caches).
   Future<String> exportToJsonString() async {
     final db = await _db.database;
     final exportData = await BackupSnapshotHelper.buildExportSnapshot(db);
@@ -121,6 +121,7 @@ class DataBackupController extends ChangeNotifier {
       fastingLogsCount: (normalized['fasting_logs'] as List?)?.length ?? 0,
       dishwareCount: (normalized['calibrated_dishware'] as List?)?.length ?? 0,
       templatesCount: (normalized['meal_templates'] as List?)?.length ?? 0,
+      correctionMemoryCount: (normalized['food_correction_memory'] as List?)?.length ?? 0,
     );
 
     _state = _state.copyWith(selectedFile: file, metadata: metadata);

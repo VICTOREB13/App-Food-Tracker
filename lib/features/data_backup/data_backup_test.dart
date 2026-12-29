@@ -116,6 +116,7 @@ void main() {
         'fasting_logs_count': 2,
         'calibrated_dishware_count': 3,
         'meal_templates_count': 6,
+        'food_correction_memory_count': 5,
       };
 
       final meta = BackupMetadata.fromMap(map);
@@ -130,6 +131,7 @@ void main() {
       expect(meta.fastingLogsCount, equals(2));
       expect(meta.dishwareCount, equals(3));
       expect(meta.templatesCount, equals(6));
+      expect(meta.correctionMemoryCount, equals(5));
       expect(meta.fileSizeKb, equals('4.0'));
 
       expect(meta.toMap(), equals(map));
@@ -146,11 +148,13 @@ void main() {
       expect(meta.fastingLogsCount, equals(0));
       expect(meta.dishwareCount, equals(0));
       expect(meta.templatesCount, equals(0));
+      expect(meta.correctionMemoryCount, equals(0));
 
-      final updated = meta.copyWith(exportDate: '2026-12-01T10:00:00Z', mealImagesCount: 2, templatesCount: 1);
+      final updated = meta.copyWith(exportDate: '2026-12-01T10:00:00Z', mealImagesCount: 2, templatesCount: 1, correctionMemoryCount: 7);
       expect(updated.exportDate, equals('2026-12-01T10:00:00Z'));
       expect(updated.mealImagesCount, equals(2));
       expect(updated.templatesCount, equals(1));
+      expect(updated.correctionMemoryCount, equals(7));
       expect(updated, isNot(equals(meta)));
       final cleared = updated.copyWith(exportDate: null);
       expect(cleared.exportDate, isNull);

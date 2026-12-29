@@ -1,7 +1,8 @@
 import 'dart:convert';
 import 'dart:isolate';
+import 'backup_correction_memory_helper.dart';
 
-/// Adaptive normalizer supporting v1, v2, and v3 backups with translation of
+/// Adaptive normalizer supporting v1, v2, v3, and v4 backups with translation of
 /// Spanish keys, raw array wrapping, resilient truncated JSON repair, and isolate execution.
 class BackupNormalizer {
   /// Decodes and normalizes a backup JSON string into a standardized Map.
@@ -46,12 +47,14 @@ class BackupNormalizer {
     final rawTemplates = rawMap['meal_templates'] ?? rawMap['plantillas'] ?? rawMap['plantillas_comida'] ?? rawMap['mealTemplates'];
     final rawFasting = rawMap['fasting_logs'] ?? rawMap['ayuno'] ?? rawMap['registros_ayuno'] ?? rawMap['fastingLogs'];
     final rawDishware = rawMap['calibrated_dishware'] ?? rawMap['vajilla'] ?? rawMap['platos'] ?? rawMap['calibratedDishware'];
+    final rawCorrectionMemory = rawMap['food_correction_memory'];
     final hasV3Images = rawMealImages is List;
+    final hasV4CorrectionMemory = rawCorrectionMemory is List;
 
     final normalized = <String, dynamic>{
       'app': rawMap['app'] ?? 'Victor Engineer Food Tracker',
-      'version': rawMap['version'] ?? (hasV3Images ? '3.0.0' : '2.0.0'),
-      'schema_version': rawMap['schema_version'] ?? (hasV3Images ? 3 : 2),
+      'version': rawMap['version'] ?? (hasV4CorrectionMemory ? '4.0.0' : (hasV3Images ? '3.0.0' : '2.0.0')),
+      'schema_version': rawMap['schema_version'] ?? (hasV4CorrectionMemory ? 4 : (hasV3Images ? 3 : 2)),
       'export_date': rawMap['export_date'] ?? DateTime.now().toIso8601String(),
       'meals': _mapList(rawMeals, _normalizeMealItem),
       'pantry_items': _mapList(rawPantry, _normalizePantryItem),
@@ -59,11 +62,15 @@ class BackupNormalizer {
       'user_profile': rawProfile is Map ? _normalizeUserProfile(Map<String, dynamic>.from(rawProfile)) : null,
     };
 
-    // Preserve presence vs omission of `meal_images` to distinguish v3 from v1/v2 backups.
+    // Preserve presence vs omission of `meal_images` (v3) and `food_correction_memory` (v4).
+    // Ephemeral caches (`ai_cache`, `barcode_cache`) are intentionally excluded by allowlist.
     if (hasV3Images) normalized['meal_images'] = _mapList(rawMealImages, _normalizeMealImage);
     if (rawTemplates is List) normalized['meal_templates'] = _mapList(rawTemplates, _normalizeMealTemplate);
     if (rawFasting is List) normalized['fasting_logs'] = _mapList(rawFasting, _normalizeFastingLog);
     if (rawDishware is List) normalized['calibrated_dishware'] = _mapList(rawDishware, _normalizeDishware);
+    if (hasV4CorrectionMemory) {
+      normalized['food_correction_memory'] = BackupCorrectionMemoryHelper.normalizeList(rawCorrectionMemory);
+    }
     return normalized;
   }
 
