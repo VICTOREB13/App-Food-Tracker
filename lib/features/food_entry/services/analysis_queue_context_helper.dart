@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:food_tracker/core/database/database_service.dart';
+import 'package:food_tracker/core/di/service_locator.dart';
 import 'package:food_tracker/core/interfaces/decision_gate_service_interface.dart';
 import 'package:food_tracker/features/food_entry/models/food_item.dart';
 import 'package:food_tracker/features/food_entry/services/correction_memory_service.dart';
@@ -17,8 +18,11 @@ class AnalysisQueueContextHelper {
           ? AppLocalizationsEn()
           : AppLocalizationsEs();
 
-  static AppLocalizations currentL10n() =>
-      l10nFor(SettingsProfileController.instance.currentLocale?.languageCode);
+  static AppLocalizations currentL10n({SettingsProfileController? settingsController}) {
+    final settings = settingsController ??
+        resolveService<SettingsProfileController>(() => SettingsProfileController.instance);
+    return l10nFor(settings.currentLocale?.languageCode);
+  }
 
   /// Returns whether a Decision Gate outcome warrants 1024 px high-detail analysis.
   static bool isHighDetailDecision(DecisionGateResult? decision) {
@@ -57,13 +61,18 @@ class AnalysisQueueContextHelper {
   static Future<String?> appendCorrectionContext(
     String? userContext, {
     required String language,
+    DatabaseService? databaseService,
+    CorrectionMemoryService? correctionMemoryService,
   }) async {
     final parts = <String>[];
     if (userContext != null && userContext.trim().isNotEmpty) {
       parts.add(userContext.trim());
     }
+    final db = databaseService ?? resolveService<DatabaseService>(() => DatabaseService.instance);
+    final memory = correctionMemoryService ??
+        resolveService<CorrectionMemoryService>(() => CorrectionMemoryService.instance);
     try {
-      final profile = await DatabaseService.instance.getUserProfile();
+      final profile = await db.getUserProfile();
       if (profile != null && profile.height >= 120 && profile.height <= 230) {
         final h = profile.height.toStringAsFixed(0);
         final palm = (profile.height * 0.047).toStringAsFixed(1);
@@ -75,7 +84,7 @@ class AnalysisQueueContextHelper {
       }
     } catch (_) {}
     try {
-      final corrCtx = await CorrectionMemoryService.instance.buildPromptContext(
+      final corrCtx = await memory.buildPromptContext(
         language: language,
       );
       if (corrCtx.isNotEmpty) parts.add(corrCtx);
@@ -90,17 +99,19 @@ class AnalysisQueueContextHelper {
     required double? dishDepthCm,
     required String? dishShape,
     required String? userContext,
+    DatabaseService? databaseService,
   }) async {
+    final db = databaseService ?? resolveService<DatabaseService>(() => DatabaseService.instance);
     double? diameter = dishwareDiameterCm, depth = dishDepthCm;
     String? shape = dishShape, pantryCtx;
     try {
       if (diameter == null || depth == null || shape == null) {
-        final defDish = await DatabaseService.instance.dishwareDao.getDefaultDishware();
+        final defDish = await db.dishwareDao.getDefaultDishware();
         diameter ??= defDish?.diameterCm;
         depth ??= defDish?.depthCm;
         shape ??= defDish?.shape;
       }
-      pantryCtx = await DatabaseService.instance.getRelevantPantryPromptContext(
+      pantryCtx = await db.getRelevantPantryPromptContext(
         contextHint: userContext,
       );
     } catch (_) {}
@@ -113,10 +124,13 @@ class AnalysisQueueContextHelper {
     required Uint8List currentBytes,
     required Uint8List? originalRawBytes,
     required DecisionGateResult? decision,
+    ImageProcessingService? imageService,
   }) async {
     if (originalRawBytes == null || !isHighDetailDecision(decision)) return currentBytes;
+    final images = imageService ??
+        resolveService<ImageProcessingService>(() => ImageProcessingService.instance);
     try {
-      return await ImageProcessingService.instance.compressAndResizeAsync(
+      return await images.compressAndResizeAsync(
         originalRawBytes,
         targetMaxDimension: ImageProcessingService.highDetailDimension,
       );

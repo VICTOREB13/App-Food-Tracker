@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:food_tracker/core/di/service_locator.dart';
 import 'package:food_tracker/core/interfaces/fasting_dao_interface.dart';
+import 'package:food_tracker/core/interfaces/notification_service_interface.dart';
 import 'package:food_tracker/core/ports/database_port.dart';
 import 'package:food_tracker/core/database/database_service.dart';
 import 'package:food_tracker/core/services/platform/home_widget_service.dart';
@@ -15,6 +16,8 @@ class FastingTrackerController extends ChangeNotifier {
   static FastingTrackerController instance = FastingTrackerController();
 
   final IFastingDao _dao;
+  final INotificationService? _notificationOverride;
+  final HomeWidgetService? _homeWidgetOverride;
   FastingState _state = FastingState.initial;
   Timer? _ticker;
   bool _disposed = false;
@@ -24,13 +27,15 @@ class FastingTrackerController extends ChangeNotifier {
   FastingTrackerController({
     IDatabasePort? databasePort,
     IFastingDao? fastingDao,
-  }) : _dao = fastingDao ??
-            (databasePort?.fastingDao ??
-                (getIt.isRegistered<IDatabasePort>()
-                    ? getIt<IDatabasePort>().fastingDao
-                    : (getIt.isRegistered<IFastingDao>()
-                        ? getIt<IFastingDao>()
-                        : DatabaseService.instance.fastingDao)));
+    INotificationService? notificationService,
+    HomeWidgetService? homeWidgetService,
+  })  : _dao = fastingDao ??
+            databasePort?.fastingDao ??
+            (getIt.isRegistered<IDatabasePort>()
+                ? getIt<IDatabasePort>().fastingDao
+                : resolveService<IFastingDao>(() => resolveService<DatabaseService>(() => DatabaseService.instance).fastingDao)),
+        _notificationOverride = notificationService,
+        _homeWidgetOverride = homeWidgetService;
 
   @visibleForTesting
   static void setMockInstance(FastingTrackerController mock) {
@@ -125,7 +130,9 @@ class FastingTrackerController extends ChangeNotifier {
     _syncWidgetFasting();
 
     final scheduledEnd = newLog.startTime.add(targetDuration);
-    await NotificationService.instance.scheduleFastingCompleted(
+    final notifications = _notificationOverride ??
+        resolveService<INotificationService>(() => NotificationService.instance);
+    await notifications.scheduleFastingCompleted(
       scheduledTime: scheduledEnd,
       targetHours: resolvedHours,
     );
@@ -153,7 +160,9 @@ class FastingTrackerController extends ChangeNotifier {
       notifyListeners();
       _syncWidgetFasting();
 
-      await NotificationService.instance.cancelFastingReminder();
+      final notifications = _notificationOverride ??
+          resolveService<INotificationService>(() => NotificationService.instance);
+      await notifications.cancelFastingReminder();
       return updated;
     } finally {
       _stopping = false;
@@ -204,7 +213,9 @@ class FastingTrackerController extends ChangeNotifier {
 
   void _syncWidgetFasting() {
     try {
-      HomeWidgetService.instance.updateFastingData(
+      final homeWidget = _homeWidgetOverride ??
+          resolveService<HomeWidgetService>(() => HomeWidgetService.instance);
+      homeWidget.updateFastingData(
         isActive: isFastingActive,
         timeFormatted: fastingDurationFormatted,
         targetHours: targetHours.round(),

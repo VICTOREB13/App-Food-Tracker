@@ -7,6 +7,7 @@ import 'package:food_tracker/features/food_entry/food_entry.dart';
 import 'package:food_tracker/features/dashboard/dashboard.controller.dart';
 import 'package:food_tracker/core/database/daos/database_schema.dart';
 import 'package:food_tracker/core/database/database_service.dart';
+import 'package:food_tracker/core/di/service_locator.dart';
 import 'package:food_tracker/core/interfaces/vision_model_provider_interface.dart';
 import 'package:food_tracker/core/models/ai_inference_provider.dart';
 import 'package:food_tracker/core/models/analysis_task.dart';
@@ -30,6 +31,13 @@ class AnalysisQueueService extends ChangeNotifier {
 
   @visibleForTesting DecisionGateService? decisionGateOverride;
   @visibleForTesting IVisionModelProvider Function({required String apiKey, required String modelName, String? masterPrompt})? visionFactoryOverride;
+  @visibleForTesting DatabaseService? databaseOverride;
+  @visibleForTesting BackgroundAnalysisService? backgroundOverride;
+  @visibleForTesting NotificationService? notificationOverride;
+
+  DatabaseService get _db => databaseOverride ?? resolveService<DatabaseService>(() => DatabaseService.instance);
+  BackgroundAnalysisService get _bg => backgroundOverride ?? resolveService<BackgroundAnalysisService>(() => BackgroundAnalysisService.instance);
+  NotificationService get _notif => notificationOverride ?? resolveService<NotificationService>(() => NotificationService.instance);
 
   final List<AnalysisTask> _tasks = [];
   final Map<String, CompressedTaskFrames> _compressedCache = {};
@@ -48,15 +56,13 @@ class AnalysisQueueService extends ChangeNotifier {
 
   Future<void> init() async {
     try {
-      final db = await DatabaseService.instance.database;
+      final db = await _db.database;
       await DatabaseSchema.createAnalysisQueueTable(db);
       await db.delete('analysis_queue', where: 'status = ?', whereArgs: ['completed']);
       await AnalysisQueuePersistenceHelper.mergeRecoveredTasks(_tasks);
       notifyListeners();
       if (_tasks.any((t) => t.status == AnalysisStatus.queued)) _triggerWorker();
-    } catch (e) {
-      debugPrint('AnalysisQueueService: Error initializing queue table: $e');
-    }
+    } catch (e) { debugPrint('AnalysisQueueService: Error initializing queue table: $e'); }
   }
 
   Future<AnalysisTask> _enqueue(AnalysisTask task, {Uint8List? precompressedBytes}) async {
@@ -108,7 +114,7 @@ class AnalysisQueueService extends ChangeNotifier {
     _isWorkerRunning = true;
     final initL10n = AnalysisQueueContextHelper.currentL10n();
     _lastFgStage = initL10n.queueQueued;
-    await BackgroundAnalysisService.instance.start(title: initL10n.appTitle, text: initL10n.queueQueued);
+    await _bg.start(title: initL10n.appTitle, text: initL10n.queueQueued);
     try {
       while (true) {
         final pending = _tasks.cast<AnalysisTask?>().lastWhere((t) => t != null && t.status == AnalysisStatus.queued, orElse: () => null);
@@ -116,7 +122,7 @@ class AnalysisQueueService extends ChangeNotifier {
         await _processTask(pending);
       }
     } finally {
-      await BackgroundAnalysisService.instance.stop();
+      await _bg.stop();
       _isWorkerRunning = false; _lastFgStage = null;
       if (_tasks.any((t) => t.status == AnalysisStatus.queued)) _triggerWorker();
     }
@@ -126,12 +132,15 @@ class AnalysisQueueService extends ChangeNotifier {
     task.progress = progress; task.stage = stage; notifyListeners(); await _persistTaskToDb(task);
     if (_isWorkerRunning && stage != _lastFgStage) {
       _lastFgStage = stage;
-      unawaited(BackgroundAnalysisService.instance.update(title: AnalysisQueueContextHelper.currentL10n().appTitle, text: stage));
+      unawaited(_bg.update(title: AnalysisQueueContextHelper.currentL10n().appTitle, text: stage));
     }
   }
 
   Future<void> _refreshControllers() async {
-    try { await DashboardController.instance.loadDashboardData(); await FoodEntryController.instance.loadMeals(); } catch (_) {}
+    try {
+      await resolveService<DashboardController>(() => DashboardController.instance).loadDashboardData();
+      await resolveService<FoodEntryController>(() => FoodEntryController.instance).loadMeals();
+    } catch (_) {}
   }
 
   Future<void> _processTask(AnalysisTask task) async {
@@ -154,11 +163,11 @@ class AnalysisQueueService extends ChangeNotifier {
           : await AnalysisQueueContextHelper.loadExtraFrames(extraImagePaths: task.extraImagePaths, inMemoryExtras: task.extraFrameBytes);
       final extraBytes = extras.bytes;
       if (extras.paths.length != task.extraImagePaths.length) task.extraImagePaths = extras.paths;
-      final isMetered = await BackgroundAnalysisService.instance.isMeteredNetwork();
+      final isMetered = await _bg.isMeteredNetwork();
       final skipGate = isMetered || !config.shouldRunDecisionGate || task.forceAnalyze;
       if (!skipGate && task.decisionResult == null) {
         await _updateProgress(task, 0.40, l10n.queueEvaluatingImage);
-        final gate = await (decisionGateOverride ?? DecisionGateService.instance).evaluatePhoto(photoBytes: bytes, userNotes: task.userContext);
+        final gate = await (decisionGateOverride ?? resolveService<DecisionGateService>(() => DecisionGateService.instance)).evaluatePhoto(photoBytes: bytes, userNotes: task.userContext);
         task.decisionResult = gate;
         if (gate.shouldWarn) {
           task.status = AnalysisStatus.waitingConfirmation;
@@ -185,38 +194,23 @@ class AnalysisQueueService extends ChangeNotifier {
           }
         });
         analysis = extraBytes.isNotEmpty
-            ? await visionProvider.analyzeVideoFramesMeal(
-                frameBytesList: [analysisBytes, ...extraBytes], userNotes: effectiveUserContext,
-                dishwareDiameterCm: plate.diameter, dishDepthCm: plate.depth, dishShape: plate.shape,
-                pantryContext: plate.pantry, precomputedDecision: task.decisionResult,
-                skipDecisionGate: skipGate, thinkingLevel: config.thinkingLevel,
-                maxOutputTokens: config.maxOutputTokens, language: config.language, highDetail: isHighDetail,
-              )
-            : await visionProvider.analyzeMealPhoto(
-                rawImageBytes: analysisBytes, userContext: effectiveUserContext,
-                dishwareDiameterCm: plate.diameter, dishDepthCm: plate.depth, dishShape: plate.shape,
-                pantryContext: plate.pantry, precomputedDecision: task.decisionResult,
-                skipDecisionGate: skipGate, thinkingLevel: config.thinkingLevel,
-                maxOutputTokens: config.maxOutputTokens, language: config.language, highDetail: isHighDetail,
-              );
+            ? await visionProvider.analyzeVideoFramesMeal(frameBytesList: [analysisBytes, ...extraBytes], userNotes: effectiveUserContext, dishwareDiameterCm: plate.diameter, dishDepthCm: plate.depth, dishShape: plate.shape, pantryContext: plate.pantry, precomputedDecision: task.decisionResult, skipDecisionGate: skipGate, thinkingLevel: config.thinkingLevel, maxOutputTokens: config.maxOutputTokens, language: config.language, highDetail: isHighDetail)
+            : await visionProvider.analyzeMealPhoto(rawImageBytes: analysisBytes, userContext: effectiveUserContext, dishwareDiameterCm: plate.diameter, dishDepthCm: plate.depth, dishShape: plate.shape, pantryContext: plate.pantry, precomputedDecision: task.decisionResult, skipDecisionGate: skipGate, thinkingLevel: config.thinkingLevel, maxOutputTokens: config.maxOutputTokens, language: config.language, highDetail: isHighDetail);
       } finally { pacingTimer?.cancel(); }
       task.extraFrameBytes = null;
       await _updateProgress(task, 0.90, l10n.queueSavingResult);
-      final existingMeal = await DatabaseService.instance.getMealByImagePath(task.imagePath);
+      final existingMeal = await _db.getMealByImagePath(task.imagePath);
       final meal = Meal(
-        id: task.resultMeal?.id ?? existingMeal?.id ?? task.id,
-        name: analysis.dishName, mealType: task.mealType, date: task.date,
-        imagePath: task.imagePath, imageDhash: imageDhash ?? existingMeal?.imageDhash,
-        extraImagePaths: extras.paths,
+        id: task.resultMeal?.id ?? existingMeal?.id ?? task.id, name: analysis.dishName, mealType: task.mealType, date: task.date,
+        imagePath: task.imagePath, imageDhash: imageDhash ?? existingMeal?.imageDhash, extraImagePaths: extras.paths,
         calories: analysis.totalCalories, protein: analysis.totalProtein, carbs: analysis.totalCarbs, fat: analysis.totalFat,
-        notes: AnalysisQueueContextHelper.formatIngredientsSummary(analysis.items, l10n),
-        items: analysis.items, aiBreakdownJson: json.encode(analysis.toMap()),
+        notes: AnalysisQueueContextHelper.formatIngredientsSummary(analysis.items, l10n), items: analysis.items, aiBreakdownJson: json.encode(analysis.toMap()),
       ).recalculateFromItems(analysis.items);
-      await DatabaseService.instance.upsertMeal(meal);
+      await _db.upsertMeal(meal);
       task.status = AnalysisStatus.completed; task.isPartial = analysis.isPartial;
       task.resultMeal = meal; task.error = null; task.errorCode = null;
       await _updateProgress(task, 1.0, l10n.queueCompleted);
-      await NotificationService.instance.showMealAnalysisCompleted(mealName: meal.name, calories: meal.calories);
+      await _notif.showMealAnalysisCompleted(mealName: meal.name, calories: meal.calories);
       await _refreshControllers();
     } catch (e) {
       task.rawImageBytes = null; task.extraFrameBytes = null;
@@ -224,7 +218,7 @@ class AnalysisQueueService extends ChangeNotifier {
       task.errorCode = DecisionGateReason.classifyError(e);
       task.error = AiErrorMapper.userFriendlyErrorMessage(e, providerName: activeProvider.displayName, language: l10n.localeName);
       await _updateProgress(task, task.progress, l10n.queueFailed);
-      await NotificationService.instance.showMealAnalysisFailed(error: task.error ?? l10n.queueUnknownError);
+      await _notif.showMealAnalysisFailed(error: task.error ?? l10n.queueUnknownError);
       await _refreshControllers();
     }
   }

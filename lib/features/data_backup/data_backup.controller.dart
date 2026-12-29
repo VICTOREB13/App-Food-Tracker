@@ -25,7 +25,11 @@ class DataBackupController extends ChangeNotifier {
 
   DataBackupController({IDatabasePort? databasePort})
       : _db = databasePort ??
-            (getIt.isRegistered<IDatabasePort>() ? getIt<IDatabasePort>() : SqfliteDatabaseAdapter(databaseService: DatabaseService.instance));
+            resolveService<IDatabasePort>(
+              () => SqfliteDatabaseAdapter(
+                databaseService: resolveService<DatabaseService>(() => DatabaseService.instance),
+              ),
+            );
 
   @visibleForTesting
   static void setMockInstance(DataBackupController mock) => instance = mock;

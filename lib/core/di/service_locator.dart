@@ -1,13 +1,18 @@
 import 'package:get_it/get_it.dart';
 
 import 'package:food_tracker/features/biometrics_weight/biometrics_weight.dart';
+import 'package:food_tracker/features/data_backup/data_backup.controller.dart';
 import 'package:food_tracker/features/fasting_tracker/fasting_tracker.dart';
 import 'package:food_tracker/features/dashboard/dashboard.dart';
 import 'package:food_tracker/features/food_entry/food_entry.dart';
+import 'package:food_tracker/features/pantry_inventory/pantry_inventory.controller.dart';
 import 'package:food_tracker/features/settings_profile/settings_profile.dart';
 import 'package:food_tracker/features/food_entry/services/analysis_queue_service.dart';
 import 'package:food_tracker/features/data_backup/services/backup_service.dart';
 import 'package:food_tracker/features/food_entry/services/barcode_lookup_service.dart';
+import 'package:food_tracker/features/food_entry/services/correction_memory_service.dart';
+import 'package:food_tracker/features/food_entry/services/food_search_coordinator.dart';
+import 'package:food_tracker/features/food_entry/services/quick_log_suggestions_service.dart';
 import 'package:food_tracker/core/database/daos/dishware_dao.dart';
 import 'package:food_tracker/core/database/daos/fasting_dao.dart';
 import 'package:food_tracker/core/database/daos/meal_template_dao.dart';
@@ -42,8 +47,11 @@ import 'package:food_tracker/features/food_entry/services/offline_food_estimator
 import 'package:food_tracker/core/services/nutrition/nutrition_label_scanner_service.dart';
 import 'package:food_tracker/core/services/export/clinical_excel_export_service.dart';
 import 'package:food_tracker/core/services/export/clinical_pdf_export_service.dart';
+import 'package:food_tracker/core/services/export/clinical_share_service.dart';
 import 'package:food_tracker/features/dashboard/services/nutritional_recommendation_service.dart';
+import 'package:food_tracker/core/services/platform/background_analysis_service.dart';
 import 'package:food_tracker/core/services/platform/home_widget_service.dart';
+import 'package:food_tracker/core/services/platform/local_telemetry_service.dart';
 import '../interfaces/app_update_service_interface.dart';
 import '../interfaces/app_installer_service_interface.dart';
 import 'package:food_tracker/core/services/platform/app_update_service.dart';
@@ -63,6 +71,12 @@ import '../adapters/home_widget_sync_adapter.dart';
 
 /// Global Service Locator instance backed by GetIt.
 final GetIt getIt = GetIt.instance;
+
+/// Resolves [T] from [getIt] when registered, falling back to [fallback]
+/// so isolated unit tests that skip `setupServiceLocator()` keep working.
+T resolveService<T extends Object>(T Function() fallback) {
+  return getIt.isRegistered<T>() ? getIt<T>() : fallback();
+}
 
 /// Configures and registers all application dependencies, DAOs, and services.
 void setupServiceLocator({bool isTesting = false}) {
@@ -128,10 +142,16 @@ void setupServiceLocator({bool isTesting = false}) {
     ),
   );
 
-  // Background Workers & System Tasks
+  // Background Workers, Telemetry & System Tasks
   getIt.registerLazySingleton<AnalysisQueueService>(() => AnalysisQueueService.instance);
+  getIt.registerLazySingleton<BackgroundAnalysisService>(() => BackgroundAnalysisService.instance);
+  getIt.registerLazySingleton<CorrectionMemoryService>(() => CorrectionMemoryService.instance);
+  getIt.registerLazySingleton<LocalTelemetryService>(() => LocalTelemetryService.instance);
+  getIt.registerLazySingleton<FoodSearchCoordinator>(() => FoodSearchCoordinator.instance);
+  getIt.registerLazySingleton<QuickLogSuggestionsService>(() => QuickLogSuggestionsService.instance);
   getIt.registerLazySingleton<BackupService>(() => BackupService.instance);
   getIt.registerLazySingleton<HomeWidgetService>(() => HomeWidgetService.instance);
+  getIt.registerLazySingleton<ClinicalShareService>(() => ClinicalShareService.instance);
   getIt.registerLazySingleton<IClinicalExcelExportService>(() => ClinicalExcelExportService.instance);
   getIt.registerLazySingleton<ClinicalExcelExportService>(() => ClinicalExcelExportService.instance);
   getIt.registerLazySingleton<IClinicalPdfExportService>(() => ClinicalPdfExportService.instance);
@@ -154,31 +174,24 @@ void setupServiceLocator({bool isTesting = false}) {
   getIt.registerLazySingleton<FastingTrackerController>(() => FastingTrackerController.instance);
   getIt.registerLazySingleton<BiometricsWeightController>(() => BiometricsWeightController.instance);
   getIt.registerLazySingleton<DashboardController>(() => DashboardController.instance);
+  getIt.registerLazySingleton<PantryInventoryController>(() => PantryInventoryController.instance);
+  getIt.registerLazySingleton<DataBackupController>(() => DataBackupController.instance);
 
   // Hexagonal Architecture Ports & Adapters
-  final databaseAdapter = SqfliteDatabaseAdapter(databaseService: dbService);
-  getIt.registerLazySingleton<IDatabasePort>(() => databaseAdapter);
-  getIt.registerLazySingleton<SqfliteDatabaseAdapter>(() => databaseAdapter);
-
-  final secureStorageAdapter = EncryptedStorageAdapter(service: SecureStorageService.instance);
-  getIt.registerLazySingleton<ISecureStoragePort>(() => secureStorageAdapter);
-  getIt.registerLazySingleton<EncryptedStorageAdapter>(() => secureStorageAdapter);
-
-  final aiVisionAdapter = GeminiAiVisionAdapter(storage: SecureStorageService.instance);
-  getIt.registerLazySingleton<IAiVisionPort>(() => aiVisionAdapter);
-  getIt.registerLazySingleton<GeminiAiVisionAdapter>(() => aiVisionAdapter);
-
-  final nutritionCatalogAdapter = NutritionCatalogAdapter(
-    barcodeLookupService: BarcodeLookupService.instance,
-    usdaService: UsdaFoodDataService.instance,
-    offService: OpenFoodFactsService.instance,
-  );
-  getIt.registerLazySingleton<INutritionCatalogPort>(() => nutritionCatalogAdapter);
-  getIt.registerLazySingleton<NutritionCatalogAdapter>(() => nutritionCatalogAdapter);
-
-  final appWidgetSyncAdapter = HomeWidgetSyncAdapter(service: HomeWidgetService.instance);
-  getIt.registerLazySingleton<IAppWidgetSyncPort>(() => appWidgetSyncAdapter);
-  getIt.registerLazySingleton<HomeWidgetSyncAdapter>(() => appWidgetSyncAdapter);
+  getIt.registerLazySingleton<SqfliteDatabaseAdapter>(() => SqfliteDatabaseAdapter(databaseService: getIt<DatabaseService>()));
+  getIt.registerLazySingleton<IDatabasePort>(() => getIt<SqfliteDatabaseAdapter>());
+  getIt.registerLazySingleton<EncryptedStorageAdapter>(() => EncryptedStorageAdapter(service: getIt<SecureStorageService>()));
+  getIt.registerLazySingleton<ISecureStoragePort>(() => getIt<EncryptedStorageAdapter>());
+  getIt.registerLazySingleton<GeminiAiVisionAdapter>(() => GeminiAiVisionAdapter(storage: getIt<SecureStorageService>()));
+  getIt.registerLazySingleton<IAiVisionPort>(() => getIt<GeminiAiVisionAdapter>());
+  getIt.registerLazySingleton<NutritionCatalogAdapter>(() => NutritionCatalogAdapter(
+        barcodeLookupService: getIt<BarcodeLookupService>(),
+        usdaService: getIt<UsdaFoodDataService>(),
+        offService: getIt<OpenFoodFactsService>(),
+      ));
+  getIt.registerLazySingleton<INutritionCatalogPort>(() => getIt<NutritionCatalogAdapter>());
+  getIt.registerLazySingleton<HomeWidgetSyncAdapter>(() => HomeWidgetSyncAdapter(service: getIt<HomeWidgetService>()));
+  getIt.registerLazySingleton<IAppWidgetSyncPort>(() => getIt<HomeWidgetSyncAdapter>());
 }
 
 /// Resets the service locator, primarily used during test teardown.

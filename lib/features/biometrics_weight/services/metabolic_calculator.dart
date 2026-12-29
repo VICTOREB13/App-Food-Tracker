@@ -1,4 +1,6 @@
 import 'dart:math' as math;
+import 'package:food_tracker/core/di/service_locator.dart';
+import 'package:food_tracker/core/interfaces/database_service_interface.dart';
 import 'package:food_tracker/features/settings_profile/settings_profile.dart';
 import 'package:food_tracker/core/models/macro_distribution.dart';
 import 'package:food_tracker/core/database/database_service.dart';
@@ -210,21 +212,26 @@ class MetabolicCalculator {
 
   /// Saves the profile to SQLite, synchronizes DailyGoals and Master Prompt
   /// into SecureStorage, sets onboarding complete, and refreshes active controllers.
-  static Future<UserProfile> saveAndSynchronizeProfile(UserProfile profile) async {
-    await DatabaseService.instance.saveUserProfile(profile);
-    await SecureStorageService.instance.setDailyGoals(profile.dailyGoals);
+  static Future<UserProfile> saveAndSynchronizeProfile(
+    UserProfile profile, {
+    IDatabaseService? databaseService,
+    SecureStorageService? secureStorageService,
+    SettingsProfileController? settingsController,
+  }) async {
+    final db = databaseService ?? resolveService<IDatabaseService>(() => DatabaseService.instance);
+    final storage = secureStorageService ?? resolveService<SecureStorageService>(() => SecureStorageService.instance);
+    final settings = settingsController ?? resolveService<SettingsProfileController>(() => SettingsProfileController.instance);
+    await db.saveUserProfile(profile);
+    await storage.setDailyGoals(profile.dailyGoals);
 
     if (profile.masterPrompt != null && profile.masterPrompt!.trim().isNotEmpty) {
-      await SecureStorageService.instance.setMasterPrompt(profile.masterPrompt!);
+      await storage.setMasterPrompt(profile.masterPrompt!);
     }
 
-    await SecureStorageService.instance.setCompletedOnboarding(true);
+    await storage.setCompletedOnboarding(true);
 
     try {
-      } catch (_) {}
-
-    try {
-      await SettingsProfileController.instance.refreshDailyGoals(profile.dailyGoals);
+      await settings.refreshDailyGoals(profile.dailyGoals);
     } catch (_) {}
 
     return profile;
@@ -241,12 +248,20 @@ class MetabolicCalculator {
     required String activityLevel,
     required String bodyGoal,
     int estimatedSteps = 8000,
+    IDatabaseService? databaseService,
+    SecureStorageService? secureStorageService,
+    SettingsProfileController? settingsController,
   }) async {
     final profile = calculateProfile(
       id: id, name: name, age: age, gender: gender, height: height,
       weight: weight, activityLevel: activityLevel, bodyGoal: bodyGoal,
       estimatedSteps: estimatedSteps,
     );
-    return await saveAndSynchronizeProfile(profile);
+    return await saveAndSynchronizeProfile(
+      profile,
+      databaseService: databaseService,
+      secureStorageService: secureStorageService,
+      settingsController: settingsController,
+    );
   }
 }

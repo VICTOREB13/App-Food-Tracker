@@ -1,5 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
+import 'package:food_tracker/core/di/service_locator.dart';
+import 'package:food_tracker/core/interfaces/image_processing_service_interface.dart';
 import 'package:food_tracker/features/food_entry/models/meal.dart';
 import 'package:food_tracker/features/food_entry/services/image_processing_service.dart';
 
@@ -17,16 +19,19 @@ abstract final class MealDetailImageHelper {
     required DateTime date,
     required String? imagePath,
     required List<String> extraImagePaths,
+    IImageProcessingService? imageService,
   }) async {
     final bool shouldRename = initialMeal == null || initialMeal.mealType != mealType;
     final renamedPairs = <({String oldPath, String newPath})>[];
     String? effectivePrimary = imagePath;
     final effectiveExtras = <String>[];
+    final images = imageService ??
+        resolveService<IImageProcessingService>(() => ImageProcessingService.instance);
 
     if (shouldRename && effectivePrimary != null && effectivePrimary.trim().isNotEmpty) {
       final oldPath = effectivePrimary;
       try {
-        final newPath = await ImageProcessingService.instance.renameMealImage(
+        final newPath = await images.renameMealImage(
           currentPath: oldPath,
           newMealType: mealType,
           date: date,
@@ -46,7 +51,7 @@ abstract final class MealDetailImageHelper {
         continue;
       }
       try {
-        final newPath = await ImageProcessingService.instance.renameMealImage(
+        final newPath = await images.renameMealImage(
           currentPath: oldPath,
           newMealType: mealType,
           date: date,
@@ -87,12 +92,15 @@ abstract final class MealDetailImageHelper {
     required Meal? initialMeal,
     required Set<String> activePaths,
     required List<({String oldPath, String newPath})> renamedPairs,
+    IImageProcessingService? imageService,
   }) async {
     if (initialMeal == null) return;
+    final images = imageService ??
+        resolveService<IImageProcessingService>(() => ImageProcessingService.instance);
     final renamedOldPaths = renamedPairs.map((p) => p.oldPath).toSet();
     for (final oldPath in initialMeal.allImagePaths) {
       if (activePaths.contains(oldPath) || renamedOldPaths.contains(oldPath)) continue;
-      await ImageProcessingService.instance.deleteMealImage(oldPath);
+      await images.deleteMealImage(oldPath);
     }
   }
 

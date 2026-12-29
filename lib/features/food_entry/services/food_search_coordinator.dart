@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:collection';
 import 'package:flutter/foundation.dart';
 import 'package:food_tracker/core/database/database_service.dart';
+import 'package:food_tracker/core/di/service_locator.dart';
 import 'package:food_tracker/core/models/nutritional_recommendation.dart';
 import 'package:food_tracker/core/models/usda_food_item.dart';
 import 'package:food_tracker/core/services/nutrition/open_food_facts_service.dart';
@@ -50,13 +51,13 @@ class FoodSearchCoordinator {
     Future<List<UsdaFoodItem>> Function(String query)? usdaLoader,
     Future<bool> Function()? isOnline,
     DateTime Function()? clock,
-  })  : _pantryLoader = pantryLoader ?? ((q) => DatabaseService.instance.getPantryItems(query: q)),
-        _templateLoader = templateLoader ?? (() => DatabaseService.instance.mealTemplateDao.getAllTemplates()),
+  })  : _pantryLoader = pantryLoader ?? ((q) => resolveService<DatabaseService>(() => DatabaseService.instance).getPantryItems(query: q)),
+        _templateLoader = templateLoader ?? (() => resolveService<DatabaseService>(() => DatabaseService.instance).mealTemplateDao.getAllTemplates()),
         _dishCatalogLoader = dishCatalogLoader ?? (() => RecommendationDishCatalog.dishes),
         _embeddedCatalogLoader = embeddedCatalogLoader ?? _defaultEmbeddedCatalog,
-        _offLoader = offLoader ?? ((q) => OpenFoodFactsService.instance.searchProductsByText(q, pageSize: 4)),
-        _usdaLoader = usdaLoader ?? ((q) => UsdaFoodDataService.instance.searchFoods(q, pageSize: 3)),
-        _isOnline = isOnline ?? (() => BackgroundAnalysisService.instance.isOnline()),
+        _offLoader = offLoader ?? ((q) => resolveService<OpenFoodFactsService>(() => OpenFoodFactsService.instance).searchProductsByText(q, pageSize: 4)),
+        _usdaLoader = usdaLoader ?? ((q) => resolveService<UsdaFoodDataService>(() => UsdaFoodDataService.instance).searchFoods(q, pageSize: 3)),
+        _isOnline = isOnline ?? (() => resolveService<BackgroundAnalysisService>(() => BackgroundAnalysisService.instance).isOnline()),
         _clock = clock ?? DateTime.now;
 
   @visibleForTesting
@@ -88,7 +89,7 @@ class FoodSearchCoordinator {
   static void resetInstance() => _instance = FoodSearchCoordinator._();
 
   static List<FoodSearchSuggestion> _defaultEmbeddedCatalog(String query) =>
-      OfflineFoodEstimatorService.instance
+      resolveService<OfflineFoodEstimatorService>(() => OfflineFoodEstimatorService.instance)
           .searchCatalog(query: query, limit: 3)
           .map(
             (m) => FoodSearchSuggestion(

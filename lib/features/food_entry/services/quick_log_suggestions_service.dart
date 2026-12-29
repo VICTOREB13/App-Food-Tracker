@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:food_tracker/core/database/database_service.dart';
+import 'package:food_tracker/core/di/service_locator.dart';
 import 'package:food_tracker/core/interfaces/database_service_interface.dart';
 import 'package:food_tracker/features/food_entry/models/meal_template.dart';
 
@@ -53,7 +54,7 @@ class QuickLogSuggestionsService {
   final IDatabaseService _dbService;
 
   QuickLogSuggestionsService({IDatabaseService? databaseService})
-      : _dbService = databaseService ?? DatabaseService.instance;
+      : _dbService = databaseService ?? resolveService<IDatabaseService>(() => DatabaseService.instance);
 
   @visibleForTesting
   static void setMockInstance(QuickLogSuggestionsService mock) => _instance = mock;

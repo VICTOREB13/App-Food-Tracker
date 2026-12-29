@@ -3,6 +3,8 @@ import 'package:flutter/foundation.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:food_tracker/core/database/daos/database_schema.dart';
 import 'package:food_tracker/core/database/database_service.dart';
+import 'package:food_tracker/core/di/service_locator.dart';
+import 'package:food_tracker/core/interfaces/database_service_interface.dart';
 import 'package:food_tracker/core/models/analysis_task.dart';
 import 'package:food_tracker/core/services/ai/decision_gate_reason.dart';
 import 'package:food_tracker/features/food_entry/models/meal.dart';
@@ -25,6 +27,7 @@ class AnalysisQueuePersistenceHelper {
   static Future<CompressedTaskFrames?> presaveImagesIfNeeded(
     AnalysisTask task, {
     Uint8List? precompressedPrimary,
+    ImageProcessingService? imageService,
   }) async {
     final hasPrecompressed =
         precompressedPrimary != null && precompressedPrimary.isNotEmpty;
@@ -33,19 +36,20 @@ class AnalysisQueuePersistenceHelper {
         (!hasPrecompressed && (raw == null || raw.lengthInBytes <= 4))) {
       return null;
     }
+    final images = imageService ??
+        resolveService<ImageProcessingService>(() => ImageProcessingService.instance);
     try {
       final rawExtras = (task.extraFrameBytes ?? const <Uint8List>[]).take(2).toList();
       final primaryFuture = hasPrecompressed
           ? Future<Uint8List>.value(precompressedPrimary)
-          : ImageProcessingService.instance.compressAndResizeAsync(raw!);
+          : images.compressAndResizeAsync(raw!);
       final allCompressed = await Future.wait([
         primaryFuture,
-        for (final frame in rawExtras)
-          ImageProcessingService.instance.compressAndResizeAsync(frame),
+        for (final frame in rawExtras) images.compressAndResizeAsync(frame),
       ]);
       final compressed = allCompressed.first;
       final compressedExtras = allCompressed.sublist(1);
-      final primaryPath = await ImageProcessingService.instance.saveMealImage(
+      final primaryPath = await images.saveMealImage(
         compressed,
         mealType: task.mealType,
         date: task.date,
@@ -53,7 +57,7 @@ class AnalysisQueuePersistenceHelper {
       final savedExtras = <String>[];
       for (final extra in compressedExtras) {
         savedExtras.add(
-          await ImageProcessingService.instance.saveMealImage(
+          await images.saveMealImage(
             extra,
             mealType: task.mealType,
             date: task.date,
@@ -77,20 +81,22 @@ class AnalysisQueuePersistenceHelper {
     AnalysisTask task, {
     required AppLocalizations l10n,
     required Future<void> Function(AnalysisTask, double, String) onProgress,
+    ImageProcessingService? imageService,
   }) async {
     final rawPrimary = task.rawImageBytes;
     if (task.imagePath.isNotEmpty || rawPrimary == null) return null;
+    final images = imageService ??
+        resolveService<ImageProcessingService>(() => ImageProcessingService.instance);
     await onProgress(task, 0.20, l10n.queueCompressingImage);
     final rawExtras = (task.extraFrameBytes ?? const <Uint8List>[]).take(2).toList();
     final allCompressed = await Future.wait([
-      ImageProcessingService.instance.compressAndResizeAsync(rawPrimary),
-      for (final frame in rawExtras)
-        ImageProcessingService.instance.compressAndResizeAsync(frame),
+      images.compressAndResizeAsync(rawPrimary),
+      for (final frame in rawExtras) images.compressAndResizeAsync(frame),
     ]);
     final compressed = allCompressed.first;
     final compressedExtras = allCompressed.sublist(1);
     await onProgress(task, 0.35, l10n.queueSavingPhoto);
-    task.imagePath = await ImageProcessingService.instance.saveMealImage(
+    task.imagePath = await images.saveMealImage(
       compressed,
       mealType: task.mealType,
       date: task.date,
@@ -98,7 +104,7 @@ class AnalysisQueuePersistenceHelper {
     final savedExtras = <String>[];
     for (final extra in compressedExtras) {
       savedExtras.add(
-        await ImageProcessingService.instance.saveMealImage(
+        await images.saveMealImage(
           extra,
           mealType: task.mealType,
           date: task.date,
@@ -111,17 +117,26 @@ class AnalysisQueuePersistenceHelper {
     return (primary: compressed, extras: compressedExtras);
   }
 
-  static Future<void> deleteWhere(String where, List<Object?> args) async {
+  static Future<void> deleteWhere(
+    String where,
+    List<Object?> args, {
+    IDatabaseService? databaseService,
+  }) async {
+    final dbSvc = databaseService ?? resolveService<IDatabaseService>(() => DatabaseService.instance);
     try {
-      await (await DatabaseService.instance.database).delete('analysis_queue', where: where, whereArgs: args);
+      await (await dbSvc.database).delete('analysis_queue', where: where, whereArgs: args);
     } catch (_) {}
   }
 
   /// Persists [task] against only the columns currently present in SQLite.
-  static Future<void> persistTask(AnalysisTask task) async {
+  static Future<void> persistTask(
+    AnalysisTask task, {
+    IDatabaseService? databaseService,
+  }) async {
     task.updatedAt = DateTime.now();
+    final dbSvc = databaseService ?? resolveService<IDatabaseService>(() => DatabaseService.instance);
     try {
-      final db = await DatabaseService.instance.database;
+      final db = await dbSvc.database;
       final columns =
           await DatabaseSchema.getTableColumns(db, db, 'analysis_queue');
       final map = task.toDbMap();
@@ -137,8 +152,12 @@ class AnalysisQueuePersistenceHelper {
   }
 
   /// Merges persisted rows into [tasks] without clobbering newly enqueued tasks.
-  static Future<void> mergeRecoveredTasks(List<AnalysisTask> tasks) async {
-    final db = await DatabaseService.instance.database;
+  static Future<void> mergeRecoveredTasks(
+    List<AnalysisTask> tasks, {
+    IDatabaseService? databaseService,
+  }) async {
+    final dbSvc = databaseService ?? resolveService<IDatabaseService>(() => DatabaseService.instance);
+    final db = await dbSvc.database;
     final rows = await db.query(
       'analysis_queue',
       orderBy: 'created_at DESC',
@@ -149,10 +168,8 @@ class AnalysisQueuePersistenceHelper {
       final id = row['id']?.toString();
       if (id == null || id.isEmpty || knownIds.contains(id)) continue;
       final mealId = row['result_meal_id'] as String?;
-      final meal = mealId != null
-          ? await DatabaseService.instance.getMealById(mealId)
-          : null;
-      tasks.add(await restoreTask(row, meal));
+      final meal = mealId != null ? await dbSvc.getMealById(mealId) : null;
+      tasks.add(await restoreTask(row, meal, databaseService: dbSvc));
       knownIds.add(id);
     }
   }
@@ -160,18 +177,17 @@ class AnalysisQueuePersistenceHelper {
   /// Recovers one persisted task row according to its last known status.
   static Future<AnalysisTask> restoreTask(
     Map<String, dynamic> row,
-    Meal? meal,
-  ) async {
+    Meal? meal, {
+    IDatabaseService? databaseService,
+  }) async {
+    final dbSvc = databaseService ?? resolveService<IDatabaseService>(() => DatabaseService.instance);
     final task = AnalysisTask.fromDbMap(row, resultMeal: meal);
     if (task.status == AnalysisStatus.waitingConfirmation) return task;
     if (!task.isPending) return task;
 
     final existing = meal ??
-        await DatabaseService.instance.getMealById(task.id) ??
-        (task.imagePath.isNotEmpty
-            ? await DatabaseService.instance
-                .getMealByImagePath(task.imagePath)
-            : null);
+        await dbSvc.getMealById(task.id) ??
+        (task.imagePath.isNotEmpty ? await dbSvc.getMealByImagePath(task.imagePath) : null);
     if (existing != null) {
       task.resultMeal = existing;
       task.status = AnalysisStatus.completed;
@@ -179,14 +195,14 @@ class AnalysisQueuePersistenceHelper {
       task.stage = AnalysisQueueContextHelper.currentL10n().queueCompleted;
       task.error = null;
       task.errorCode = null;
-      await persistTask(task);
+      await persistTask(task, databaseService: dbSvc);
       return task;
     }
 
     if (task.imagePath.isNotEmpty && File(task.imagePath).existsSync()) {
       task.status = AnalysisStatus.queued;
       if (task.progress <= 0.0 || task.progress >= 1.0) task.progress = 0.05;
-      await persistTask(task);
+      await persistTask(task, databaseService: dbSvc);
       return task;
     }
 
@@ -195,7 +211,7 @@ class AnalysisQueuePersistenceHelper {
     task.errorCode = imageMissingCode;
     task.rawImageBytes = null;
     task.extraFrameBytes = null;
-    await persistTask(task);
+    await persistTask(task, databaseService: dbSvc);
     return task;
   }
 
@@ -209,7 +225,11 @@ class AnalysisQueuePersistenceHelper {
       File(task.imagePath).existsSync();
 
   /// Deletes task image files that are not referenced by any saved meal.
-  static Future<void> deleteUnreferencedImages(AnalysisTask task) async {
+  static Future<void> deleteUnreferencedImages(
+    AnalysisTask task, {
+    DatabaseService? databaseService,
+    ImageProcessingService? imageService,
+  }) async {
     final paths = <String>{};
     void addPath(String? raw) {
       final trimmed = raw?.trim() ?? '';
@@ -222,14 +242,16 @@ class AnalysisQueuePersistenceHelper {
     }
     if (paths.isEmpty) return;
 
+    final db = databaseService ?? resolveService<DatabaseService>(() => DatabaseService.instance);
+    final images = imageService ?? resolveService<ImageProcessingService>(() => ImageProcessingService.instance);
     final referenced = <String>{};
     try {
-      referenced.addAll(await DatabaseService.instance.getReferencedImagePaths());
+      referenced.addAll(await db.getReferencedImagePaths());
     } catch (_) {}
 
     for (final path in paths) {
       if (referenced.contains(path)) continue;
-      await ImageProcessingService.instance.deleteMealImage(path);
+      await images.deleteMealImage(path);
     }
   }
 }
