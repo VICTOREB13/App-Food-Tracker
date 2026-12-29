@@ -1,5 +1,6 @@
 import 'package:food_tracker/features/fasting_tracker/models/fasting_log.dart';
 import 'package:flutter/foundation.dart';
+import 'package:food_tracker/l10n/app_localizations.dart';
 export 'package:food_tracker/features/fasting_tracker/models/fasting_log.dart';
 
 /// Predefined fasting protocols and schedule distributions.
@@ -147,4 +148,28 @@ class FastingState {
       remaining.hashCode ^
       progressRatio.hashCode ^
       ketosisPhase.hashCode;
+}
+
+extension FastingProtocolL10n on FastingProtocol {
+  String localizedLabel(AppLocalizations l10n) => switch (this) {
+        FastingProtocol.circadian => l10n.fastingProtocolCircadian,
+        FastingProtocol.custom => l10n.fastingProtocolCustom,
+        _ => ratio,
+      };
+}
+
+extension KetosisPhaseL10n on KetosisPhase {
+  String localizedLabel(AppLocalizations l10n) => switch (this) {
+        KetosisPhase.anabolic => l10n.ketosisPhaseAnabolic,
+        KetosisPhase.glycogenDepletion => l10n.ketosisPhaseGlycogen,
+        KetosisPhase.ketosis => l10n.ketosisPhaseKetosis,
+        KetosisPhase.deepKetosis => l10n.ketosisPhaseDeepKetosis,
+      };
+
+  String localizedDescription(AppLocalizations l10n) => switch (this) {
+        KetosisPhase.anabolic => l10n.ketosisPhaseAnabolicDesc,
+        KetosisPhase.glycogenDepletion => l10n.ketosisPhaseGlycogenDesc,
+        KetosisPhase.ketosis => l10n.ketosisPhaseKetosisDesc,
+        KetosisPhase.deepKetosis => l10n.ketosisPhaseDeepKetosisDesc,
+      };
 }

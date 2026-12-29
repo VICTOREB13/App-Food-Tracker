@@ -8,6 +8,8 @@ import 'package:food_tracker/features/food_entry/services/correction_memory_serv
 import 'package:food_tracker/features/food_entry/services/food_search_coordinator.dart';
 import 'package:food_tracker/features/food_entry/services/offline_food_estimator_service.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
+import 'package:food_tracker/core/ui/components/ve_dialog_header.dart';
+import 'package:food_tracker/core/utils/number_parser.dart';
 import 'food_search_suggestions_list.dart';
 import 'usual_portion_chip.dart';
 
@@ -80,7 +82,7 @@ class _FoodItemEditorDialogState extends State<_FoodItemEditorDialog> {
   }
 
   void _applyVerifiedDensity(CorrectionMemoryEntry entry) {
-    final grams = double.tryParse(_gramsController.text.trim()) ?? 100.0;
+    final grams = parseLocalizedDouble(_gramsController.text) ?? 100.0;
     if (grams <= 0) return;
     final r = grams / 100.0;
     _writeScaledValues(
@@ -110,7 +112,7 @@ class _FoodItemEditorDialogState extends State<_FoodItemEditorDialog> {
 
   void _onGramsChanged() {
     if (_isUpdatingControllers) return;
-    final grams = double.tryParse(_gramsController.text.trim()) ?? 0.0;
+    final grams = parseLocalizedDouble(_gramsController.text) ?? 0.0;
     if (grams > 0 && _activeSuggestion != null) {
       final s = _activeSuggestion!;
       final r = grams / 100.0;
@@ -151,7 +153,7 @@ class _FoodItemEditorDialogState extends State<_FoodItemEditorDialog> {
 
   void _applySuggestion(FoodSearchSuggestion s) {
     _activeSuggestion = s;
-    final r = (double.tryParse(_gramsController.text.trim()) ?? 100.0) / 100.0;
+    final r = (parseLocalizedDouble(_gramsController.text) ?? 100.0) / 100.0;
     _nameController.text = s.brand != null && s.brand!.isNotEmpty ? '${s.name} (${s.brand})' : s.name;
     _writeScaledValues(
       cal: s.caloriesPer100g * r, prot: s.proteinPer100g * r, carbs: s.carbsPer100g * r,
@@ -162,12 +164,12 @@ class _FoodItemEditorDialogState extends State<_FoodItemEditorDialog> {
 
   void _checkAndAutoEstimate() {
     final query = _nameController.text.trim();
-    final grams = double.tryParse(_gramsController.text.trim()) ?? 0.0;
+    final grams = parseLocalizedDouble(_gramsController.text) ?? 0.0;
     if (query.isEmpty || grams <= 0) return;
-    final cal = double.tryParse(_caloriesController.text.trim()) ?? 0.0;
-    final prot = double.tryParse(_proteinController.text.trim()) ?? 0.0;
-    final carbs = double.tryParse(_carbsController.text.trim()) ?? 0.0;
-    final fat = double.tryParse(_fatController.text.trim()) ?? 0.0;
+    final cal = parseLocalizedDouble(_caloriesController.text) ?? 0.0;
+    final prot = parseLocalizedDouble(_proteinController.text) ?? 0.0;
+    final carbs = parseLocalizedDouble(_carbsController.text) ?? 0.0;
+    final fat = parseLocalizedDouble(_fatController.text) ?? 0.0;
     if (cal == 0.0 || (prot == 0.0 && carbs == 0.0 && fat == 0.0)) {
       final est = resolveService<OfflineFoodEstimatorService>(() => OfflineFoodEstimatorService.instance)
           .estimateNutrients(query: query, grams: grams);
@@ -183,11 +185,11 @@ class _FoodItemEditorDialogState extends State<_FoodItemEditorDialog> {
     final name = _nameController.text.trim();
     if (name.isEmpty) return;
 
-    final grams = double.tryParse(_gramsController.text.trim()) ?? 0.0;
-    final cal = double.tryParse(_caloriesController.text.trim()) ?? 0.0;
-    final prot = double.tryParse(_proteinController.text.trim()) ?? 0.0;
-    final carbs = double.tryParse(_carbsController.text.trim()) ?? 0.0;
-    final fat = double.tryParse(_fatController.text.trim()) ?? 0.0;
+    final grams = parseLocalizedDouble(_gramsController.text) ?? 0.0;
+    final cal = parseLocalizedDouble(_caloriesController.text) ?? 0.0;
+    final prot = parseLocalizedDouble(_proteinController.text) ?? 0.0;
+    final carbs = parseLocalizedDouble(_carbsController.text) ?? 0.0;
+    final fat = parseLocalizedDouble(_fatController.text) ?? 0.0;
 
     final result = FoodItem(
       id: widget.initialItem?.id,
@@ -209,87 +211,76 @@ class _FoodItemEditorDialogState extends State<_FoodItemEditorDialog> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final isEditing = widget.initialItem != null;
-    return AlertDialog(
-      backgroundColor: AppColors.surface(context),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: AppColors.border(context))),
-      title: Text(isEditing ? l10n.editIngredientTitle : l10n.addIngredientTitle, style: AppTypography.display(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.textPrimary(context))),
-      content: SingleChildScrollView(
-        child: SizedBox(
-          width: 320,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: _nameController,
-                style: AppTypography.body(fontSize: 14, color: AppColors.textPrimary(context)),
-                decoration: InputDecoration(
-                  labelText: l10n.foodNameLabel,
-                  labelStyle: AppTypography.body(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textSecondary(context)),
-                  suffixIcon: const Icon(Icons.search, size: 18, color: AppColors.primary),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                ),
+    final numStyle = AppTypography.numeric(fontSize: 14, color: AppColors.textPrimary(context));
+    return VeDialogSurface(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 16, 16, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            VeDialogHeader(title: isEditing ? l10n.editIngredientTitle : l10n.addIngredientTitle, icon: Icons.restaurant_outlined),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _nameController,
+              style: AppTypography.body(fontSize: 14, color: AppColors.textPrimary(context)),
+              decoration: InputDecoration(
+                labelText: l10n.foodNameLabel,
+                labelStyle: AppTypography.body(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textSecondary(context)),
+                suffixIcon: Icon(Icons.search, size: 18, color: AppColors.textForAccent(context, AppColors.primary)),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
               ),
-              FoodSearchSuggestionsList(
-                suggestions: _suggestions,
-                onSelect: _applySuggestion,
-              ),
-              if (_memoryEntry != null &&
-                  ((double.tryParse(_gramsController.text.trim()) ?? 0) - _memoryEntry!.avgGrams).abs() >= 1)
-                UsualPortionChip(
-                  habitualGrams: _memoryEntry!.avgGrams,
-                  onApply: _applyHabitualGrams,
-                ),
-              if (_hasAutoEstimated && _suggestions.isEmpty) ...[
-                const SizedBox(height: 4),
-                Align(alignment: Alignment.centerLeft, child: Text(l10n.nutritionalSuggestionApplied, style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.success))),
-              ],
-              const SizedBox(height: 10),
-              Row(children: [
-                Expanded(child: TextField(controller: _gramsController, keyboardType: const TextInputType.numberWithOptions(decimal: true), style: AppTypography.body(fontSize: 14, color: AppColors.textPrimary(context)), decoration: InputDecoration(labelText: l10n.gramsLabel, suffixText: 'g', contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12)))),
-                const SizedBox(width: 12),
-                Expanded(child: TextField(controller: _caloriesController, keyboardType: const TextInputType.numberWithOptions(decimal: true), style: AppTypography.body(fontSize: 14, color: AppColors.textPrimary(context)), decoration: InputDecoration(labelText: l10n.calories, suffixText: 'kcal', contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12)))),
-              ]),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(child: _buildMacroField(l10n.protein, _proteinController, AppColors.protein)),
-                  const SizedBox(width: 12),
-                  Expanded(child: _buildMacroField(l10n.fat, _fatController, AppColors.fat)),
-                ],
-              ),
-              const SizedBox(height: 12),
-              _buildMacroField(l10n.carbs, _carbsController, AppColors.carbs),
+            ),
+            FoodSearchSuggestionsList(suggestions: _suggestions, onSelect: _applySuggestion),
+            if (_memoryEntry != null && ((parseLocalizedDouble(_gramsController.text) ?? 0) - _memoryEntry!.avgGrams).abs() >= 1)
+              UsualPortionChip(habitualGrams: _memoryEntry!.avgGrams, onApply: _applyHabitualGrams),
+            if (_hasAutoEstimated && _suggestions.isEmpty) ...[
+              const SizedBox(height: 4),
+              Align(alignment: Alignment.centerLeft, child: Text(l10n.nutritionalSuggestionApplied, style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.textForAccent(context, AppColors.success)))),
             ],
-          ),
+            const SizedBox(height: 10),
+            Row(children: [
+              Expanded(child: TextField(controller: _gramsController, keyboardType: const TextInputType.numberWithOptions(decimal: true), style: numStyle, decoration: InputDecoration(labelText: l10n.gramsLabel, suffixText: 'g', contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12)))),
+              const SizedBox(width: 12),
+              Expanded(child: TextField(controller: _caloriesController, keyboardType: const TextInputType.numberWithOptions(decimal: true), style: numStyle, decoration: InputDecoration(labelText: l10n.calories, suffixText: 'kcal', contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12)))),
+            ]),
+            const SizedBox(height: 14),
+            Row(children: [
+              Expanded(child: _buildMacroField(l10n.protein, _proteinController, AppColors.protein)),
+              const SizedBox(width: 12),
+              Expanded(child: _buildMacroField(l10n.fat, _fatController, AppColors.fat)),
+            ]),
+            const SizedBox(height: 12),
+            _buildMacroField(l10n.carbs, _carbsController, AppColors.carbs),
+            const SizedBox(height: 16),
+            Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+              TextButton(style: TextButton.styleFrom(minimumSize: const Size(0, 48)), onPressed: () => Navigator.of(context).pop(), child: Text(l10n.cancel, style: AppTypography.body(color: AppColors.textSecondary(context)))),
+              const SizedBox(width: 8),
+              ElevatedButton(
+                onPressed: _onSave,
+                style: ElevatedButton.styleFrom(backgroundColor: AppColors.primaryFill, foregroundColor: Colors.white, elevation: 0, minimumSize: const Size(0, 48), padding: const EdgeInsets.symmetric(horizontal: 16), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+                child: Text(l10n.save, style: AppTypography.body(fontWeight: FontWeight.w700)),
+              ),
+            ]),
+          ],
         ),
       ),
-      actions: [
-        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(l10n.cancel, style: AppTypography.body(color: AppColors.textSecondary(context)))),
-        ElevatedButton(
-          onPressed: _onSave,
-          style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))),
-          child: Text(l10n.save, style: AppTypography.body(fontWeight: FontWeight.w700)),
-        ),
-      ],
     );
   }
 
   Widget _buildMacroField(String label, TextEditingController ctrl, Color color) {
+    final labelColor = AppColors.textForAccent(context, color);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(mainAxisSize: MainAxisSize.min, children: [
         Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
         const SizedBox(width: 6),
-        Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTypography.body(fontSize: 13, fontWeight: FontWeight.w600, color: color))),
+        Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTypography.body(fontSize: 13, fontWeight: FontWeight.w600, color: labelColor))),
       ]),
       const SizedBox(height: 6),
       TextField(
         controller: ctrl, keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        style: AppTypography.body(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textPrimary(context)),
-        decoration: InputDecoration(
-          suffixText: 'g',
-          suffixStyle: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w500, color: AppColors.textMuted(context)),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-        ),
+        style: AppTypography.numeric(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textPrimary(context)),
+        decoration: InputDecoration(suffixText: 'g', suffixStyle: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w500, color: AppColors.textMuted(context)), contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12)),
       ),
     ]);
   }

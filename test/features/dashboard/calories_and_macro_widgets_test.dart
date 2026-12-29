@@ -31,11 +31,39 @@ void main() {
           ),
         ),
       );
+      final happy = tester.widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator));
       expect(find.text('Proteína'), findsOneWidget);
       expect(find.text('🍗'), findsOneWidget);
       expect(find.text('120/150g'), findsOneWidget);
       expect(find.text('80%'), findsOneWidget);
-      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+      expect(happy.value, closeTo(0.8, 0.01));
+    });
+
+    testWidgets('boundary validation: negative values render safely without exception', (tester) async {
+      final invalid = 0.0;
+      await tester.pumpWidget(
+        _wrap(CaloriesHeroRing(current: -10, goal: invalid)),
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.text('0%'), findsOneWidget);
+    });
+
+    testWidgets('invariant edge case: over-goal macro clamps progress bar to 1.0', (tester) async {
+      const edge = 220.0;
+      await tester.pumpWidget(
+        _wrap(
+          const MacroBentoCard(
+            label: 'Carbohidratos',
+            iconEmoji: '🍚',
+            current: edge,
+            goal: 150,
+            color: Colors.amber,
+          ),
+        ),
+      );
+      final bar = tester.widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator));
+      expect(bar.value, equals(1.0));
+      expect(find.text('220/150g'), findsOneWidget);
     });
   });
 }

@@ -6,6 +6,8 @@ import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/features/dashboard/widgets/quick_log_chips_strip.dart';
 import 'package:food_tracker/features/food_entry/food_entry.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
+import 'package:food_tracker/core/ui/components/ve_dialog_header.dart';
+import 'package:food_tracker/core/utils/number_parser.dart';
 
 Future<Meal?> showQuickMealDialog(BuildContext context, {DateTime? date}) {
   return showDialog<Meal>(
@@ -33,6 +35,7 @@ class _QuickMealDialogState extends State<_QuickMealDialog> {
   Timer? _debounceTimer;
   List<FoodSearchSuggestion> _suggestions = [];
   QuickLogSuggestions _quickLogSuggestions = const QuickLogSuggestions();
+  String? _calError;
 
   @override
   void initState() {
@@ -109,12 +112,15 @@ class _QuickMealDialogState extends State<_QuickMealDialog> {
   void _submit() {
     final l10n = AppLocalizations.of(context);
     final name = _nameController.text.trim().isEmpty ? l10n.quickMealDefaultName : _nameController.text.trim();
-    final cal = double.tryParse(_caloriesController.text.trim()) ?? 0.0;
-    if (cal <= 0) return;
+    final cal = parseLocalizedDouble(_caloriesController.text) ?? 0.0;
+    if (cal <= 0) {
+      setState(() => _calError = l10n.caloriesPositiveError);
+      return;
+    }
 
-    final protein = double.tryParse(_proteinController.text.trim()) ?? 0.0;
-    final carbs = double.tryParse(_carbsController.text.trim()) ?? 0.0;
-    final fat = double.tryParse(_fatController.text.trim()) ?? 0.0;
+    final protein = parseLocalizedDouble(_proteinController.text) ?? 0.0;
+    final carbs = parseLocalizedDouble(_carbsController.text) ?? 0.0;
+    final fat = parseLocalizedDouble(_fatController.text) ?? 0.0;
 
     final meal = Meal(
       name: name,
@@ -132,147 +138,101 @@ class _QuickMealDialogState extends State<_QuickMealDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return AlertDialog(
-      backgroundColor: AppColors.surface(context),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppColors.cardRadius),
-        side: BorderSide(color: AppColors.border(context)),
-      ),
-      title: Row(
-        children: [
-          const Icon(Icons.bolt, color: AppColors.carbsAmber, size: 22),
-          const SizedBox(width: 8),
-          Text(
-            l10n.quickMealTitle,
-            style: AppTypography.display(
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary(context),
+    final numStyle = AppTypography.numeric(fontSize: 14, color: AppColors.textPrimary(context));
+    final primaryText = AppColors.textForAccent(context, AppColors.primary);
+    return VeDialogSurface(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 16, 16, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            VeDialogHeader(title: l10n.quickMealTitle, icon: Icons.bolt, iconColor: AppColors.carbsAmber),
+            const SizedBox(height: 12),
+            QuickLogChipsStrip(suggestions: _quickLogSuggestions, onSelectTemplate: _applyTemplate, onSelectFrequent: _applyFrequent),
+            TextField(
+              controller: _nameController,
+              decoration: InputDecoration(
+                labelText: l10n.quickMealDescriptionLabel,
+                hintText: l10n.foodItemExamples,
+                suffixIcon: Icon(Icons.search, size: 18, color: primaryText),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+              ),
             ),
-          ),
-        ],
-      ),
-      content: SingleChildScrollView(
-        child: SizedBox(
-          width: 320,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              QuickLogChipsStrip(
-                suggestions: _quickLogSuggestions,
-                onSelectTemplate: _applyTemplate,
-                onSelectFrequent: _applyFrequent,
-              ),
-              TextField(
-                controller: _nameController,
-                decoration: InputDecoration(
-                  labelText: l10n.quickMealDescriptionLabel,
-                  hintText: l10n.foodItemExamples,
-                  suffixIcon: const Icon(Icons.search, size: 18, color: AppColors.primary),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            if (_suggestions.isNotEmpty)
+              Container(
+                margin: const EdgeInsets.only(top: 4, bottom: 6),
+                constraints: const BoxConstraints(maxHeight: 120),
+                decoration: BoxDecoration(color: AppColors.surface(context), borderRadius: BorderRadius.circular(8), border: Border.all(color: AppColors.border(context))),
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: _suggestions.length,
+                  separatorBuilder: (_, __) => Divider(height: 1, color: AppColors.border(context)),
+                  itemBuilder: (ctx, i) {
+                    final s = _suggestions[i];
+                    return ListTile(
+                      dense: true,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
+                      title: Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w600)),
+                      subtitle: Text('${s.caloriesPer100g.toInt()} kcal (100g)', style: AppTypography.numeric(fontSize: 11, color: AppColors.textMuted(context))),
+                      trailing: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                        decoration: BoxDecoration(color: AppColors.primary.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(4)),
+                        child: Text(s.sourceBadgeLabel, style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.bold, color: primaryText)),
+                      ),
+                      onTap: () => _applySuggestion(s),
+                    );
+                  },
                 ),
               ),
-              if (_suggestions.isNotEmpty)
-                Container(
-                  margin: const EdgeInsets.only(top: 4, bottom: 6),
-                  constraints: const BoxConstraints(maxHeight: 120),
-                  decoration: BoxDecoration(
-                    color: AppColors.surface(context),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: AppColors.border(context)),
-                  ),
-                  child: ListView.separated(
-                    shrinkWrap: true,
-                    itemCount: _suggestions.length,
-                    separatorBuilder: (_, __) => Divider(height: 1, color: AppColors.border(context)),
-                    itemBuilder: (ctx, i) {
-                      final s = _suggestions[i];
-                      return ListTile(
-                        dense: true,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
-                        title: Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w600)),
-                        subtitle: Text('${s.caloriesPer100g.toInt()} kcal (100g)', style: AppTypography.body(fontSize: 10, color: AppColors.textMuted(context))),
-                        trailing: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                          decoration: BoxDecoration(color: AppColors.primary.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(4)),
-                          child: Text(s.sourceBadgeLabel, style: AppTypography.body(fontSize: 9, fontWeight: FontWeight.bold, color: AppColors.primary)),
-                        ),
-                        onTap: () => _applySuggestion(s),
-                      );
-                    },
-                  ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _caloriesController,
+              style: numStyle,
+              onChanged: (_) { if (_calError != null) setState(() => _calError = null); },
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: InputDecoration(labelText: l10n.estimatedCaloriesLabel, errorText: _calError),
+            ),
+            const SizedBox(height: 12),
+            LayoutBuilder(
+              builder: (_, constraints) {
+                final pField = TextField(controller: _proteinController, style: numStyle, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: l10n.proteinGramsLabel, hintText: '0'));
+                final cField = TextField(controller: _carbsController, style: numStyle, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: l10n.carbsGramsLabel, hintText: '0'));
+                final fField = TextField(controller: _fatController, style: numStyle, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: l10n.fatGramsLabel, hintText: '0'));
+                if (constraints.maxWidth < 340) {
+                  return Column(children: [
+                    Row(children: [Expanded(child: pField), const SizedBox(width: 8), Expanded(child: cField)]),
+                    const SizedBox(height: 10),
+                    fField,
+                  ]);
+                }
+                return Row(children: [Expanded(child: pField), const SizedBox(width: 8), Expanded(child: cField), const SizedBox(width: 8), Expanded(child: fField)]);
+              },
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              initialValue: _mealType,
+              menuMaxHeight: 280,
+              decoration: InputDecoration(labelText: l10n.mealTypeFieldLabel),
+              items: Meal.validMealTypes.map((t) => DropdownMenuItem(value: t, child: Text(t.toLocalizedMealType(context)))).toList(),
+              onChanged: (val) { if (val != null) setState(() => _mealType = val); },
+            ),
+            const SizedBox(height: 16),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(style: TextButton.styleFrom(minimumSize: const Size(0, 48)), onPressed: () => Navigator.of(context).pop(), child: Text(l10n.cancel, style: AppTypography.body(color: AppColors.textSecondary(context)))),
+                const SizedBox(width: 8),
+                ElevatedButton(
+                  onPressed: _submit,
+                  style: ElevatedButton.styleFrom(backgroundColor: AppColors.primaryFill, foregroundColor: Colors.white, elevation: 0, minimumSize: const Size(0, 48), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+                  child: Text(l10n.addAction, style: AppTypography.body(fontWeight: FontWeight.w700)),
                 ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _caloriesController,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: InputDecoration(labelText: l10n.estimatedCaloriesLabel),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _proteinController,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      decoration: InputDecoration(labelText: l10n.proteinGramsLabel, hintText: '0'),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: TextField(
-                      controller: _carbsController,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      decoration: InputDecoration(labelText: l10n.carbsGramsLabel, hintText: '0'),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: TextField(
-                      controller: _fatController,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      decoration: InputDecoration(labelText: l10n.fatGramsLabel, hintText: '0'),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                initialValue: _mealType,
-                menuMaxHeight: 280,
-                decoration: InputDecoration(labelText: l10n.mealTypeFieldLabel),
-                items: Meal.validMealTypes
-                    .map((t) => DropdownMenuItem(value: t, child: Text(t.toLocalizedMealType(context))))
-                    .toList(),
-                onChanged: (val) {
-                  if (val != null) setState(() => _mealType = val);
-                },
-              ),
-            ],
-          ),
+              ],
+            ),
+          ],
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(
-            l10n.cancel,
-            style: AppTypography.body(color: AppColors.textSecondary(context)),
-          ),
-        ),
-        ElevatedButton(
-          onPressed: _submit,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.primary,
-            foregroundColor: Colors.white,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-          ),
-          child: Text(
-            l10n.addAction,
-            style: AppTypography.body(fontWeight: FontWeight.w700),
-          ),
-        ),
-      ],
     );
   }
 }

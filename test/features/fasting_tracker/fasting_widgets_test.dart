@@ -248,5 +248,12 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       controller.dispose();
     });
+
+    test('boundary validation: FastingLog clamps out-of-range targetHours', () {
+      final invalid = FastingLog(targetHours: 0);
+      final limit = FastingLog(targetHours: 999);
+      expect(invalid.targetHours, equals(1.0));
+      expect(limit.targetHours, equals(168.0));
+    });
   });
 }

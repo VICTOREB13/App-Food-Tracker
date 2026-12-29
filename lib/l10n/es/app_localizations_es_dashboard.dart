@@ -82,5 +82,24 @@ abstract class AppLocalizationsEsDashboard extends AppLocalizationsEsCore {
   @override String get quickLogFrequentLabel => 'Frecuentes';
   @override String get quickLogSaveTemplateAction => 'Guardar plantilla';
   @override String get quickLogTemplateSaved => 'Plantilla guardada';
+  @override String get unsavedChangesTitle => '¿Descartar cambios?';
+  @override String get unsavedChangesMessage => 'Tienes cambios sin guardar en esta comida.';
+  @override String get discardAction => 'Descartar';
+  @override String get dishNameRequiredError => 'Ingresa un nombre para el plato.';
+  @override String get deleteDishwareConfirmTitle => '¿Eliminar vajilla?';
+  @override String get deleteDishwareConfirmMessage => 'Este plato de referencia se eliminará.';
+  @override String get caloriesPositiveError => 'Ingresa calorías mayores a 0.';
+  @override String get loadingLabel => 'Cargando...';
+  @override String get whatToEatFallbackAdvice => 'Opciones equilibradas según tu meta diaria.';
+  @override String get fastingProtocolCircadian => 'Circadiano';
+  @override String get fastingProtocolCustom => 'Personalizado';
+  @override String get ketosisPhaseAnabolic => 'Anabólico';
+  @override String get ketosisPhaseAnabolicDesc => 'Digestión e insulina basal';
+  @override String get ketosisPhaseGlycogen => 'Descenso Glucosa';
+  @override String get ketosisPhaseGlycogenDesc => 'Consumo de glucógeno hepático';
+  @override String get ketosisPhaseKetosis => 'Cetosis';
+  @override String get ketosisPhaseKetosisDesc => 'Quema acelerada de grasa';
+  @override String get ketosisPhaseDeepKetosis => 'Autofagia';
+  @override String get ketosisPhaseDeepKetosisDesc => 'Reparación celular profunda';
 }
 

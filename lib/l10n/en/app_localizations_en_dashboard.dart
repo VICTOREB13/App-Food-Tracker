@@ -82,5 +82,24 @@ abstract class AppLocalizationsEnDashboard extends AppLocalizationsEnCore {
   @override String get quickLogFrequentLabel => 'Frequent';
   @override String get quickLogSaveTemplateAction => 'Save template';
   @override String get quickLogTemplateSaved => 'Template saved';
+  @override String get unsavedChangesTitle => 'Discard changes?';
+  @override String get unsavedChangesMessage => 'You have unsaved edits in this meal.';
+  @override String get discardAction => 'Discard';
+  @override String get dishNameRequiredError => 'Enter a dish name.';
+  @override String get deleteDishwareConfirmTitle => 'Delete dishware?';
+  @override String get deleteDishwareConfirmMessage => 'This reference plate will be removed.';
+  @override String get caloriesPositiveError => 'Enter calories greater than 0.';
+  @override String get loadingLabel => 'Loading...';
+  @override String get whatToEatFallbackAdvice => 'Balanced options tailored to your daily goal.';
+  @override String get fastingProtocolCircadian => 'Circadian';
+  @override String get fastingProtocolCustom => 'Custom';
+  @override String get ketosisPhaseAnabolic => 'Anabolic';
+  @override String get ketosisPhaseAnabolicDesc => 'Digestion and baseline insulin';
+  @override String get ketosisPhaseGlycogen => 'Glycogen Drop';
+  @override String get ketosisPhaseGlycogenDesc => 'Using liver glycogen';
+  @override String get ketosisPhaseKetosis => 'Ketosis';
+  @override String get ketosisPhaseKetosisDesc => 'Accelerated fat burning';
+  @override String get ketosisPhaseDeepKetosis => 'Autophagy';
+  @override String get ketosisPhaseDeepKetosisDesc => 'Deep cellular repair';
 }
 

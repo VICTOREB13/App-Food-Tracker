@@ -51,7 +51,7 @@ class RecommendationDishCard extends StatelessWidget {
                 child: Text(
                   l10n.fitScoreLabel(dish.fitScore.toString()),
                   style: AppTypography.body(
-                    fontSize: 10,
+                    fontSize: 11,
                     fontWeight: FontWeight.w700,
                     color: AppColors.protein,
                   ),
@@ -72,7 +72,7 @@ class RecommendationDishCard extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             l10n.whyRecommendedLabel(dish.whyRecommended),
-            style: AppTypography.body(fontSize: 10, color: AppColors.textMuted(context)),
+            style: AppTypography.body(fontSize: 11, color: AppColors.textMuted(context)),
           ),
           const SizedBox(height: 8),
           Align(

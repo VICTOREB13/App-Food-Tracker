@@ -267,10 +267,7 @@ void main() {
         expect(find.byType(ChoiceChip), findsNWidgets(4));
 
         final closeButtonSize = tester.getSize(
-          find.ancestor(
-            of: find.byIcon(Icons.close),
-            matching: find.byType(SizedBox),
-          ).first,
+          find.byKey(const ValueKey('ve_sheet_close_button')),
         );
         expect(closeButtonSize.width, greaterThanOrEqualTo(48.0));
         expect(closeButtonSize.height, greaterThanOrEqualTo(48.0));

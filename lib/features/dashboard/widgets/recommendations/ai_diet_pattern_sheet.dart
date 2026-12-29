@@ -6,6 +6,7 @@ import 'package:food_tracker/core/services/ai/diet_advisor_service.dart';
 import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 import 'package:food_tracker/core/ui/components/ve_ai_insight_card.dart';
+import 'package:food_tracker/core/ui/components/ve_bottom_sheet_scaffold.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 
 /// Modal sheet displaying AI-driven longitudinal diet pattern diagnosis.
@@ -19,8 +20,7 @@ class AiDietPatternSheet extends StatefulWidget {
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.surface(context),
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      backgroundColor: Colors.transparent,
       builder: (_) => FractionallySizedBox(heightFactor: 0.90, child: AiDietPatternSheet(initialDays: initialDays, service: service)),
     );
   }
@@ -78,28 +78,21 @@ class _AiDietPatternSheetState extends State<AiDietPatternSheet> {
     final l10n = AppLocalizations.of(context);
     final aiText = AppColors.aiText(context);
 
-    return SafeArea(
-      top: false,
+    return VeBottomSheetScaffold(
+      title: l10n.aiHabitsDiagnosisTitle,
+      leading: Icon(Icons.auto_awesome, size: 20, color: aiText),
+      trailing: _isRefreshing
+          ? const SizedBox(width: 48, height: 48, child: Center(child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.aiAccent))))
+          : IconButton(
+              icon: const Icon(Icons.refresh, size: 20),
+              tooltip: l10n.aiRefreshAuditTooltip,
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              onPressed: () => _loadInsight(forceRefresh: true, useLlm: _isPersonalizedAi),
+            ),
+      onClose: () => Navigator.of(context).pop(),
+      padding: EdgeInsets.zero,
       child: Column(
         children: [
-          const SizedBox(height: 10),
-          Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: AppColors.border(context), borderRadius: BorderRadius.circular(2)))),
-          const SizedBox(height: 8),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              children: [
-                Icon(Icons.auto_awesome, size: 20, color: aiText),
-                const SizedBox(width: 8),
-                Expanded(child: Text(l10n.aiHabitsDiagnosisTitle, style: AppTypography.display(fontSize: 17, fontWeight: FontWeight.w700, color: AppColors.textPrimary(context)), maxLines: 1, overflow: TextOverflow.ellipsis)),
-                if (_isRefreshing)
-                  const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.aiAccent))
-                else
-                  IconButton(icon: const Icon(Icons.refresh, size: 20), tooltip: l10n.aiRefreshAuditTooltip, onPressed: () => _loadInsight(forceRefresh: true, useLlm: _isPersonalizedAi)),
-                IconButton(icon: const Icon(Icons.close, size: 20), tooltip: l10n.closeAction, onPressed: () => Navigator.of(context).pop()),
-              ],
-            ),
-          ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
             child: Row(
@@ -181,7 +174,7 @@ class _AiDietPatternSheetState extends State<AiDietPatternSheet> {
                                   style: OutlinedButton.styleFrom(
                                     foregroundColor: aiText,
                                     side: const BorderSide(color: AppColors.aiAccent),
-                                    minimumSize: const Size.fromHeight(44),
+                                    minimumSize: const Size.fromHeight(48),
                                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                                   ),
                                 ),
@@ -204,10 +197,10 @@ class _AiDietPatternSheetState extends State<AiDietPatternSheet> {
       onSelected: (_) {
         if (_selectedDays != days) { setState(() => _selectedDays = days); _loadInsight(); }
       },
-      selectedColor: AppColors.aiAccent,
+      selectedColor: AppColors.aiFill,
       backgroundColor: AppColors.surfaceSubtle(context),
-      labelStyle: AppTypography.body(fontSize: 11, fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500, color: isSelected ? Colors.white : AppColors.textSecondary(context)),
-      side: BorderSide(color: isSelected ? AppColors.aiAccent : AppColors.border(context)),
+      labelStyle: AppTypography.numeric(fontSize: 11, fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500, color: isSelected ? Colors.white : AppColors.textSecondary(context)),
+      side: BorderSide(color: isSelected ? AppColors.aiFill : AppColors.border(context)),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       visualDensity: VisualDensity.compact,
       showCheckmark: false,

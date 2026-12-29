@@ -165,5 +165,28 @@ void main() {
       expect(port.speechCalls, equals(1));
       expect(ctrl.savedMeal, isNull);
     });
+
+    test('boundary validation and invariant: empty transcript with missing key never saves', () async {
+      final store = _Store()
+        ..values['ai_inference_provider'] = AiInferenceProvider.openRouter.storageValue;
+      SecureStorageService.setMockInstance(SecureStorageService.withStorage(store));
+      final ctrl = _MealCtrl();
+      FoodEntryController.setMockInstance(ctrl);
+      final invalid = '   ';
+      final invariant = ctrl.savedMeal;
+
+      await expectLater(
+        () => VoiceMealAnalyzer.analyzeAndSave(
+          text: invalid,
+          mealType: 'Snack',
+          effectiveLanguage: 'en',
+          voiceDictationLabel: 'Voice',
+          missingApiKeyMessage: 'Missing key',
+        ),
+        throwsA(isA<Exception>()),
+      );
+      expect(invariant, isNull);
+      expect(ctrl.savedMeal, isNull);
+    });
   });
 }
