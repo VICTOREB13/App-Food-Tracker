@@ -3,6 +3,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:food_tracker/core/database/daos/database_schema.dart';
 import 'package:food_tracker/core/database/database_service.dart';
@@ -38,6 +39,7 @@ void main() {
   late SecureStorageService storageService;
 
   setUp(() async {
+    SharedPreferences.setMockInitialValues({});
     db = await databaseFactoryFfi.openDatabase(
       inMemoryDatabasePath,
       options: OpenDatabaseOptions(

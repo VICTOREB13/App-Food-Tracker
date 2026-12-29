@@ -1,5 +1,6 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:food_tracker/features/settings_profile/settings_profile.dart';
 import 'package:food_tracker/core/database/database_service.dart';
@@ -425,6 +426,7 @@ void main() {
       );
       DatabaseService.instance.setDatabaseForTesting(db);
 
+      SharedPreferences.setMockInitialValues({});
       final fakeStorage = FakeFlutterSecureStorage();
       SecureStorageService.setMockInstance(SecureStorageService.withStorage(fakeStorage));
       SettingsController.resetInstance();

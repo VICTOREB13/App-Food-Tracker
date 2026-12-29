@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:food_tracker/core/models/gemini_model_info.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
 import 'package:food_tracker/features/settings_profile/widgets/gemini_model_selector_card.dart';
@@ -40,6 +41,7 @@ class _FakeSecureStorage extends Fake implements FlutterSecureStorage {
 
 void main() {
   setUp(() {
+    SharedPreferences.setMockInitialValues({});
     SecureStorageService.setMockInstance(
       SecureStorageService.withStorage(_FakeSecureStorage()),
     );

@@ -58,6 +58,7 @@ void main() {
     late SettingsController controller;
 
     setUp(() async {
+      SharedPreferences.setMockInitialValues({});
       fakeStorage = FakeSecureStorage();
       SecureStorageService.setMockInstance(SecureStorageService.withStorage(fakeStorage));
 

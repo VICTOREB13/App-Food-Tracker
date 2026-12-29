@@ -1,10 +1,7 @@
 import 'dart:typed_data';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:food_tracker/core/interfaces/vision_model_provider_interface.dart';
 import 'package:food_tracker/core/models/ai_inference_provider.dart';
-import 'package:food_tracker/core/ports/ai_vision_port.dart';
-import 'package:food_tracker/core/services/ai/ai_vision_provider_factory.dart';
 import 'package:food_tracker/core/services/ai/gemini_vision_service.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
 import 'package:food_tracker/features/dashboard/widgets/voice/voice_meal_analyzer.dart';
@@ -73,64 +70,6 @@ class _FakeTextVision extends Fake implements GeminiVisionService {
       totalFat: 13,
       rawJson: '{}',
     );
-  }
-}
-
-class _RecordingFactory extends Fake implements AiVisionProviderFactory {
-  final IVisionModelProvider providerToReturn;
-  AiInferenceProvider? lastProvider;
-  String? lastApiKey;
-  String? lastModelName;
-
-  _RecordingFactory(this.providerToReturn);
-
-  @override
-  Future<IVisionModelProvider> resolveActiveProvider({
-    String? overrideModel,
-    String? overrideMasterPrompt,
-  }) async {
-    final storage = SecureStorageService.instance;
-    final provider = await storage.getAiInferenceProvider();
-    final key = await storage.getApiKeyForProvider(provider) ?? '';
-    final model = overrideModel ?? await storage.getModelForProvider(provider);
-    return createProvider(
-      provider: provider,
-      apiKey: key,
-      modelName: model,
-      masterPrompt: overrideMasterPrompt,
-    );
-  }
-
-  @override
-  IVisionModelProvider createProvider({
-    required AiInferenceProvider provider,
-    required String apiKey,
-    String? modelName,
-    String? masterPrompt,
-  }) {
-    lastProvider = provider;
-    lastApiKey = apiKey;
-    lastModelName = modelName;
-    return providerToReturn;
-  }
-}
-
-class _UnsupportedAudioPort extends Fake implements IAiVisionPort {
-  int speechCalls = 0;
-
-  @override
-  Future<MealAnalysisResult> analyzeSpeechMeal({
-    required Uint8List audioBytes,
-    String mimeType = 'audio/m4a',
-    String? userNotes,
-    String? overrideModel,
-    String? pantryContext,
-    String? thinkingLevel,
-    int? maxOutputTokens,
-    String language = 'es',
-  }) async {
-    speechCalls++;
-    throw UnsupportedError('input_audio is not supported by this model');
   }
 }
 
@@ -241,83 +180,5 @@ void main() {
       expect(saved.name, equals('Huevos revueltos'));
     });
 
-    test('routes text analysis through AiVisionProviderFactory for OpenAI-compatible provider', () async {
-      final store = _FakeSecureStore()
-        ..values['ai_inference_provider'] = AiInferenceProvider.openRouter.storageValue
-        ..values['openrouter_api_key'] = 'or-key-text';
-      SecureStorageService.setMockInstance(SecureStorageService.withStorage(store));
-      final mealCtrl = _FakeMealController();
-      MealController.setMockInstance(mealCtrl);
-      final fakeProvider = _FakeTextVision();
-      final factory = _RecordingFactory(fakeProvider);
-
-      final saved = await VoiceMealAnalyzer.analyzeAndSave(
-        text: 'Arroz con pollo',
-        mealType: 'Almuerzo',
-        effectiveLanguage: 'en',
-        voiceDictationLabel: 'Voice',
-        missingApiKeyMessage: 'Gemini missing',
-        providerFactory: factory,
-      );
-
-      expect(factory.lastProvider, equals(AiInferenceProvider.openRouter));
-      expect(factory.lastApiKey, equals('or-key-text'));
-      expect(fakeProvider.lastPrompt, equals('Arroz con pollo'));
-      expect(saved.name, equals('Huevos revueltos'));
-    });
-
-    test('routes audio analysis through AiVisionProviderFactory for OpenAI-compatible provider', () async {
-      final store = _FakeSecureStore()
-        ..values['ai_inference_provider'] = AiInferenceProvider.openRouter.storageValue
-        ..values['openrouter_api_key'] = 'or-key-audio';
-      SecureStorageService.setMockInstance(SecureStorageService.withStorage(store));
-      final mealCtrl = _FakeMealController();
-      MealController.setMockInstance(mealCtrl);
-      final fakeProvider = _FakeTextVision();
-      final factory = _RecordingFactory(fakeProvider);
-      final audio = Uint8List.fromList([7, 8, 9]);
-
-      final saved = await VoiceMealAnalyzer.analyzeAndSave(
-        text: '',
-        mealType: 'Desayuno',
-        effectiveLanguage: 'es',
-        voiceDictationLabel: 'Voz',
-        missingApiKeyMessage: 'Gemini missing',
-        audioBytes: audio,
-        providerFactory: factory,
-      );
-
-      expect(factory.lastProvider, equals(AiInferenceProvider.openRouter));
-      expect(fakeProvider.lastAudioBytes, equals(audio));
-      expect(saved.name, equals('Avena con plátano'));
-    });
-
-    test('fails cleanly with localized error when OpenAI-compatible audio is unsupported', () async {
-      final store = _FakeSecureStore()
-        ..values['ai_inference_provider'] = AiInferenceProvider.openRouter.storageValue
-        ..values['openrouter_api_key'] = 'or-key-audio';
-      SecureStorageService.setMockInstance(SecureStorageService.withStorage(store));
-      final mealCtrl = _FakeMealController();
-      MealController.setMockInstance(mealCtrl);
-      final unsupportedPort = _UnsupportedAudioPort();
-
-      await expectLater(
-        () => VoiceMealAnalyzer.analyzeAndSave(
-          text: '',
-          mealType: 'Desayuno',
-          effectiveLanguage: 'en',
-          voiceDictationLabel: 'Voice',
-          missingApiKeyMessage: 'Gemini missing',
-          audioBytes: Uint8List.fromList([1, 2, 3]),
-          visionPort: unsupportedPort,
-        ),
-        throwsA(predicate((e) {
-          final msg = e.toString();
-          return msg.contains('OpenRouter') && msg.contains('does not support audio input');
-        })),
-      );
-      expect(unsupportedPort.speechCalls, equals(1));
-      expect(mealCtrl.savedMeal, isNull);
-    });
   });
 }

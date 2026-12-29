@@ -4,6 +4,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:food_tracker/features/settings_profile/settings_profile.dart';
 import 'package:food_tracker/core/database/daos/database_schema.dart';
@@ -99,6 +100,7 @@ void main() {
   late SettingsController controller;
 
   setUp(() async {
+    SharedPreferences.setMockInitialValues({});
     fakeStorage = AdversarialFakeStorage();
     SecureStorageService.setMockInstance(SecureStorageService.withStorage(fakeStorage));
 

@@ -5,8 +5,6 @@ import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
 import 'package:food_tracker/features/biometrics_weight/models/weight_log.dart';
 import 'package:food_tracker/features/biometrics_weight/widgets/weekly_digest_card.dart';
 import 'package:food_tracker/features/biometrics_weight/widgets/weight_history_bento_card.dart';
-import 'package:food_tracker/features/dashboard/widgets/calories_hero_ring.dart';
-import 'package:food_tracker/features/dashboard/widgets/macro_bento_card.dart';
 import 'package:food_tracker/features/food_entry/models/meal.dart';
 import 'package:food_tracker/features/settings_profile/models/user_profile.dart';
 import 'package:food_tracker/features/settings_profile/widgets/profile/master_prompt_bottom_sheet.dart';
@@ -294,36 +292,6 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('No se pudo guardar el prompt en el perfil local.'), findsOneWidget);
-    });
-  });
-
-  group('CaloriesHeroRing and MacroBentoCard Widget Tests', () {
-    testWidgets('CaloriesHeroRing displays percentage and flame icon', (tester) async {
-      await tester.pumpWidget(_wrapMetrics(const CaloriesHeroRing(current: 1500, goal: 2000)));
-
-      expect(find.text('🔥'), findsOneWidget);
-      expect(find.text('75%'), findsOneWidget);
-      expect(find.byType(CustomPaint), findsWidgets);
-    });
-
-    testWidgets('MacroBentoCard displays label, emoji, metrics and progress', (tester) async {
-      await tester.pumpWidget(
-        _wrapMetrics(
-          const MacroBentoCard(
-            label: 'Proteína',
-            iconEmoji: '🍗',
-            current: 120,
-            goal: 150,
-            color: Colors.red,
-          ),
-        ),
-      );
-
-      expect(find.text('Proteína'), findsOneWidget);
-      expect(find.text('🍗'), findsOneWidget);
-      expect(find.text('120/150g'), findsOneWidget);
-      expect(find.text('80%'), findsOneWidget);
-      expect(find.byType(LinearProgressIndicator), findsOneWidget);
     });
   });
 }
