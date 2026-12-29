@@ -479,7 +479,7 @@ jobs:
           from pathlib import Path
 
           tag = os.environ.get("GITHUB_REF_NAME", "v1.1.0")
-          clean_ver = tag.lstrip("v")
+          clean_ver = re.split(r"[-+]", tag.lstrip("v"), maxsplit=1)[0]
           major = clean_ver.split(".")[0]
 
           candidates = [
@@ -553,7 +553,7 @@ jobs:
           name: Victor Engineer - Food Tracker ${{ github.ref_name }}
           body_path: dist/RELEASE_NOTES.md
           draft: false
-          prerelease: ${{ contains(github.ref_name, 'alpha') || contains(github.ref_name, 'beta') }}
+          prerelease: ${{ contains(github.ref_name, 'alpha') || contains(github.ref_name, 'beta') || contains(github.ref_name, '-rc') }}
           generate_release_notes: false
           fail_on_unmatched_files: true
           files: |

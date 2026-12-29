@@ -60,13 +60,13 @@ dependencies {
 }
 
 // Cancel Flutter's 1000/2000/4000 ABI versionCode offset so all APKs share one unified versionCode.
-afterEvaluate {
-    def rawVersionCode = flutter.versionCode
-    if (rawVersionCode != null) {
-        int unifiedVersionCode = rawVersionCode.toString().toInteger()
-        android.applicationVariants.all { variant ->
-            variant.outputs.all { output ->
-                output.versionCodeOverride = unifiedVersionCode
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        def rawVersionCode = flutter.versionCode
+        if (rawVersionCode != null) {
+            int unifiedVersionCode = rawVersionCode.toString().toInteger()
+            variant.outputs.each { output ->
+                output.versionCode.set(unifiedVersionCode)
             }
         }
     }

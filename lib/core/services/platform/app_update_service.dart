@@ -34,7 +34,6 @@ class AppUpdateService implements IAppUpdateService {
   static const String _latestReleaseCacheKey = 'latest_release_cache_json';
   static const String _latestReleaseCacheTsKey = 'latest_release_cache_ts';
   static const String _latestReleaseEtagKey = 'latest_release_cache_etag';
-  static final RegExp _leadingDigits = RegExp(r'^\d+');
 
   AppUpdateService({
     http.Client? client,
@@ -173,18 +172,8 @@ class AppUpdateService implements IAppUpdateService {
   }
 
   @override
-  bool isUpdateAvailable(String currentVersion, String latestTag) {
-    final currentSemVer = _parseSemVer(currentVersion);
-    final latestSemVer = _parseSemVer(latestTag);
-    final length = currentSemVer.length > latestSemVer.length ? currentSemVer.length : latestSemVer.length;
-    for (int i = 0; i < length; i++) {
-      final currentPart = i < currentSemVer.length ? currentSemVer[i] : 0;
-      final latestPart = i < latestSemVer.length ? latestSemVer[i] : 0;
-      if (latestPart > currentPart) return true;
-      if (latestPart < currentPart) return false;
-    }
-    return false;
-  }
+  bool isUpdateAvailable(String currentVersion, String latestTag) =>
+      AppUpdateSecurityHelper.isVersionNewer(currentVersion, latestTag);
 
   @override
   Future<List<String>> getSupportedAbis() async {
@@ -270,20 +259,5 @@ class AppUpdateService implements IAppUpdateService {
     final updatesDir = Directory(path.join(baseDir.path, 'updates'));
     if (!await updatesDir.exists()) await updatesDir.create(recursive: true);
     return updatesDir;
-  }
-
-  List<int> _parseSemVer(String raw) {
-    var text = raw.trim();
-    if (text.startsWith('v') || text.startsWith('V')) text = text.substring(1).trim();
-    final plusIndex = text.indexOf('+');
-    if (plusIndex != -1) text = text.substring(0, plusIndex).trim();
-    final dashIndex = text.indexOf('-');
-    if (dashIndex != -1) text = text.substring(0, dashIndex).trim();
-    if (text.isEmpty) return [0, 0, 0];
-    final numbers = text.split('.').map((part) => int.tryParse(part) ?? int.parse(_leadingDigits.firstMatch(part)?.group(0) ?? '0')).toList();
-    while (numbers.length < 3) {
-      numbers.add(0);
-    }
-    return numbers;
   }
 }

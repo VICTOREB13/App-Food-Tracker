@@ -205,5 +205,14 @@ void main() {
       final service = AppUpdateService();
       expect(await service.getSupportedAbis(), isEmpty);
     });
+
+    test('isVersionNewer compares SemVer prerelease identifiers accurately', () {
+      expect(AppUpdateSecurityHelper.isVersionNewer('2.0.0-rc.1', 'v2.0.0'), isTrue);
+      expect(AppUpdateSecurityHelper.isVersionNewer('2.0.0-rc.1', 'v2.0.0-rc.2'), isTrue);
+      expect(AppUpdateSecurityHelper.isVersionNewer('2.0.0-rc.10', 'v2.0.0-rc.2'), isFalse);
+      expect(AppUpdateSecurityHelper.isVersionNewer('2.0.0', 'v2.0.0-rc.1'), isFalse);
+      expect(AppUpdateSecurityHelper.isVersionNewer('1.10.1', 'v2.0.0-rc.1'), isTrue);
+      expect(AppUpdateSecurityHelper.isVersionNewer('2.0.0-alpha.1', 'v2.0.0-beta.1'), isTrue);
+    });
   });
 }

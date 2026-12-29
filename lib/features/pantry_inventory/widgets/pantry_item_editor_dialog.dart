@@ -28,6 +28,7 @@ class _PantryItemEditorDialogState extends State<PantryItemEditorDialog> {
   late final TextEditingController _nameCtrl, _brandCtrl, _servingSizeCtrl;
   late final TextEditingController _packageWeightCtrl, _calCtrl, _protCtrl, _carbsCtrl, _fatCtrl;
   String? _nameError;
+  bool _isSaving = false;
 
   @override
   void initState() {
@@ -52,12 +53,16 @@ class _PantryItemEditorDialogState extends State<PantryItemEditorDialog> {
   }
 
   Future<void> _handleSave() async {
+    if (_isSaving) return;
     final name = _nameCtrl.text.trim();
     if (name.isEmpty) {
       setState(() => _nameError = AppLocalizations.of(context).pantryNameRequiredError);
       return;
     }
-    if (_nameError != null) setState(() => _nameError = null);
+    setState(() {
+      _nameError = null;
+      _isSaving = true;
+    });
 
     final serving = parseLocalizedDouble(_servingSizeCtrl.text) ?? 100.0;
     final package = parseLocalizedDouble(_packageWeightCtrl.text);
@@ -91,14 +96,17 @@ class _PantryItemEditorDialogState extends State<PantryItemEditorDialog> {
       stockQuantity: existing?.stockQuantity,
     );
 
-    final dao = resolveService<DatabaseService>(() => DatabaseService.instance).pantryDao;
-    if (widget.initialItem == null) {
-      await dao.insertPantryItem(newItem);
-    } else {
-      await dao.updatePantryItem(newItem);
+    try {
+      final dao = resolveService<DatabaseService>(() => DatabaseService.instance).pantryDao;
+      if (widget.initialItem == null) {
+        await dao.insertPantryItem(newItem);
+      } else {
+        await dao.updatePantryItem(newItem);
+      }
+      if (mounted) Navigator.of(context).pop(newItem);
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
     }
-
-    if (mounted) Navigator.of(context).pop(newItem);
   }
 
   @override
@@ -228,7 +236,7 @@ class _PantryItemEditorDialogState extends State<PantryItemEditorDialog> {
                   const SizedBox(width: 8),
                   ElevatedButton(
                     key: const Key('pantry_save_button'),
-                    onPressed: _handleSave,
+                    onPressed: _isSaving ? null : _handleSave,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.primaryFill,
                       foregroundColor: Colors.white,

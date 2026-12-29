@@ -9,8 +9,64 @@ class AppUpdateSecurityHelper {
 
   static final RegExp _sha256HexPattern = RegExp(r'^[a-fA-F0-9]{64}$');
   static final RegExp _leadingV = RegExp(r'^[vV]');
+  static final RegExp _leadingDigits = RegExp(r'^\d+');
   static final RegExp _unsafeSlugChars = RegExp(r'[^a-zA-Z0-9._-]+');
   static final RegExp _edgeUnderscores = RegExp(r'^_+|_+$');
+
+  /// Compares SemVer tags including prerelease identifiers (stable > prerelease).
+  static bool isVersionNewer(String currentVersion, String latestTag) {
+    final cur = _splitSemVer(currentVersion);
+    final lat = _splitSemVer(latestTag);
+    final len = cur.$1.length > lat.$1.length ? cur.$1.length : lat.$1.length;
+    for (int i = 0; i < len; i++) {
+      final c = i < cur.$1.length ? cur.$1[i] : 0;
+      final l = i < lat.$1.length ? lat.$1[i] : 0;
+      if (l > c) return true;
+      if (l < c) return false;
+    }
+    if (cur.$2.isEmpty && lat.$2.isEmpty) return false;
+    if (cur.$2.isNotEmpty && lat.$2.isEmpty) return true;
+    if (cur.$2.isEmpty && lat.$2.isNotEmpty) return false;
+    final pLen = cur.$2.length > lat.$2.length ? cur.$2.length : lat.$2.length;
+    for (int i = 0; i < pLen; i++) {
+      if (i >= cur.$2.length) return true;
+      if (i >= lat.$2.length) return false;
+      final c = cur.$2[i];
+      final l = lat.$2[i];
+      final cNum = int.tryParse(c);
+      final lNum = int.tryParse(l);
+      if (cNum != null && lNum != null) {
+        if (lNum != cNum) return lNum > cNum;
+      } else if (cNum != null || lNum != null) {
+        return cNum != null;
+      } else {
+        final cmp = l.compareTo(c);
+        if (cmp != 0) return cmp > 0;
+      }
+    }
+    return false;
+  }
+
+  static (List<int>, List<String>) _splitSemVer(String raw) {
+    var text = raw.trim();
+    if (text.startsWith('v') || text.startsWith('V')) text = text.substring(1).trim();
+    final plusIndex = text.indexOf('+');
+    if (plusIndex != -1) text = text.substring(0, plusIndex).trim();
+    final dashIndex = text.indexOf('-');
+    final pre = dashIndex == -1
+        ? const <String>[]
+        : text.substring(dashIndex + 1).trim().split('.').where((p) => p.isNotEmpty).toList();
+    final coreText = dashIndex == -1 ? text : text.substring(0, dashIndex).trim();
+    if (coreText.isEmpty) return ([0, 0, 0], pre);
+    final nums = coreText
+        .split('.')
+        .map((part) => int.tryParse(part) ?? int.parse(_leadingDigits.firstMatch(part)?.group(0) ?? '0'))
+        .toList();
+    while (nums.length < 3) {
+      nums.add(0);
+    }
+    return (nums, pre);
+  }
 
   /// Builds a deterministic per-ABI APK filename inside the updates cache directory.
   /// Uses `update_v<sanitizedTag>_<sanitizedAbi>.apk` when [assetKey] is non-empty.
