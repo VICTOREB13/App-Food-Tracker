@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:food_tracker/core/di/service_registry.dart';
 import 'package:food_tracker/core/domain/pantry_item.dart';
 import 'package:food_tracker/core/database/database_service.dart';
+import 'package:food_tracker/core/utils/text_normalizer.dart';
 import 'package:food_tracker/features/dashboard/services/local_speech_meal_parser.dart';
 import 'package:food_tracker/features/food_entry/food_entry.dart';
 
@@ -18,7 +19,7 @@ class LocalSpeechMealSaver {
     final trimmed = transcript.trim();
     if (trimmed.isEmpty) return null;
 
-    final pantryItems = await _loadPantrySafely();
+    final pantryItems = await _loadPantryCandidatesSafely(trimmed);
     if (pantryItems.isEmpty) return null;
 
     final parsed = LocalSpeechMealParser.parse(
@@ -54,11 +55,29 @@ class LocalSpeechMealSaver {
     return meal;
   }
 
-  static Future<List<PantryItem>> _loadPantrySafely() async {
-    try {
-      return await resolveService<DatabaseService>(() => DatabaseService.instance).pantryDao.getPantryItems();
-    } catch (_) {
-      return const [];
+  static Future<List<PantryItem>> _loadPantryCandidatesSafely(String transcript) async {
+    final queries = LocalSpeechMealParser.extractFoodQueries(transcript);
+    if (queries.isEmpty) return const [];
+    final dao = resolveService<DatabaseService>(() => DatabaseService.instance).pantryDao;
+    final byId = <String, PantryItem>{};
+    for (final query in queries) {
+      try {
+        var matches = await dao.getPantryItems(query: query);
+        if (matches.isEmpty) {
+          final tokens = TextNormalizer.tokenize(query).where((t) => t.length >= 3);
+          if (tokens.length > 1) {
+            final tokenMatches = <PantryItem>[];
+            for (final token in tokens) {
+              tokenMatches.addAll(await dao.getPantryItems(query: token));
+            }
+            matches = tokenMatches;
+          }
+        }
+        for (final item in matches) {
+          byId[item.id] = item;
+        }
+      } catch (_) {}
     }
+    return byId.values.toList(growable: false);
   }
 }

@@ -470,5 +470,27 @@ void main() {
       expect(task.status, equals(AnalysisStatus.completed));
       expect(imageProcessor.requestedDimensions, equals([768]));
     });
+
+    test('invokes onMealCommitted exactly once on commit without double-refreshing FoodEntryController', () async {
+      var hookCalls = 0, foodEntryLoadCalls = 0;
+      final committed = Completer<void>();
+      FoodEntryController.setMockInstance(_CountingFoodEntryController(() => foodEntryLoadCalls++));
+      AnalysisQueueService.instance.onMealCommitted = () { hookCalls++; if (!committed.isCompleted) committed.complete(); };
+      addTearDown(() => AnalysisQueueService.instance.onMealCommitted = null);
+      final task = await AnalysisQueueService.instance.enqueueMealAnalysis(
+        rawImageBytes: Uint8List.fromList([3, 4, 5]), mealType: 'Cena', date: DateTime(2026, 10, 4),
+      );
+      await committed.future.timeout(const Duration(seconds: 5));
+      expect(task.status, equals(AnalysisStatus.completed));
+      expect(hookCalls, equals(1));
+      expect(foodEntryLoadCalls, equals(0));
+    });
   });
+}
+
+class _CountingFoodEntryController extends FoodEntryController {
+  final void Function() onLoad;
+  _CountingFoodEntryController(this.onLoad);
+  @override
+  Future<void> loadMeals({DateTime? date}) async => onLoad();
 }

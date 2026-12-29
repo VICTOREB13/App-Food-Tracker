@@ -99,16 +99,17 @@ class DashboardController extends ChangeNotifier {
   Future<void> loadDashboardData() => _loadAll();
 
   Future<void> _loadAll() async {
-    await refreshGoals(syncWidgets: false);
+    await refreshGoals(syncWidgets: false, notify: false);
     await Future.wait([
-      loadMeals(refreshStreakAfter: false, syncWidgets: false),
-      refreshStreak(),
-      refreshWeight(),
+      loadMeals(refreshStreakAfter: false, syncWidgets: false, notify: false),
+      refreshStreak(notify: false),
+      refreshWeight(notify: false),
     ]);
+    notifyListeners();
     await _syncNativeWidgets();
   }
 
-  Future<void> refreshGoals({bool syncWidgets = true}) async {
+  Future<void> refreshGoals({bool syncWidgets = true, bool notify = true}) async {
     try {
       final goals = await _secureStorage.getDailyGoals();
       _state = _state.copyWith(goals: goals);
@@ -117,7 +118,7 @@ class DashboardController extends ChangeNotifier {
       _state = _state.copyWith(goals: const DailyGoals());
       _recalculateNutrition();
     }
-    notifyListeners();
+    if (notify) notifyListeners();
     if (syncWidgets) await _syncNativeWidgets();
   }
 
@@ -142,17 +143,18 @@ class DashboardController extends ChangeNotifier {
   Future<void> loadMeals({
     bool refreshStreakAfter = true,
     bool syncWidgets = true,
+    bool notify = true,
   }) async {
     final requestId = ++_mealsRequestId;
     _state = _state.copyWith(isLoading: true);
-    notifyListeners();
+    if (notify) notifyListeners();
     try {
       final fetchedMeals = await _db.getMealsForDay(_state.selectedDate);
       if (requestId != _mealsRequestId) return;
       _errorMessage = null;
       _state = _state.copyWith(meals: fetchedMeals);
       _recalculateNutrition();
-      if (refreshStreakAfter) await refreshStreak();
+      if (refreshStreakAfter) await refreshStreak(notify: notify);
     } catch (e) {
       if (requestId != _mealsRequestId) return;
       _errorMessage = e.toString();
@@ -160,7 +162,7 @@ class DashboardController extends ChangeNotifier {
     } finally {
       if (requestId == _mealsRequestId) {
         _state = _state.copyWith(isLoading: false);
-        notifyListeners();
+        if (notify) notifyListeners();
         if (syncWidgets) await _syncNativeWidgets();
       }
     }
@@ -189,7 +191,7 @@ class DashboardController extends ChangeNotifier {
     _state = _state.copyWith(budget: budget, macros: macros);
   }
 
-  Future<void> refreshStreak() async {
+  Future<void> refreshStreak({bool notify = true}) async {
     try {
       final dates = await _db.getDistinctMealDates();
       final streak = StreakCalculator.calculateStreakFromDates(dates);
@@ -197,17 +199,17 @@ class DashboardController extends ChangeNotifier {
     } catch (_) {
       _state = _state.copyWith(streakDays: 0);
     }
-    notifyListeners();
+    if (notify) notifyListeners();
   }
 
-  Future<void> refreshWeight() async {
+  Future<void> refreshWeight({bool notify = true}) async {
     try {
       final weight = _biometrics.latestWeightLog?.weight ?? _biometrics.currentWeight;
       _state = _state.copyWith(currentWeight: weight);
     } catch (_) {
       _state = _state.copyWith(currentWeight: null);
     }
-    notifyListeners();
+    if (notify) notifyListeners();
   }
 
   Future<void> saveMeal(Meal meal) async {

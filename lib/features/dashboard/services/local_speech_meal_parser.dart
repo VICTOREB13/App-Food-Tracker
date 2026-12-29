@@ -82,6 +82,24 @@ class LocalSpeechMealParser {
     caseSensitive: false,
   );
 
+  /// Extracts normalized food query phrases per component for targeted FTS5 pantry lookups.
+  static List<String> extractFoodQueries(String transcript) {
+    final cleaned = transcript
+        .trim()
+        .replaceAllMapped(RegExp(r'(\d),(\d)'), (m) => '${m[1]}.${m[2]}')
+        .replaceAll(_leadingFillerRe, '')
+        .replaceAll(_trailingMealContextRe, '')
+        .trim();
+    if (cleaned.isEmpty) return const [];
+    final segments = MealDecomposer.extractComponents(cleaned);
+    final source = segments.isEmpty ? [cleaned] : segments;
+    return source
+        .map((s) => parseComponent(s).foodQuery.trim())
+        .where((q) => q.isNotEmpty)
+        .toSet()
+        .toList(growable: false);
+  }
+
   static LocalSpeechParseResult parse({
     required String transcript,
     required List<PantryItem> pantryItems,

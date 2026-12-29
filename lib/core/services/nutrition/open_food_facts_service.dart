@@ -6,12 +6,18 @@ import 'package:food_tracker/core/domain/pantry_item.dart';
 
 class OpenFoodFactsService {
   static final OpenFoodFactsService instance = OpenFoodFactsService._();
-  OpenFoodFactsService._() : _client = http.Client();
+  OpenFoodFactsService._() : _client = http.Client(), _ownsClient = true;
 
   @visibleForTesting
-  OpenFoodFactsService.withClient(http.Client client) : _client = client;
+  OpenFoodFactsService.withClient(http.Client client) : _client = client, _ownsClient = false;
 
   final http.Client _client;
+  final bool _ownsClient;
+
+  /// Closes the underlying HTTP client if owned by this instance.
+  void close() {
+    if (_ownsClient) _client.close();
+  }
 
   static const String _productFieldsParam =
       'fields=product_name_es,product_name,generic_name_es,generic_name,'
