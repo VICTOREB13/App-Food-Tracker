@@ -201,5 +201,23 @@ void main() {
       expect(ctrl.budget.consumedCalories, equals(350.0));
       expect(ctrl.isLoading, isFalse);
     });
+
+    test('boundary validation and invariant: empty day yields zeroed consumed budget', () async {
+      final db = _StubDashboardDb()..defaultMeals = const [];
+      final ctrl = DashboardController(
+        databaseService: db,
+        secureStoragePort: _StubGoalsStorage(),
+        appWidgetSyncPort: _SpyWidgetSync(),
+        initialDate: DateTime(2026, 12, 27),
+      );
+      addTearDown(ctrl.dispose);
+
+      await ctrl.loadDashboardData();
+      final boundary = ctrl.meals;
+      final invariant = ctrl.budget.consumedCalories;
+      expect(boundary, isEmpty);
+      expect(invariant, equals(0.0));
+      expect(ctrl.budget.remainingCalories, equals(1000.0));
+    });
   });
 }

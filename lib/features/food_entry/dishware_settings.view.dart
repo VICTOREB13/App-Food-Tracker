@@ -6,8 +6,11 @@ import 'package:food_tracker/features/food_entry/models/calibrated_dishware.dart
 import 'package:food_tracker/l10n/app_localizations.dart';
 
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
+import 'package:food_tracker/core/ui/components/confirmation_dialog.dart';
 import 'package:food_tracker/core/ui/components/ve_app_bar.dart';
 import 'package:food_tracker/core/ui/components/ve_card.dart';
+import 'package:food_tracker/core/ui/components/ve_dialog_header.dart';
+import 'package:food_tracker/core/utils/number_parser.dart';
 
 class DishwareSettingsScreen extends StatefulWidget {
   const DishwareSettingsScreen({super.key});
@@ -54,6 +57,12 @@ class _DishwareSettingsScreenState extends State<DishwareSettingsScreen> {
   }
 
   Future<void> _deleteDishware(CalibratedDishware item) async {
+    final l10n = AppLocalizations.of(context);
+    final ok = await showVeConfirmationDialog(
+      context, title: l10n.deleteDishwareConfirmTitle,
+      message: l10n.deleteDishwareConfirmMessage, confirmLabel: l10n.delete, isDestructive: true,
+    );
+    if (ok != true || !mounted) return;
     await resolveService<FoodEntryController>(() => FoodEntryController.instance).deleteDishware(item.id);
     _loadDishware();
   }
@@ -74,7 +83,7 @@ class _DishwareSettingsScreenState extends State<DishwareSettingsScreen> {
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _showAddEditDialog(),
-        backgroundColor: AppColors.primary,
+        backgroundColor: AppColors.primaryFill,
         icon: const Icon(Icons.add, color: Colors.white),
         label: Text(l10n.newDishAction, style: AppTypography.body(fontWeight: FontWeight.w700, color: Colors.white)),
       ),
@@ -151,14 +160,14 @@ class _DishwareSettingsScreenState extends State<DishwareSettingsScreen> {
               if (dish.isDefault)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(4)),
-                  child: Text(l10n.defaultReferenceBadge, style: AppTypography.body(fontSize: 9, fontWeight: FontWeight.w800, color: Colors.white)),
+                  decoration: BoxDecoration(color: AppColors.primaryFill, borderRadius: BorderRadius.circular(4)),
+                  child: Text(l10n.defaultReferenceBadge, style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white)),
                 ),
             ],
           ),
           subtitle: Text(
             l10n.dishDimensions(dish.diameterCm.toStringAsFixed(1), dish.depthCm.toStringAsFixed(1)),
-            style: AppTypography.body(fontSize: 12, color: AppColors.textSecondary(context)),
+            style: AppTypography.numeric(fontSize: 12, color: AppColors.textSecondary(context)),
           ),
           trailing: PopupMenuButton<String>(
             icon: const Icon(Icons.more_vert, size: 20),
@@ -197,6 +206,7 @@ class _DishwareEditorDialogState extends State<_DishwareEditorDialog> {
   late final TextEditingController _diameterCtrl;
   late final TextEditingController _depthCtrl;
   late bool _isDefault;
+  String? _nameError;
 
   @override
   void initState() {
@@ -209,21 +219,15 @@ class _DishwareEditorDialogState extends State<_DishwareEditorDialog> {
   }
 
   @override
-  void dispose() {
-    _nameCtrl.dispose();
-    _diameterCtrl.dispose();
-    _depthCtrl.dispose();
-    super.dispose();
-  }
+  void dispose() { _nameCtrl.dispose(); _diameterCtrl.dispose(); _depthCtrl.dispose(); super.dispose(); }
 
   Future<void> _save() async {
     final name = _nameCtrl.text.trim();
-    if (name.isEmpty) return;
+    if (name.isEmpty) { setState(() => _nameError = AppLocalizations.of(context).dishNameRequiredError); return; }
     final dishware = CalibratedDishware(
-      id: widget.existing?.id,
-      name: name,
-      diameterCm: double.tryParse(_diameterCtrl.text.trim()) ?? 26.0,
-      depthCm: double.tryParse(_depthCtrl.text.trim()) ?? 2.0,
+      id: widget.existing?.id, name: name,
+      diameterCm: parseLocalizedDouble(_diameterCtrl.text) ?? 26.0,
+      depthCm: parseLocalizedDouble(_depthCtrl.text) ?? 2.0,
       isDefault: _isDefault,
     );
     final ctrl = resolveService<FoodEntryController>(() => FoodEntryController.instance);
@@ -235,49 +239,36 @@ class _DishwareEditorDialogState extends State<_DishwareEditorDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return AlertDialog(
-      backgroundColor: AppColors.surface(context),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: AppColors.border(context))),
-      title: Text(widget.existing == null ? l10n.calibrateDishTitle : l10n.editDishTitle, style: AppTypography.display(fontWeight: FontWeight.w700)),
-      content: SingleChildScrollView(
+    return VeDialogSurface(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 16, 16, 16),
         child: Column(
-          mainAxisSize: MainAxisSize.min,
+          mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            TextField(controller: _nameCtrl, decoration: InputDecoration(labelText: l10n.dishNameWithExample)),
+            VeDialogHeader(title: widget.existing == null ? l10n.calibrateDishTitle : l10n.editDishTitle, icon: Icons.straighten_rounded),
             const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _diameterCtrl,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    decoration: InputDecoration(labelText: l10n.diameterLabel, suffixText: 'cm'),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: TextField(
-                    controller: _depthCtrl,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    decoration: InputDecoration(labelText: l10n.depthLabel, suffixText: 'cm'),
-                  ),
-                ),
-              ],
+            TextField(
+              controller: _nameCtrl,
+              onChanged: (_) { if (_nameError != null) setState(() => _nameError = null); },
+              decoration: InputDecoration(labelText: l10n.dishNameWithExample, errorText: _nameError),
             ),
             const SizedBox(height: 12),
-            CheckboxListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(l10n.useAsDefaultReference, style: AppTypography.body(fontSize: 12)),
-              value: _isDefault,
-              onChanged: (val) => setState(() => _isDefault = val ?? false),
-            ),
+            Row(children: [
+              Expanded(child: TextField(controller: _diameterCtrl, style: AppTypography.numeric(fontSize: 14), keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: l10n.diameterLabel, suffixText: 'cm'))),
+              const SizedBox(width: 12),
+              Expanded(child: TextField(controller: _depthCtrl, style: AppTypography.numeric(fontSize: 14), keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: l10n.depthLabel, suffixText: 'cm'))),
+            ]),
+            const SizedBox(height: 8),
+            CheckboxListTile(contentPadding: EdgeInsets.zero, title: Text(l10n.useAsDefaultReference, style: AppTypography.body(fontSize: 12)), value: _isDefault, onChanged: (val) => setState(() => _isDefault = val ?? false)),
+            const SizedBox(height: 8),
+            Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+              TextButton(style: TextButton.styleFrom(minimumSize: const Size(0, 48)), onPressed: () => Navigator.of(context).pop(false), child: Text(l10n.cancel)),
+              const SizedBox(width: 8),
+              ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: AppColors.primaryFill, foregroundColor: Colors.white, elevation: 0, minimumSize: const Size(0, 48)), onPressed: _save, child: Text(l10n.save)),
+            ]),
           ],
         ),
       ),
-      actions: [
-        TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(l10n.cancel)),
-        ElevatedButton(onPressed: _save, child: Text(l10n.save)),
-      ],
     );
   }
 }

@@ -82,5 +82,24 @@ abstract class AppLocalizationsDashboard extends AppLocalizationsCore {
   String get quickLogFrequentLabel;
   String get quickLogSaveTemplateAction;
   String get quickLogTemplateSaved;
+  String get unsavedChangesTitle;
+  String get unsavedChangesMessage;
+  String get discardAction;
+  String get dishNameRequiredError;
+  String get deleteDishwareConfirmTitle;
+  String get deleteDishwareConfirmMessage;
+  String get caloriesPositiveError;
+  String get loadingLabel;
+  String get whatToEatFallbackAdvice;
+  String get fastingProtocolCircadian;
+  String get fastingProtocolCustom;
+  String get ketosisPhaseAnabolic;
+  String get ketosisPhaseAnabolicDesc;
+  String get ketosisPhaseGlycogen;
+  String get ketosisPhaseGlycogenDesc;
+  String get ketosisPhaseKetosis;
+  String get ketosisPhaseKetosisDesc;
+  String get ketosisPhaseDeepKetosis;
+  String get ketosisPhaseDeepKetosisDesc;
 }
 

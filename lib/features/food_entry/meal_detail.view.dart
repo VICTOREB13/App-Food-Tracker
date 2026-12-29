@@ -6,6 +6,7 @@ import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/features/food_entry/services/correction_memory_service.dart';
 import 'package:food_tracker/features/food_entry/services/image_processing_service.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
+import 'package:food_tracker/core/ui/components/confirmation_dialog.dart';
 import 'package:food_tracker/core/ui/components/ve_app_bar.dart';
 import 'package:food_tracker/features/food_entry/widgets/food_item_editor_dialog.dart';
 import 'package:food_tracker/features/food_entry/widgets/food_items_list_card.dart';
@@ -23,13 +24,10 @@ import 'package:food_tracker/features/food_entry/widgets/meal_sticky_action_dock
 import 'food_entry.controller.dart';
 import 'food_entry.model.dart';
 
-/// Full meal inspection and editing view under Vertical Slice Architecture (<300 LoC).
 class MealDetailView extends StatefulWidget {
   final Meal? initialMeal;
   final String? defaultMealType;
-
   const MealDetailView({super.key, this.initialMeal, this.defaultMealType});
-
   @override
   State<MealDetailView> createState() => _MealDetailViewState();
 }
@@ -44,68 +42,54 @@ class _MealDetailViewState extends State<MealDetailView> {
   List<FoodItem> _items = [];
   List<String> _extraImagePaths = [];
   double _calories = 0.0, _protein = 0.0, _carbs = 0.0, _fat = 0.0, _fiber = 0.0, _sodium = 0.0, _sugar = 0.0;
-  String? _analysisStage;
+  String? _analysisStage, _initialName, _initialNotes, _initialMealType, _initialImagePath;
+  int _initialItemCount = 0;
+  bool _allowPop = false;
   final ValueNotifier<double> _analysisProgressNotifier = ValueNotifier<double>(MealAnalysisPacing.initialProgress);
-  Timer? _progressTimer;
-  Timer? _completionTimer;
+  Timer? _progressTimer, _completionTimer;
   Completer<void>? _completionCompleter;
 
   @override
   void initState() {
     super.initState();
     final meal = widget.initialMeal;
-    _date = meal?.date ??
-        resolveService<FoodEntryController>(() => FoodEntryController.instance).selectedDate;
+    _date = meal?.date ?? resolveService<FoodEntryController>(() => FoodEntryController.instance).selectedDate;
     _mealType = meal?.mealType ?? widget.defaultMealType ?? ImageProcessingService.inferMealTypeByTime(_date);
     _nameController = TextEditingController(text: meal?.name ?? '');
     _notesController = TextEditingController(text: meal?.notes ?? '');
     _imagePath = meal?.imagePath;
-
+    _initialName = _nameController.text; _initialNotes = _notesController.text;
+    _initialMealType = _mealType; _initialImagePath = _imagePath; _initialItemCount = meal?.items.length ?? 0;
     if (meal != null) {
-      _items = List.from(meal.items);
-      _extraImagePaths = List.from(meal.extraImagePaths);
+      _items = List.from(meal.items); _extraImagePaths = List.from(meal.extraImagePaths);
       _calories = meal.calories; _protein = meal.protein; _carbs = meal.carbs; _fat = meal.fat;
       _fiber = meal.fiber; _sodium = meal.sodium; _sugar = meal.sugar;
-      _confidencePercentage = meal.confidencePercentage;
-      _calorieErrorMargin = meal.calorieErrorMargin;
-      _aiBreakdownJson = meal.aiBreakdownJson;
-      _isPartial = meal.isPartial;
-      final telemetry = meal.telemetry;
-      _modelUsed = telemetry.modelUsed; _isFallback = telemetry.isFallback;
-      _thinkingLevel = telemetry.thinkingLevel; _reasoning = telemetry.reasoning;
-      _decisionGateFailOpen = telemetry.decisionGateFailOpen; _decisionGateReason = telemetry.decisionGateReason;
+      _confidencePercentage = meal.confidencePercentage; _calorieErrorMargin = meal.calorieErrorMargin;
+      _aiBreakdownJson = meal.aiBreakdownJson; _isPartial = meal.isPartial;
+      final t = meal.telemetry;
+      _modelUsed = t.modelUsed; _isFallback = t.isFallback; _thinkingLevel = t.thinkingLevel;
+      _reasoning = t.reasoning; _decisionGateFailOpen = t.decisionGateFailOpen; _decisionGateReason = t.decisionGateReason;
     }
   }
 
   @override
   void dispose() {
-    _progressTimer?.cancel();
-    _completionTimer?.cancel();
+    _progressTimer?.cancel(); _completionTimer?.cancel();
     if (_completionCompleter != null && !_completionCompleter!.isCompleted) _completionCompleter!.complete();
     _analysisProgressNotifier.dispose(); _nameController.dispose(); _notesController.dispose();
     super.dispose();
   }
 
   void _recalculateTotals() {
-    final totals = FoodNutritionCalculator.calculateNutrientTotals(_items);
-    setState(() {
-      _calories = totals['calories']!; _protein = totals['protein']!;
-      _carbs = totals['carbs']!; _fat = totals['fat']!;
-      _fiber = totals['fiber']!; _sodium = totals['sodium']!; _sugar = totals['sugar']!;
-    });
+    final t = FoodNutritionCalculator.calculateNutrientTotals(_items);
+    setState(() { _calories = t['calories']!; _protein = t['protein']!; _carbs = t['carbs']!; _fat = t['fat']!; _fiber = t['fiber']!; _sodium = t['sodium']!; _sugar = t['sugar']!; });
   }
 
   void _startAnalysisProgress() {
-    _progressTimer?.cancel();
-    _analysisStage = null;
-    _analysisProgressNotifier.value = MealAnalysisPacing.initialProgress;
+    _progressTimer?.cancel(); _analysisStage = null; _analysisProgressNotifier.value = MealAnalysisPacing.initialProgress;
     _progressTimer = Timer.periodic(const Duration(milliseconds: 500), (t) {
-      if (!mounted || !_isReanalyzing) {
-        t.cancel();
-        return;
-      }
-      _analysisProgressNotifier.value =
-          MealAnalysisPacing.nextProgress(_analysisProgressNotifier.value);
+      if (!mounted || !_isReanalyzing) { t.cancel(); return; }
+      _analysisProgressNotifier.value = MealAnalysisPacing.nextProgress(_analysisProgressNotifier.value);
     });
   }
 
@@ -188,14 +172,33 @@ class _MealDetailViewState extends State<MealDetailView> {
     );
     if (mounted) setState(() => _isSaving = false);
     if (saved) unawaited(_flushPendingCorrections());
-    if (saved && mounted) Navigator.of(context).pop();
+    if (saved && mounted) { setState(() => _allowPop = true); Navigator.of(context).pop(); }
   }
 
   Future<void> _deleteMeal() async {
     final meal = widget.initialMeal;
     if (meal != null && await confirmAndDeleteMeal(context, meal) && mounted) {
+      setState(() => _allowPop = true);
       Navigator.of(context).pop();
     }
+  }
+
+  bool get _isDirty =>
+      _nameController.text != _initialName || _notesController.text != _initialNotes ||
+      _mealType != _initialMealType || _imagePath != _initialImagePath ||
+      _items.length != _initialItemCount || _pendingCorrections.isNotEmpty;
+
+  Future<void> _confirmAndPop() async {
+    if (!_isDirty) {
+      if (mounted) { setState(() => _allowPop = true); Navigator.of(context).pop(); }
+      return;
+    }
+    final l10n = AppLocalizations.of(context);
+    final discard = await showVeConfirmationDialog(
+      context, title: l10n.unsavedChangesTitle, message: l10n.unsavedChangesMessage,
+      confirmLabel: l10n.discardAction, isDestructive: true,
+    );
+    if (discard == true && mounted) { setState(() => _allowPop = true); Navigator.of(context).pop(); }
   }
 
   Future<void> _addItem() async {
@@ -227,42 +230,33 @@ class _MealDetailViewState extends State<MealDetailView> {
   }
 
   Future<void> _flushPendingCorrections() async {
-    final pending = _pendingCorrections.values.toList();
-    _pendingCorrections.clear();
+    final pending = _pendingCorrections.values.toList(); _pendingCorrections.clear();
     final memory = resolveService<CorrectionMemoryService>(() => CorrectionMemoryService.instance);
-    for (final c in pending) {
-      try { await memory.recordCorrection(c.name, c.original, c.updated); } catch (_) {}
-    }
+    for (final c in pending) { try { await memory.recordCorrection(c.name, c.original, c.updated); } catch (_) {} }
   }
 
-  void _deleteItem(FoodItem item) {
-    setState(() => _items.removeWhere((e) => e.id == item.id));
-    _recalculateTotals();
-  }
+  void _deleteItem(FoodItem item) { setState(() => _items.removeWhere((e) => e.id == item.id)); _recalculateTotals(); }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final isEditing = widget.initialMeal != null;
 
-    return Scaffold(
-      appBar: VeAppBar(
-        title: isEditing ? l10n.mealDetails : l10n.newMeal,
-      ),
+    return PopScope(
+      canPop: _allowPop,
+      onPopInvokedWithResult: (didPop, _) { if (!didPop) _confirmAndPop(); },
+      child: Scaffold(
+      appBar: VeAppBar(title: isEditing ? l10n.mealDetails : l10n.newMeal),
       body: ListView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
         children: [
           ValueListenableBuilder<double>(
             valueListenable: _analysisProgressNotifier,
             builder: (context, progress, _) => MealImageCard(
-              imagePath: _imagePath,
-              extraImagePaths: _extraImagePaths,
-              dishName: _nameController.text,
-              onPickImage: _pickImage,
-              isAnalyzing: _isReanalyzing,
-              analysisStage: _isReanalyzing
-                  ? (_analysisStage ?? MealAnalysisPacing.getStageMessage(progress, l10n))
-                  : null,
+              imagePath: _imagePath, extraImagePaths: _extraImagePaths, dishName: _nameController.text,
+              onPickImage: _pickImage, isAnalyzing: _isReanalyzing,
+              analysisStage: _isReanalyzing ? (_analysisStage ?? MealAnalysisPacing.getStageMessage(progress, l10n)) : null,
               analysisProgress: _isReanalyzing ? progress : null,
             ),
           ),
@@ -290,7 +284,8 @@ class _MealDetailViewState extends State<MealDetailView> {
           const SizedBox(height: 24),
         ],
       ),
-      bottomNavigationBar: MealStickyActionDock(isSaving: _isSaving || _isReanalyzing, isEditing: isEditing, onSave: _saveMeal, onDelete: isEditing ? _deleteMeal : null, onCancel: () => Navigator.of(context).pop()),
+      bottomNavigationBar: MealStickyActionDock(isSaving: _isSaving || _isReanalyzing, isEditing: isEditing, onSave: _saveMeal, onDelete: isEditing ? _deleteMeal : null, onCancel: _confirmAndPop),
+    ),
     );
   }
 }

@@ -46,9 +46,9 @@ class MealStickyActionDock extends StatelessWidget {
                 child: ElevatedButton.icon(
                   onPressed: isSaving ? null : onSave,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
+                    backgroundColor: AppColors.primaryFill,
                     foregroundColor: Colors.white,
-                    disabledBackgroundColor: AppColors.primary.withValues(alpha: 0.55),
+                    disabledBackgroundColor: AppColors.primaryFill.withValues(alpha: 0.55),
                     disabledForegroundColor: Colors.white.withValues(alpha: 0.9),
                     minimumSize: const Size.fromHeight(48),
                     elevation: 0,
@@ -86,11 +86,12 @@ class MealStickyActionDock extends StatelessWidget {
     const padding = EdgeInsets.symmetric(horizontal: 14);
 
     if (showDelete) {
+      final destructiveColor = AppColors.textForAccent(context, AppColors.primary);
       return OutlinedButton.icon(
         onPressed: isSaving ? null : onDelete,
         style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.primary,
-          side: BorderSide(color: AppColors.primary.withValues(alpha: 0.45)),
+          foregroundColor: destructiveColor,
+          side: BorderSide(color: destructiveColor.withValues(alpha: 0.45)),
           minimumSize: minSize,
           padding: padding,
           shape: shape,

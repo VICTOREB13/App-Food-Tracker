@@ -181,6 +181,12 @@ void main() {
       expect(find.text('Cache hit'), findsOneWidget);
       expect(find.text('Avg latency'), findsOneWidget);
       expect(find.text('Events'), findsOneWidget);
+
+      final invalid = LocalTelemetryService.sanitizeKind('unknown_kind');
+      final invariant = LocalTelemetryService.sanitizeCount(-5);
+      expect(invalid, equals('vision'));
+      expect(invariant, equals(0));
+      expect(service.events, isEmpty);
     });
   });
 }

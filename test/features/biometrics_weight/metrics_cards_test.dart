@@ -32,19 +32,10 @@ void main() {
       final now = DateTime.now();
       final meals = [
         Meal(name: 'Pollo', calories: 600, protein: 45, carbs: 50, fat: 15, date: now),
-        Meal(
-          name: 'Arroz',
-          calories: 400,
-          protein: 10,
-          carbs: 70,
-          fat: 5,
-          date: now.subtract(const Duration(days: 1)),
-        ),
+        Meal(name: 'Arroz', calories: 400, protein: 10, carbs: 70, fat: 5, date: now.subtract(const Duration(days: 1))),
       ];
       const goals = DailyGoals(calories: 2000, protein: 150, carbs: 200, fat: 60);
-
       await tester.pumpWidget(_wrapMetrics(WeeklyDigestCard(meals: meals, goals: goals)));
-
       expect(find.text('RESUMEN SEMANAL (7 DÍAS)'), findsOneWidget);
       expect(find.text('Promedio diario'), findsOneWidget);
       expect(find.text('Balance Neto Semanal'), findsOneWidget);
@@ -58,18 +49,9 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
-
-      const goals = DailyGoals(calories: 2000, protein: 150, carbs: 200, fat: 60);
-
-      await tester.pumpWidget(
-        _wrapMetrics(
-          const SingleChildScrollView(
-            child: WeeklyDigestCard(meals: [], goals: goals),
-          ),
-        ),
-      );
+      const edge = DailyGoals(calories: 2000, protein: 150, carbs: 200, fat: 60);
+      await tester.pumpWidget(_wrapMetrics(const SingleChildScrollView(child: WeeklyDigestCard(meals: [], goals: edge))));
       await tester.pumpAndSettle();
-
       expect(find.text('RESUMEN SEMANAL (7 DÍAS)'), findsOneWidget);
       expect(find.text('0 / 7 días con registro'), findsOneWidget);
       expect(tester.takeException(), isNull);

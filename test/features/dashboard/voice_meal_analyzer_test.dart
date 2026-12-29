@@ -180,5 +180,28 @@ void main() {
       expect(saved.name, equals('Huevos revueltos'));
     });
 
+    test('boundary validation and invariant: missing Gemini key rejects without saving', () async {
+      final store = _FakeSecureStore()
+        ..values['ai_inference_provider'] = AiInferenceProvider.gemini.storageValue;
+      SecureStorageService.setMockInstance(SecureStorageService.withStorage(store));
+      final mealCtrl = _FakeFoodEntryController();
+      FoodEntryController.setMockInstance(mealCtrl);
+      final invalid = store.values['gemini_api_key'];
+      final invariant = mealCtrl.savedMeal;
+
+      await expectLater(
+        () => VoiceMealAnalyzer.analyzeAndSave(
+          text: 'Yogur con nueces',
+          mealType: 'Snack',
+          effectiveLanguage: 'en',
+          voiceDictationLabel: 'Voice',
+          missingApiKeyMessage: 'Gemini missing',
+        ),
+        throwsA(predicate((e) => e.toString().contains('Gemini missing'))),
+      );
+      expect(invalid, isNull);
+      expect(invariant, isNull);
+      expect(mealCtrl.savedMeal, isNull);
+    });
   });
 }

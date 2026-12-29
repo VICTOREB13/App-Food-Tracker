@@ -277,5 +277,14 @@ void main() {
       expect(find.text('Export CSV'), findsOneWidget);
       expect(find.text('Close'), findsOneWidget);
     });
+
+    test('boundary contract and invariant: fallback insight has non-empty safe sections', () {
+      final boundary = DietPatternInsight.fallback(days: 0);
+      final invariant = DietPatternInsight.fallback(days: 30);
+      expect(boundary.daysAnalyzed, greaterThanOrEqualTo(0));
+      expect(invariant.daysAnalyzed, equals(30));
+      expect(invariant.generalSummary, isNotEmpty);
+      expect(invariant.suggestedSwaps, isNotEmpty);
+    });
   });
 }

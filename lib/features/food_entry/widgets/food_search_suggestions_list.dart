@@ -43,7 +43,7 @@ class FoodSearchSuggestionsList extends StatelessWidget {
             ),
             subtitle: Text(
               '${s.caloriesPer100g.toInt()} kcal (100g base)',
-              style: AppTypography.body(fontSize: 10, color: AppColors.textMuted(context)),
+              style: AppTypography.body(fontSize: 11, color: AppColors.textMuted(context)),
             ),
             trailing: Container(
               padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
@@ -53,7 +53,7 @@ class FoodSearchSuggestionsList extends StatelessWidget {
               ),
               child: Text(
                 s.sourceBadgeLabel,
-                style: AppTypography.body(fontSize: 9, fontWeight: FontWeight.bold, color: AppColors.primary),
+                style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.textForAccent(context, AppColors.primary)),
               ),
             ),
             onTap: () => onSelect(s),

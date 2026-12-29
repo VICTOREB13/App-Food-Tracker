@@ -91,7 +91,7 @@ class MealMacroChipsRow extends StatelessWidget {
               label,
               maxLines: 1,
               style: AppTypography.body(
-                fontSize: 10,
+                fontSize: 11,
                 fontWeight: FontWeight.w600,
                 color: color,
               ),
@@ -109,7 +109,7 @@ class MealMacroChipsRow extends StatelessWidget {
           Text(
             unit,
             style: AppTypography.body(
-              fontSize: 10,
+              fontSize: 11,
               color: AppColors.textMuted(context),
             ),
           ),

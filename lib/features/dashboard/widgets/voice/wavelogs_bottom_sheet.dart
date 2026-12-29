@@ -5,6 +5,7 @@ import 'package:food_tracker/core/di/service_registry.dart';
 import 'package:food_tracker/core/interfaces/vision_model_provider_interface.dart';
 import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
+import 'package:food_tracker/core/ui/components/ve_bottom_sheet_scaffold.dart';
 import 'package:food_tracker/features/dashboard/services/speech_recognition_service.dart';
 import 'package:food_tracker/features/dashboard/services/voice_audio_recorder_service.dart';
 import 'package:food_tracker/features/dashboard/widgets/voice/local_speech_meal_saver.dart';
@@ -26,17 +27,10 @@ Future<void> showWavelogsBottomSheet(
   ISpeechRecognitionService? speechService,
 }) {
   return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: AppColors.surface(context),
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-    ),
+    context: context, isScrollControlled: true, backgroundColor: Colors.transparent,
     builder: (_) => WavelogsBottomSheet(
-      visionService: visionService,
-      visionFactory: visionFactory,
-      recorder: recorder,
-      speechService: speechService,
+      visionService: visionService, visionFactory: visionFactory,
+      recorder: recorder, speechService: speechService,
     ),
   );
 }
@@ -47,13 +41,7 @@ class WavelogsBottomSheet extends StatefulWidget {
   final IVoiceAudioRecorder? recorder;
   final ISpeechRecognitionService? speechService;
 
-  const WavelogsBottomSheet({
-    super.key,
-    this.visionService,
-    this.visionFactory,
-    this.recorder,
-    this.speechService,
-  });
+  const WavelogsBottomSheet({super.key, this.visionService, this.visionFactory, this.recorder, this.speechService});
 
   @override
   State<WavelogsBottomSheet> createState() => _WavelogsBottomSheetState();
@@ -68,7 +56,9 @@ class _WavelogsBottomSheetState extends State<WavelogsBottomSheet> {
   StreamSubscription<Duration>? _elapsedSub;
   late String _selectedMealType;
   final List<double> _samples = List<double>.filled(_barCount, 0.08, growable: true);
-  Duration _elapsed = Duration.zero;
+  late final ValueNotifier<List<double>> _samplesNotifier = ValueNotifier<List<double>>(List<double>.of(_samples));
+  late final ValueNotifier<Duration> _elapsedNotifier = ValueNotifier<Duration>(Duration.zero);
+  int _lastElapsedSecond = -1;
   Uint8List? _recordedAudioBytes;
   bool _isRecording = false;
   bool _isProcessing = false;
@@ -94,10 +84,9 @@ class _WavelogsBottomSheetState extends State<WavelogsBottomSheet> {
 
   @override
   void dispose() {
-    _amplitudeSub?.cancel();
-    _elapsedSub?.cancel();
-    _session.dispose();
-    _textCtrl.dispose();
+    _amplitudeSub?.cancel(); _elapsedSub?.cancel();
+    _samplesNotifier.dispose(); _elapsedNotifier.dispose();
+    _session.dispose(); _textCtrl.dispose();
     super.dispose();
   }
 
@@ -111,12 +100,15 @@ class _WavelogsBottomSheetState extends State<WavelogsBottomSheet> {
     if (!mounted) return;
     _samples.removeAt(0);
     _samples.add(sample.clamp(0.0, 1.0));
-    setState(() {});
+    _samplesNotifier.value = List<double>.of(_samples);
   }
 
   void _onElapsed(Duration duration) {
     if (!mounted) return;
-    setState(() => _elapsed = duration);
+    if (duration.inSeconds != _lastElapsedSecond) {
+      _lastElapsedSecond = duration.inSeconds;
+      _elapsedNotifier.value = duration;
+    }
   }
 
   String _formatElapsed(Duration d) {
@@ -128,7 +120,7 @@ class _WavelogsBottomSheetState extends State<WavelogsBottomSheet> {
   String _currentLanguage() =>
       resolveService<SettingsProfileController>(() => SettingsProfileController.instance).currentLocale?.languageCode ??
       Localizations.maybeLocaleOf(context)?.languageCode ??
-      'es';
+      AppLocalizations.of(context).localeName.split('_').first;
 
   Future<void> _toggleRecording() async {
     if (_isProcessing) return;
@@ -153,9 +145,12 @@ class _WavelogsBottomSheetState extends State<WavelogsBottomSheet> {
     if (mounted) setState(() => _isRecording = started && _session.isActive);
   }
 
-  void _showSnack(String message, Color color) {
+  void _showSnack(String message, {bool isError = false}) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), backgroundColor: color),
+      SnackBar(
+        content: Text(message),
+        backgroundColor: isError ? AppColors.primaryFill : null,
+      ),
     );
   }
 
@@ -180,7 +175,7 @@ class _WavelogsBottomSheetState extends State<WavelogsBottomSheet> {
         );
         if (localMeal != null && mounted) {
           Navigator.of(context).pop();
-          _showSnack('${l10n.wavelogsLocalParsedNotice}: ${localMeal.name}', AppColors.success);
+          _showSnack('${l10n.wavelogsLocalParsedNotice}: ${localMeal.name}');
           return;
         }
       }
@@ -198,12 +193,12 @@ class _WavelogsBottomSheetState extends State<WavelogsBottomSheet> {
       _recordedAudioBytes = null;
       if (mounted) {
         Navigator.of(context).pop();
-        _showSnack(l10n.voiceMealAddedSuccess(meal.name), AppColors.success);
+        _showSnack(l10n.voiceMealAddedSuccess(meal.name));
       }
     } catch (e) {
       if (mounted) {
         setState(() => _isProcessing = false);
-        _showSnack(l10n.genericError('$e'), AppColors.primary);
+        _showSnack(l10n.genericError('$e'), isError: true);
       }
     }
   }
@@ -211,81 +206,81 @@ class _WavelogsBottomSheetState extends State<WavelogsBottomSheet> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final statusText =
-        _isRecording ? l10n.wavelogsRecordingStatus : l10n.wavelogsReadyStatus;
+    final statusText = _isRecording ? l10n.wavelogsRecordingStatus : l10n.wavelogsReadyStatus;
+    final aiText = AppColors.aiText(context);
 
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.92),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                WavelogsSheetHeader(title: l10n.wavelogsTitle, closeTooltip: l10n.closeButton, onClose: () => Navigator.of(context).pop()),
-                const SizedBox(height: 8),
-                Flexible(
-                  child: SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        WavelogsWaveformCard(
-                          statusText: statusText,
-                          elapsedLabel: _formatElapsed(_elapsed),
-                          isRecording: _isRecording,
-                          samples: List<double>.of(_samples),
-                          fallbackNotice: (_session.recorder.supportsNativeCapture || _session.isListeningStt)
-                              ? null
-                              : l10n.wavelogsDictationFallbackNotice,
-                        ),
-                        const SizedBox(height: 10),
-                        WavelogsRecordButton(
-                          isRecording: _isRecording,
-                          isProcessing: _isProcessing,
-                          label: _isRecording ? l10n.wavelogsStopAction : l10n.wavelogsStartAction,
-                          onPressed: _toggleRecording,
-                        ),
-                        const SizedBox(height: 10),
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 6,
-                          children: Meal.validMealTypes
-                              .map((type) => ChoiceChip(
-                                    label: Text(type.toLocalizedMealType(context), maxLines: 1, overflow: TextOverflow.ellipsis),
-                                    selected: _selectedMealType == type,
-                                    onSelected: _isProcessing ? null : (_) => setState(() => _selectedMealType = type),
-                                  ))
-                              .toList(),
-                        ),
-                        const SizedBox(height: 10),
-                        TextField(
-                          controller: _textCtrl,
-                          maxLines: 3,
-                          minLines: 2,
-                          style: AppTypography.body(fontSize: 13, color: AppColors.textPrimary(context)),
-                          decoration: InputDecoration(hintText: l10n.wavelogsTranscriptHint, contentPadding: const EdgeInsets.all(12)),
-                        ),
-                      ],
+    return VeBottomSheetScaffold(
+      title: l10n.wavelogsTitle,
+      leading: Container(
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(color: AppColors.aiSurface(context), borderRadius: BorderRadius.circular(14), border: Border.all(color: AppColors.aiBorder(context))),
+        child: Icon(Icons.mic_none, color: aiText, size: 20),
+      ),
+      onClose: () => Navigator.of(context).pop(),
+      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.92),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Flexible(
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  RepaintBoundary(
+                    child: WavelogsWaveformCard(
+                      statusText: statusText,
+                      elapsedListenable: _elapsedNotifier,
+                      elapsedFormatter: _formatElapsed,
+                      isRecording: _isRecording,
+                      samplesListenable: _samplesNotifier,
+                      fallbackNotice: (_session.recorder.supportsNativeCapture || _session.isListeningStt)
+                          ? null
+                          : l10n.wavelogsDictationFallbackNotice,
                     ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                WavelogsActionBar(
-                  cancelLabel: l10n.wavelogsCancelAction,
-                  analyzeLabel: l10n.wavelogsAnalyzeAction,
-                  isProcessing: _isProcessing,
-                  onCancel: () => Navigator.of(context).pop(),
-                  onAnalyze: _processAudioOrText,
-                ),
-              ],
+                  const SizedBox(height: 10),
+                  WavelogsRecordButton(
+                    isRecording: _isRecording,
+                    isProcessing: _isProcessing,
+                    label: _isRecording ? l10n.wavelogsStopAction : l10n.wavelogsStartAction,
+                    onPressed: _toggleRecording,
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: Meal.validMealTypes
+                        .map((type) => ChoiceChip(
+                              label: Text(type.toLocalizedMealType(context), maxLines: 1, overflow: TextOverflow.ellipsis),
+                              selected: _selectedMealType == type,
+                              onSelected: _isProcessing ? null : (_) => setState(() => _selectedMealType = type),
+                            ))
+                        .toList(),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _textCtrl,
+                    maxLines: 3,
+                    minLines: 2,
+                    style: AppTypography.body(fontSize: 13, color: AppColors.textPrimary(context)),
+                    decoration: InputDecoration(hintText: l10n.wavelogsTranscriptHint, contentPadding: const EdgeInsets.all(12)),
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
+          const SizedBox(height: 12),
+          WavelogsActionBar(
+            cancelLabel: l10n.wavelogsCancelAction,
+            analyzeLabel: l10n.wavelogsAnalyzeAction,
+            isProcessing: _isProcessing,
+            onCancel: () => Navigator.of(context).pop(),
+            onAnalyze: _processAudioOrText,
+          ),
+        ],
       ),
     );
   }

@@ -46,7 +46,8 @@ class _FoodImageViewerScreenState extends State<FoodImageViewerScreen> {
   late List<String> _paths;
   late int _currentIndex;
   PageController? _pageController;
-  List<TransformationController>? _txControllers;
+  late final List<TransformationController> _txControllers;
+  TapDownDetails? _doubleTapDetails;
   bool _isZoomed = false;
 
   @override
@@ -54,16 +55,16 @@ class _FoodImageViewerScreenState extends State<FoodImageViewerScreen> {
     super.initState();
     _paths = _resolvePaths();
     _currentIndex = _paths.isEmpty ? 0 : widget.initialIndex.clamp(0, _paths.length - 1);
+    _txControllers = List.generate(_paths.isEmpty ? 1 : _paths.length, (_) => TransformationController());
     if (_paths.length >= 2) {
       _pageController = PageController(initialPage: _currentIndex);
-      _txControllers = List.generate(_paths.length, (_) => TransformationController());
     }
   }
 
   @override
   void dispose() {
     _pageController?.dispose();
-    for (final c in _txControllers ?? const <TransformationController>[]) {
+    for (final c in _txControllers) {
       c.dispose();
     }
     super.dispose();
@@ -88,16 +89,17 @@ class _FoodImageViewerScreenState extends State<FoodImageViewerScreen> {
   }
 
   void _onPageChanged(int index) {
-    final prev = _txControllers?[_currentIndex];
-    if (prev != null && prev.value.getMaxScaleOnAxis() != 1.0) {
-      prev.value = prev.value.clone()..setIdentity();
-    }
-    if (index != _currentIndex || _isZoomed) {
-      setState(() {
-        _currentIndex = index;
-        _isZoomed = false;
-      });
-    }
+    final prev = _txControllers[_currentIndex];
+    if (prev.value.getMaxScaleOnAxis() != 1.0) prev.value = Matrix4.identity();
+    if (index != _currentIndex || _isZoomed) setState(() { _currentIndex = index; _isZoomed = false; });
+  }
+
+  void _handleDoubleTap(TransformationController controller) {
+    if (controller.value.getMaxScaleOnAxis() > 1.01) { controller.value = Matrix4.identity(); _syncZoom(controller); return; }
+    final pos = _doubleTapDetails?.localPosition ?? Offset.zero;
+    const scale = 2.5;
+    controller.value = Matrix4.identity()..setEntry(0, 0, scale)..setEntry(1, 1, scale)..setEntry(0, 3, -pos.dx * (scale - 1))..setEntry(1, 3, -pos.dy * (scale - 1));
+    _syncZoom(controller);
   }
 
   @override
@@ -125,11 +127,11 @@ class _FoodImageViewerScreenState extends State<FoodImageViewerScreen> {
                           itemBuilder: (_, index) => _buildZoomableImage(
                             context,
                             _paths[index],
-                            controller: _txControllers![index],
+                            controller: _txControllers[index],
                             panEnabled: _isZoomed,
                           ),
                         )
-                      : _buildZoomableImage(context, _paths.first),
+                      : _buildZoomableImage(context, _paths.first, controller: _txControllers.first),
             ),
             Positioned(
               top: 0,
@@ -240,25 +242,29 @@ class _FoodImageViewerScreenState extends State<FoodImageViewerScreen> {
   Widget _buildZoomableImage(
     BuildContext context,
     String path, {
-    TransformationController? controller,
+    required TransformationController controller,
     bool panEnabled = true,
   }) {
-    return InteractiveViewer(
-      transformationController: controller,
-      panEnabled: panEnabled,
-      minScale: 0.5,
-      maxScale: 5.0,
-      clipBehavior: Clip.none,
-      onInteractionUpdate: controller != null ? (_) => _syncZoom(controller) : null,
-      onInteractionEnd: controller != null ? (_) => _syncZoom(controller) : null,
-      child: Center(
-        child: Hero(
-          tag: 'meal_image_inspect_$path',
-          child: Image.file(
-            File(path),
-            cacheWidth: 1600,
-            fit: BoxFit.contain,
-            errorBuilder: (_, __, ___) => _buildErrorWidget(context),
+    return GestureDetector(
+      onDoubleTapDown: (details) => _doubleTapDetails = details,
+      onDoubleTap: () => _handleDoubleTap(controller),
+      child: InteractiveViewer(
+        transformationController: controller,
+        panEnabled: panEnabled,
+        minScale: 1.0,
+        maxScale: 5.0,
+        clipBehavior: Clip.none,
+        onInteractionUpdate: (_) => _syncZoom(controller),
+        onInteractionEnd: (_) => _syncZoom(controller),
+        child: Center(
+          child: Hero(
+            tag: 'meal_image_inspect_$path',
+            child: Image.file(
+              File(path),
+              cacheWidth: 1600,
+              fit: BoxFit.contain,
+              errorBuilder: (_, __, ___) => _buildErrorWidget(context),
+            ),
           ),
         ),
       ),

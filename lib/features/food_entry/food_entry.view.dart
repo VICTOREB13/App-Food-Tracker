@@ -4,6 +4,7 @@ import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/features/food_entry/food_entry.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
+import 'package:food_tracker/core/ui/components/confirmation_dialog.dart';
 import 'package:food_tracker/core/ui/components/ve_app_bar.dart';
 import 'package:food_tracker/core/ui/components/ve_card.dart';
 import 'package:food_tracker/features/dashboard/dashboard.dart';
@@ -36,7 +37,7 @@ class _FoodEntryViewState extends State<FoodEntryView> {
     if (mounted) setState(() {});
   }
 
-  Future<void> _openCameraScan() async {
+  Future<void> _openMealDetail() async {
     await Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => const MealDetailView()),
     );
@@ -50,11 +51,18 @@ class _FoodEntryViewState extends State<FoodEntryView> {
     }
   }
 
-  Future<void> _openManualMeal() async {
-    await Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const MealDetailView()),
+  Future<void> _confirmDeleteMeal(Meal meal) async {
+    final l10n = AppLocalizations.of(context);
+    final confirmed = await showVeConfirmationDialog(
+      context,
+      title: l10n.deleteMealConfirmTitle,
+      message: l10n.deleteMealConfirmMessage,
+      confirmLabel: l10n.delete,
+      isDestructive: true,
     );
-    await _controller.loadMeals();
+    if (confirmed == true && mounted) {
+      await _controller.deleteMeal(meal);
+    }
   }
 
   Future<void> _openDishwareSettings() async {
@@ -104,7 +112,7 @@ class _FoodEntryViewState extends State<FoodEntryView> {
                 icon: Icons.camera_alt_outlined,
                 title: l10n.scanMealPhotoTitle,
                 subtitle: l10n.scanMealPhotoSubtitle,
-                onTap: _openCameraScan,
+                onTap: _openMealDetail,
                 primary: true,
               ),
             ),
@@ -127,7 +135,7 @@ class _FoodEntryViewState extends State<FoodEntryView> {
                 icon: Icons.edit_note_outlined,
                 title: l10n.manualMealTitle,
                 subtitle: l10n.manualMealSubtitle,
-                onTap: _openManualMeal,
+                onTap: _openMealDetail,
               ),
             ),
             const SizedBox(width: 12),
@@ -154,18 +162,18 @@ class _FoodEntryViewState extends State<FoodEntryView> {
   }) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(AppColors.cardRadius),
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: primary ? AppColors.primary.withValues(alpha: 0.12) : AppColors.surface(context),
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppColors.cardRadius),
           border: Border.all(color: primary ? AppColors.primary : AppColors.border(context)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, color: primary ? AppColors.primary : AppColors.textPrimary(context), size: 24),
+            Icon(icon, color: primary ? AppColors.textForAccent(context, AppColors.primary) : AppColors.textPrimary(context), size: 24),
             const SizedBox(height: 10),
             Text(title, style: AppTypography.display(fontSize: 13, fontWeight: FontWeight.w700), maxLines: 1, overflow: TextOverflow.ellipsis),
             const SizedBox(height: 4),
@@ -196,7 +204,7 @@ class _FoodEntryViewState extends State<FoodEntryView> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
           decoration: BoxDecoration(color: AppColors.surface(context), borderRadius: BorderRadius.circular(10)),
-          child: Text(count, style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.w600)),
+          child: Text(count, style: AppTypography.numeric(fontSize: 11, fontWeight: FontWeight.w600)),
         ),
       ],
     );
@@ -224,11 +232,12 @@ class _FoodEntryViewState extends State<FoodEntryView> {
           title: Text(meal.name, style: AppTypography.display(fontSize: 14, fontWeight: FontWeight.w700)),
           subtitle: Text(
             '${meal.calories.toStringAsFixed(0)} kcal • P: ${meal.protein.toStringAsFixed(0)}g C: ${meal.carbs.toStringAsFixed(0)}g ${l10n.macroFatShort}: ${meal.fat.toStringAsFixed(0)}g',
-            style: AppTypography.body(fontSize: 11, color: AppColors.textSecondary(context)),
+            style: AppTypography.numeric(fontSize: 11, color: AppColors.textSecondary(context)),
           ),
           trailing: IconButton(
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
             icon: const Icon(Icons.delete_outline, size: 18),
-            onPressed: () => _controller.deleteMeal(meal),
+            onPressed: () => _confirmDeleteMeal(meal),
           ),
           onTap: () async {
             await Navigator.of(context).push(

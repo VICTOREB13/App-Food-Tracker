@@ -7,6 +7,7 @@ import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 import 'package:food_tracker/core/di/service_registry.dart';
 import 'package:food_tracker/core/ui/components/ve_card.dart';
+import 'package:food_tracker/core/ui/components/ve_dialog_header.dart';
 import 'widgets/json_file_picker_dialog.dart';
 import 'data_backup.controller.dart';
 
@@ -57,103 +58,111 @@ class DataBackupView extends StatelessWidget {
 
       await showDialog<void>(
         context: context,
-        builder: (dialogCtx) => AlertDialog(
-          backgroundColor: AppColors.surface(dialogCtx),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: BorderSide(color: AppColors.border(dialogCtx)),
-          ),
-          title: Row(
-            children: [
-              Icon(Icons.check_circle_outline, color: AppColors.textForAccent(dialogCtx, AppColors.protein), size: 24),
-              const SizedBox(width: 8),
-              Expanded(child: Text(
-                l10n.jsonFileCreatedTitle,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: AppTypography.display(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary(dialogCtx),
-                ),
-              )),
-            ],
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                l10n.backupGeneratedPathDesc,
-                style: AppTypography.body(
-                  fontSize: 12,
-                  color: AppColors.textSecondary(dialogCtx),
-                  height: 1.4,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: AppColors.protein.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: AppColors.protein.withValues(alpha: 0.3)),
-                ),
+        builder: (dialogCtx) {
+          var copied = false;
+          return StatefulBuilder(
+            builder: (ctx, setDialogState) => VeDialogSurface(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 16, 16, 16),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    VeDialogHeader(
+                      title: l10n.jsonFileCreatedTitle,
+                      icon: Icons.check_circle_outline,
+                      iconColor: AppColors.success,
+                    ),
+                    const SizedBox(height: 12),
                     Text(
-                      fileName,
-                      style: AppTypography.body(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.textForAccent(dialogCtx, AppColors.protein),
+                      l10n.backupGeneratedPathDesc,
+                      style: AppTypography.body(fontSize: 12, color: AppColors.textSecondary(ctx), height: 1.4),
+                    ),
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppColors.protein.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: AppColors.protein.withValues(alpha: 0.3)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            fileName,
+                            style: AppTypography.body(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.textForAccent(ctx, AppColors.protein),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            l10n.fileSizeLabel(fileSizeKb),
+                            style: AppTypography.numeric(fontSize: 11, color: AppColors.textSecondary(ctx)),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            file.path,
+                            style: AppTypography.body(fontSize: 11, color: AppColors.textMuted(ctx)),
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      l10n.fileSizeLabel(fileSizeKb),
-                      style: AppTypography.body(
-                        fontSize: 10,
-                        color: AppColors.textSecondary(dialogCtx),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      file.path,
-                      style: AppTypography.body(fontSize: 10, color: AppColors.textMuted(dialogCtx)),
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
+                    if (copied) ...[
+                      const SizedBox(height: 8),
+                      Row(children: [
+                        Icon(Icons.check, size: 16, color: AppColors.textForAccent(ctx, AppColors.success)),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            l10n.filePathCopiedSnackBar,
+                            style: AppTypography.body(fontSize: 12, color: AppColors.textForAccent(ctx, AppColors.success)),
+                          ),
+                        ),
+                      ]),
+                    ],
+                    const SizedBox(height: 16),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        TextButton(
+                          style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
+                          onPressed: () {
+                            Clipboard.setData(ClipboardData(text: file.path));
+                            setDialogState(() => copied = true);
+                          },
+                          child: Text(
+                            l10n.copyPathAction,
+                            style: AppTypography.body(
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textForAccent(ctx, AppColors.protein),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        ElevatedButton(
+                          onPressed: () => Navigator.of(ctx).pop(),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.successFill,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            minimumSize: const Size(0, 48),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          ),
+                          child: Text(l10n.acceptAction, style: AppTypography.body(fontWeight: FontWeight.w700)),
+                        ),
+                      ],
                     ),
                   ],
                 ),
               ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Clipboard.setData(ClipboardData(text: file.path));
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(l10n.filePathCopiedSnackBar)),
-                );
-              },
-              child: Text(
-                l10n.copyPathAction,
-                style: AppTypography.body(fontWeight: FontWeight.w600, color: AppColors.textForAccent(dialogCtx, AppColors.protein)),
-              ),
             ),
-            ElevatedButton(
-              onPressed: () => Navigator.of(dialogCtx).pop(),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF047857),
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-              ),
-              child: Text(l10n.acceptAction, style: AppTypography.body(fontWeight: FontWeight.w700)),
-            ),
-          ],
-        ),
+          );
+        },
       );
     } catch (e) {
       if (!context.mounted) return;
@@ -194,7 +203,7 @@ class DataBackupView extends StatelessWidget {
               (result['imported_pantry'] ?? 0).toString(),
             ),
           ),
-          backgroundColor: const Color(0xFF047857),
+          backgroundColor: AppColors.successFill,
         ),
       );
     }
@@ -228,7 +237,6 @@ class DataBackupView extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             l10n.backupAndMigrationDesc,
-            textAlign: TextAlign.justify,
             style: AppTypography.body(
               fontSize: 12,
               color: AppColors.textSecondary(context),
@@ -241,8 +249,9 @@ class DataBackupView extends StatelessWidget {
                 child: OutlinedButton.icon(
                   onPressed: () => _handleExport(context),
                   style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 48),
                     side: BorderSide(color: AppColors.border(context)),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
                   icon: const Icon(Icons.file_upload_outlined, size: 16),
                   label: FittedBox(
@@ -256,8 +265,9 @@ class DataBackupView extends StatelessWidget {
                 child: OutlinedButton.icon(
                   onPressed: () => _handleImport(context),
                   style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 48),
                     side: BorderSide(color: AppColors.border(context)),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
                   icon: const Icon(Icons.file_download_outlined, size: 16),
                   label: FittedBox(

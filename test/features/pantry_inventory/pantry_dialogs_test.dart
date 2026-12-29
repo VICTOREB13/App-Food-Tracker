@@ -93,5 +93,25 @@ void main() {
       expect(find.text('9.0g'), findsOneWidget);
       expect(find.text('3.0g'), findsOneWidget);
     });
+
+    testWidgets('boundary validation: empty name keeps editor open', (tester) async {
+      await tester.pumpWidget(_wrapPantry(const PantryItemEditorDialog()));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('pantry_save_button')));
+      await tester.pumpAndSettle();
+      final invalid = find.byKey(const Key('pantry_name_input'));
+      expect(invalid, findsOneWidget);
+    });
+
+    testWidgets('happy path and invariant edge case: zero grams yields 0 kcal', (tester) async {
+      await tester.pumpWidget(_wrapPantry(PantryConsumptionDialog(pantryItem: testItem)));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('consumption_grams_input')), '0');
+      await tester.pumpAndSettle();
+      final edge = find.text('0 kcal');
+      final happy = find.byKey(const Key('consumption_confirm_button'));
+      expect(edge, findsOneWidget);
+      expect(happy, findsOneWidget);
+    });
   });
 }

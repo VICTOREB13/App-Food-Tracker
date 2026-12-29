@@ -86,10 +86,11 @@ class RecommendationBudgetSummary extends StatelessWidget {
   }
 
   Widget _buildMacroBadge(BuildContext context, String label, String value, Color color) {
+    final textColor = AppColors.textForAccent(context, color);
     return Column(
       children: [
-        Text(value, style: AppTypography.display(fontSize: 13, fontWeight: FontWeight.w700, color: color)),
-        Text(label, style: AppTypography.body(fontSize: 10, color: AppColors.textSecondary(context))),
+        Text(value, style: AppTypography.numeric(fontSize: 13, fontWeight: FontWeight.w700, color: textColor)),
+        Text(label, style: AppTypography.body(fontSize: 11, color: AppColors.textSecondary(context))),
       ],
     );
   }

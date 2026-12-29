@@ -58,10 +58,11 @@ class _FastingTrackerViewState extends State<FastingTrackerView> {
 
   @override
   Widget build(BuildContext context) {
+    final disableAnim = MediaQuery.disableAnimationsOf(context);
     return ListenableBuilder(
       listenable: _controller,
       builder: (context, _) => AnimatedSize(
-        duration: const Duration(milliseconds: 240),
+        duration: disableAnim ? Duration.zero : const Duration(milliseconds: 240),
         curve: Curves.easeInOut,
         child: (_controller.isFastingActive || _isManuallyExpanded)
             ? _buildExpandedCard(context, _controller.isFastingActive)
@@ -101,16 +102,21 @@ class _FastingTrackerViewState extends State<FastingTrackerView> {
             key: const Key('fasting_compact_start_button'),
             onTap: _showStartFastDialog,
             borderRadius: BorderRadius.circular(20),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(color: AppColors.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(l10n.startAction, style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.bold, color: accentText)),
-                  const SizedBox(width: 2),
-                  Icon(Icons.keyboard_arrow_down_rounded, size: 15, color: accentText),
-                ],
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              child: Center(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(color: AppColors.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(l10n.startAction, style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.bold, color: accentText)),
+                      const SizedBox(width: 2),
+                      Icon(Icons.keyboard_arrow_down_rounded, size: 15, color: accentText),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
@@ -174,11 +180,11 @@ class _FastingTrackerViewState extends State<FastingTrackerView> {
               const SizedBox(width: 8),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: isActive ? AppColors.surface(context) : AppColors.primary,
+                  backgroundColor: isActive ? AppColors.surface(context) : AppColors.primaryFill,
                   foregroundColor: isActive ? primaryText : Colors.white,
-                  side: isActive ? const BorderSide(color: AppColors.primary, width: 1.2) : BorderSide.none,
+                  side: isActive ? BorderSide(color: primaryText, width: 1.2) : BorderSide.none,
                   elevation: 0,
-                  minimumSize: const Size(0, 40),
+                  minimumSize: const Size(48, 48),
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 ),
@@ -213,7 +219,7 @@ class _FastingTrackerViewState extends State<FastingTrackerView> {
               ),
               if (isActive) ...[
                 _buildBadge(statusLabel, accent.withValues(alpha: 0.12), accentText, FontWeight.bold),
-                _buildBadge(_controller.ketosisPhase.label, AppColors.primary.withValues(alpha: 0.08), AppColors.textSecondary(context), FontWeight.w600),
+                _buildBadge(_controller.ketosisPhase.localizedLabel(l10n), AppColors.primary.withValues(alpha: 0.08), AppColors.textSecondary(context), FontWeight.w600),
               ],
             ],
           ),
@@ -222,15 +228,18 @@ class _FastingTrackerViewState extends State<FastingTrackerView> {
           InkWell(
             onTap: () => setState(() => _isManuallyExpanded = false),
             borderRadius: BorderRadius.circular(6),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(l10n.collapseAction, style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.textMuted(context))),
-                  const SizedBox(width: 2),
-                  Icon(Icons.keyboard_arrow_up_rounded, size: 16, color: AppColors.textMuted(context)),
-                ],
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(l10n.collapseAction, style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.textMuted(context))),
+                    const SizedBox(width: 2),
+                    Icon(Icons.keyboard_arrow_up_rounded, size: 16, color: AppColors.textMuted(context)),
+                  ],
+                ),
               ),
             ),
           ),

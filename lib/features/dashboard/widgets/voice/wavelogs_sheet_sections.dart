@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
 import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
@@ -78,23 +79,34 @@ class WavelogsSheetHeader extends StatelessWidget {
 /// an optional honest fallback notice when native capture is unavailable.
 class WavelogsWaveformCard extends StatelessWidget {
   final String statusText;
-  final String elapsedLabel;
+  final String? elapsedLabel;
+  final ValueListenable<Duration>? elapsedListenable;
+  final String Function(Duration)? elapsedFormatter;
   final bool isRecording;
-  final List<double> samples;
+  final List<double>? samples;
+  final ValueListenable<List<double>>? samplesListenable;
   final String? fallbackNotice;
 
   const WavelogsWaveformCard({
     super.key,
     required this.statusText,
-    required this.elapsedLabel,
+    this.elapsedLabel,
+    this.elapsedListenable,
+    this.elapsedFormatter,
     required this.isRecording,
-    required this.samples,
+    this.samples,
+    this.samplesListenable,
     this.fallbackNotice,
   });
 
   @override
   Widget build(BuildContext context) {
     final aiText = AppColors.aiText(context);
+    final chronoStyle = AppTypography.numeric(
+      fontSize: 18,
+      fontWeight: FontWeight.w700,
+      color: isRecording ? aiText : AppColors.textPrimary(context),
+    );
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -126,26 +138,41 @@ class WavelogsWaveformCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Text(
-                    elapsedLabel,
-                    key: const Key('wavelogs_chronometer'),
-                    style: AppTypography.numeric(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      color: isRecording
-                          ? aiText
-                          : AppColors.textPrimary(context),
+                  if (elapsedListenable != null)
+                    ValueListenableBuilder<Duration>(
+                      valueListenable: elapsedListenable!,
+                      builder: (_, value, __) => Text(
+                        (elapsedFormatter ?? (d) => '${d.inMinutes.toString().padLeft(2, '0')}:${(d.inSeconds % 60).toString().padLeft(2, '0')}')(value),
+                        key: const Key('wavelogs_chronometer'),
+                        style: chronoStyle,
+                      ),
+                    )
+                  else
+                    Text(
+                      elapsedLabel ?? '00:00',
+                      key: const Key('wavelogs_chronometer'),
+                      style: chronoStyle,
                     ),
-                  ),
                 ],
               ),
               const SizedBox(height: 8),
-              WavelogsWaveform(
-                samples: samples,
-                isActive: isRecording,
-                semanticLabel: statusText,
-                height: 48,
-              ),
+              if (samplesListenable != null)
+                ValueListenableBuilder<List<double>>(
+                  valueListenable: samplesListenable!,
+                  builder: (_, current, __) => WavelogsWaveform(
+                    samples: current,
+                    isActive: isRecording,
+                    semanticLabel: statusText,
+                    height: 48,
+                  ),
+                )
+              else
+                WavelogsWaveform(
+                  samples: samples ?? const <double>[],
+                  isActive: isRecording,
+                  semanticLabel: statusText,
+                  height: 48,
+                ),
             ],
           ),
         ),
@@ -217,7 +244,6 @@ class WavelogsRecordButton extends StatelessWidget {
 
 /// Bottom cancel and AI analyze action bar.
 class WavelogsActionBar extends StatelessWidget {
-  static const Color _ctaColor = Color(0xFF6D28D9);
   final String cancelLabel;
   final String analyzeLabel;
   final bool isProcessing;
@@ -253,7 +279,7 @@ class WavelogsActionBar extends StatelessWidget {
             onPressed: isProcessing ? null : onAnalyze,
             style: ElevatedButton.styleFrom(
               minimumSize: const Size(0, 48),
-              backgroundColor: _ctaColor,
+              backgroundColor: AppColors.aiFill,
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
