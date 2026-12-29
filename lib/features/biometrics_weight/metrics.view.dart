@@ -130,94 +130,80 @@ class _MetricsScreenState extends State<MetricsScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final dockOffset = widget.embeddedInShell ? VeFloatingBottomDock.reservedBottomSpace(context) : 0.0;
-    final fabOffset = widget.embeddedInShell ? VeFloatingBottomDock.dockHeight + VeFloatingBottomDock.bottomMargin : 0.0;
+    final primaryFg = AppColors.textForAccent(context, AppColors.primary);
     return Scaffold(
       appBar: VeAppBar(
         title: l10n.metricsAndProgress,
         subtitle: l10n.localFirstAnalytics,
         showVeBadge: false,
         actions: [
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: TextButton.icon(
+              key: const ValueKey('record_weight_action_button'),
+              onPressed: () => showQuickWeightEntryDialog(
+                context,
+                initialWeight: _mealController.currentWeight,
+              ),
+              style: TextButton.styleFrom(
+                backgroundColor: AppColors.primaryFill,
+                foregroundColor: Colors.white,
+                minimumSize: const Size(48, 40),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+              icon: const Icon(Icons.monitor_weight_outlined, size: 16),
+              label: Text(
+                l10n.recordWeight,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white),
+              ),
+            ),
+          ),
           IconButton(
-            icon: const Icon(Icons.file_download_outlined, color: AppColors.primary),
+            icon: Icon(Icons.file_download_outlined, color: primaryFg),
             tooltip: l10n.exportClinicalReportTooltip,
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
             onPressed: () => showClinicalExportDialog(context),
           ),
         ],
       ),
-      floatingActionButton: Padding(
-        padding: EdgeInsets.only(bottom: fabOffset),
-        child: FloatingActionButton.extended(
-          onPressed: () => showQuickWeightEntryDialog(
-            context,
-            initialWeight: _mealController.currentWeight,
-          ),
-          backgroundColor: AppColors.primaryFill,
-          icon: const Icon(Icons.monitor_weight_outlined, color: Colors.white),
-          label: Text(
-            l10n.recordWeight,
-            style: AppTypography.body(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white),
-          ),
-        ),
-      ),
       body: RefreshIndicator(
         onRefresh: _loadData,
-        color: AppColors.primary,
+        color: AppColors.primaryFill,
         child: ListView(
-          padding: EdgeInsets.fromLTRB(16, 14, 16, dockOffset + 14),
+          padding: EdgeInsets.fromLTRB(16, 14, 16, dockOffset + 24),
           children: [
-            // 1. Time range filter
             _buildRangeSelector(),
             const SizedBox(height: 14),
-
-            // 2. Weight trend chart bento card
-            WeightTrendBentoCard(
-              logs: _mealController.weightLogs,
-            ),
+            WeightTrendBentoCard(logs: _mealController.weightLogs),
             const SizedBox(height: 14),
-
-            // 3. Bento row: Calorie compliance & Streak compliance
-            IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(
-                    child: CalorieComplianceBentoCard(
-                      meals: _rangeMeals,
-                      days: _selectedDays,
-                      goals: _dailyGoals,
-                    ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: CalorieComplianceBentoCard(
+                    meals: _rangeMeals,
+                    days: _selectedDays,
+                    goals: _dailyGoals,
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: StreakComplianceBentoCard(
-                      meals: _rangeMeals,
-                      days: _selectedDays,
-                    ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: StreakComplianceBentoCard(
+                    meals: _rangeMeals,
+                    days: _selectedDays,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
             const SizedBox(height: 14),
-
-            // 4. Macro distribution bento card
-            MacroDistributionBentoCard(
-              meals: _rangeMeals,
-              goals: _dailyGoals,
-            ),
+            MacroDistributionBentoCard(meals: _rangeMeals, goals: _dailyGoals),
             const SizedBox(height: 14),
-
-            // 5. Weekly nutritional digest card
-            WeeklyDigestCard(
-              meals: _rangeMeals,
-              goals: _dailyGoals,
-            ),
+            WeeklyDigestCard(meals: _rangeMeals, goals: _dailyGoals),
             const SizedBox(height: 14),
-
-            // 6. Weight history bento card with notes
-            WeightHistoryBentoCard(
-              logs: _mealController.weightLogs,
-            ),
-            const SizedBox(height: 80),
+            WeightHistoryBentoCard(logs: _mealController.weightLogs),
           ],
         ),
       ),
@@ -240,39 +226,29 @@ class _MetricsScreenState extends State<MetricsScreen> {
             ),
           ),
           const SizedBox(width: 12),
-          Row(
-            children: _availableRanges.map((days) {
-              final isSelected = _selectedDays == days;
-              final label = days == 0 ? l10n.allTimeHistorical : l10n.periodDays(days.toString());
-              return Padding(
-                padding: const EdgeInsets.only(left: 6),
-                child: ChoiceChip(
-                  label: Text(label),
-                  selected: isSelected,
-                  onSelected: (_) => _onSelectRange(days),
-                  labelStyle: AppTypography.body(
-                    fontSize: 12,
-                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                    color: isSelected
-                        ? Colors.white
-                        : AppColors.textSecondary(context),
-                  ),
-                  selectedColor: AppColors.primary,
-                  backgroundColor: AppColors.surface(context),
-                  side: BorderSide(
-                    color: isSelected
-                        ? AppColors.primary
-                        : AppColors.border(context),
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  showCheckmark: false,
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          for (final days in _availableRanges)
+            Padding(
+              padding: const EdgeInsets.only(left: 6),
+              child: ChoiceChip(
+                label: Text(days == 0 ? l10n.allTimeHistorical : l10n.periodDays(days.toString())),
+                selected: _selectedDays == days,
+                onSelected: (_) => _onSelectRange(days),
+                labelStyle: AppTypography.body(
+                  fontSize: 12,
+                  fontWeight: _selectedDays == days ? FontWeight.w700 : FontWeight.w500,
+                  color: _selectedDays == days ? Colors.white : AppColors.textSecondary(context),
                 ),
-              );
-            }).toList(),
-          ),
+                selectedColor: AppColors.primaryFill,
+                backgroundColor: AppColors.surface(context),
+                side: BorderSide(
+                  color: _selectedDays == days ? AppColors.primaryFill : AppColors.border(context),
+                ),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                showCheckmark: false,
+                materialTapTargetSize: MaterialTapTargetSize.padded,
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              ),
+            ),
         ],
       ),
     );

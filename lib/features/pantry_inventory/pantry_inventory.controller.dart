@@ -14,6 +14,7 @@ class PantryInventoryController extends ChangeNotifier {
 
   final IPantryDao _dao;
   PantryInventoryState _state = PantryInventoryState.initial;
+  List<PantryItem> _cachedFilteredItems = const [];
   int _loadRequestId = 0;
 
   PantryInventoryController({
@@ -27,6 +28,17 @@ class PantryInventoryController extends ChangeNotifier {
                     () => resolveService<DatabaseService>(() => DatabaseService.instance).pantryDao,
                   ));
 
+  void _setState(PantryInventoryState next, {bool recomputeFilter = false}) {
+    final filterChanged = recomputeFilter ||
+        !identical(next.items, _state.items) ||
+        next.selectedCategory != _state.selectedCategory ||
+        next.searchQuery != _state.searchQuery;
+    _state = next;
+    if (filterChanged) {
+      _cachedFilteredItems = next.filteredItems;
+    }
+  }
+
   @visibleForTesting
   static void setMockInstance(PantryInventoryController mock) {
     instance = mock;
@@ -39,7 +51,7 @@ class PantryInventoryController extends ChangeNotifier {
 
   PantryInventoryState get state => _state;
   List<PantryItem> get items => _state.items;
-  List<PantryItem> get filteredItems => _state.filteredItems;
+  List<PantryItem> get filteredItems => _cachedFilteredItems;
   PantryCategory get selectedCategory => _state.selectedCategory;
   String get searchQuery => _state.searchQuery;
   bool get isLoading => _state.isLoading;
@@ -58,16 +70,16 @@ class PantryInventoryController extends ChangeNotifier {
 
   Future<void> loadItems() async {
     final requestId = ++_loadRequestId;
-    _state = _state.copyWith(isLoading: true, errorMessage: null);
+    _setState(_state.copyWith(isLoading: true, errorMessage: null));
     notifyListeners();
     try {
       final list = await _dao.getPantryItems();
       if (requestId != _loadRequestId) return;
-      _state = _state.copyWith(items: list, isLoading: false);
+      _setState(_state.copyWith(items: list, isLoading: false), recomputeFilter: true);
     } catch (e) {
       if (requestId != _loadRequestId) return;
       debugPrint('PantryInventoryController: Error loading items: $e');
-      _state = _state.copyWith(isLoading: false, errorMessage: e.toString());
+      _setState(_state.copyWith(isLoading: false, errorMessage: e.toString()));
     } finally {
       if (requestId == _loadRequestId) notifyListeners();
     }
@@ -79,10 +91,10 @@ class PantryInventoryController extends ChangeNotifier {
       final affected = await _dao.updatePantryItem(item);
       if (affected == 0) await _dao.insertPantryItem(item);
       final updatedList = _state.items.map((i) => i.id == item.id ? item : i).toList();
-      _state = _state.copyWith(items: updatedList);
+      _setState(_state.copyWith(items: updatedList), recomputeFilter: true);
     } else {
       await _dao.insertPantryItem(item);
-      _state = _state.copyWith(items: [..._state.items, item]);
+      _setState(_state.copyWith(items: [..._state.items, item]), recomputeFilter: true);
     }
     notifyListeners();
     return item;
@@ -92,7 +104,7 @@ class PantryInventoryController extends ChangeNotifier {
     try {
       await _dao.deletePantryItem(id);
       final updatedList = _state.items.where((i) => i.id != id).toList();
-      _state = _state.copyWith(items: updatedList);
+      _setState(_state.copyWith(items: updatedList), recomputeFilter: true);
       notifyListeners();
       return true;
     } catch (e) {
@@ -103,19 +115,19 @@ class PantryInventoryController extends ChangeNotifier {
 
   void setCategory(PantryCategory category) {
     if (_state.selectedCategory == category) return;
-    _state = _state.copyWith(selectedCategory: category);
+    _setState(_state.copyWith(selectedCategory: category), recomputeFilter: true);
     notifyListeners();
   }
 
   void setSearchQuery(String query) {
     if (_state.searchQuery == query) return;
-    _state = _state.copyWith(searchQuery: query);
+    _setState(_state.copyWith(searchQuery: query), recomputeFilter: true);
     notifyListeners();
   }
 
   void setScanning(bool scanning) {
     if (_state.isScanning == scanning) return;
-    _state = _state.copyWith(isScanning: scanning);
+    _setState(_state.copyWith(isScanning: scanning));
     notifyListeners();
   }
 
@@ -163,7 +175,7 @@ class PantryInventoryController extends ChangeNotifier {
     final affected = await _dao.updatePantryItem(updated);
     if (affected == 0) await _dao.insertPantryItem(updated);
     final updatedList = List<PantryItem>.from(_state.items)..[idx] = updated;
-    _state = _state.copyWith(items: updatedList);
+    _setState(_state.copyWith(items: updatedList), recomputeFilter: true);
     notifyListeners();
     return updated;
   }

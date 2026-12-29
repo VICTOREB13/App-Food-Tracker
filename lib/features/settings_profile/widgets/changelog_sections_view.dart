@@ -13,13 +13,12 @@ class ChangelogSectionsView extends StatelessWidget {
   const ChangelogSectionsView({super.key, required this.parsed, this.compact = false});
 
   static Color _accent(BuildContext context, ChangelogSectionKind kind) {
-    final d = AppColors.isDark(context);
     return switch (kind) {
-      ChangelogSectionKind.added => d ? AppColors.success : const Color(0xFF047857),
-      ChangelogSectionKind.changed => d ? AppColors.fat : const Color(0xFF0369A1),
-      ChangelogSectionKind.fixed => d ? AppColors.carbs : const Color(0xFFB45309),
-      ChangelogSectionKind.removed => d ? AppColors.primary : const Color(0xFFB91C1C),
-      ChangelogSectionKind.security => d ? AppColors.portion : const Color(0xFF6D28D9),
+      ChangelogSectionKind.added => AppColors.textForAccent(context, AppColors.success),
+      ChangelogSectionKind.changed => AppColors.textForAccent(context, AppColors.fat),
+      ChangelogSectionKind.fixed => AppColors.textForAccent(context, AppColors.carbs),
+      ChangelogSectionKind.removed => AppColors.textForAccent(context, AppColors.primary),
+      ChangelogSectionKind.security => AppColors.textForAccent(context, AppColors.portion),
       ChangelogSectionKind.other => AppColors.textSecondary(context),
     };
   }
@@ -103,7 +102,7 @@ class ChangelogSectionsView extends StatelessWidget {
               children: [
                 Icon(_icon(section.kind), size: 13, color: accent),
                 const SizedBox(width: 4),
-                Flexible(child: Text(_label(l10n, section), style: AppTypography.body(fontSize: compact ? 10.5 : 11, fontWeight: FontWeight.w700, color: accent), overflow: TextOverflow.ellipsis)),
+                Flexible(child: Text(_label(l10n, section), style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.w700, color: accent), overflow: TextOverflow.ellipsis)),
               ],
             ),
           ),

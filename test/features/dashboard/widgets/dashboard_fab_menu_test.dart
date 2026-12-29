@@ -262,7 +262,6 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Multi-Ángulo'), findsOneWidget);
-      expect(find.text('2-3 fotos 3D'), findsOneWidget);
 
       await tester.tap(find.text('Multi-Ángulo'));
       await tester.pumpAndSettle();

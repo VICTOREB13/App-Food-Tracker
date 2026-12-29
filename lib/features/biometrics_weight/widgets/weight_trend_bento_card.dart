@@ -7,7 +7,7 @@ import 'package:food_tracker/core/ui/components/ve_card.dart';
 import 'weight_line_chart_painter.dart';
 
 
-class WeightTrendBentoCard extends StatelessWidget {
+class WeightTrendBentoCard extends StatefulWidget {
   final List<WeightLog> logs;
   final VoidCallback? onAddWeight;
 
@@ -18,11 +18,41 @@ class WeightTrendBentoCard extends StatelessWidget {
   });
 
   @override
+  State<WeightTrendBentoCard> createState() => _WeightTrendBentoCardState();
+}
+
+class _WeightTrendBentoCardState extends State<WeightTrendBentoCard> {
+  late List<WeightLog> _sortedLogs;
+
+  @override
+  void initState() {
+    super.initState();
+    _sortedLogs = _sortAscending(widget.logs);
+  }
+
+  @override
+  void didUpdateWidget(covariant WeightTrendBentoCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.logs, widget.logs)) {
+      _sortedLogs = _sortAscending(widget.logs);
+    }
+  }
+
+  static List<WeightLog> _sortAscending(List<WeightLog> source) {
+    if (source.length <= 1) return source;
+    for (var i = 1; i < source.length; i++) {
+      if (source[i].date.isBefore(source[i - 1].date)) {
+        return List<WeightLog>.from(source)..sort((a, b) => a.date.compareTo(b.date));
+      }
+    }
+    return source;
+  }
+
+  @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final hasData = logs.isNotEmpty;
-    final sorted = List<WeightLog>.from(logs)
-      ..sort((a, b) => a.date.compareTo(b.date));
+    final sorted = _sortedLogs;
+    final hasData = sorted.isNotEmpty;
 
     final currentWeight = hasData ? sorted.last.weight : null;
     final startWeight = hasData ? sorted.first.weight : null;
@@ -65,9 +95,9 @@ class WeightTrendBentoCard extends StatelessWidget {
                   color: AppColors.primary.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.show_chart,
-                  color: AppColors.primary,
+                  color: AppColors.textForAccent(context, AppColors.primary),
                   size: 18,
                 ),
               ),
@@ -199,12 +229,13 @@ class WeightTrendBentoCard extends StatelessWidget {
                 width: double.infinity,
                 child: CustomPaint(
                   painter: WeightLineChartPainter(
-                    logs: logs,
+                    logs: sorted,
+                    isSorted: true,
                     lineColor: AppColors.primary,
                     gradientColor: AppColors.primary,
                     gridColor: AppColors.border(context),
                     labelStyle: AppTypography.numeric(
-                      fontSize: 10,
+                      fontSize: 11,
                       fontWeight: FontWeight.w500,
                       color: AppColors.textSecondary(context),
                     ),

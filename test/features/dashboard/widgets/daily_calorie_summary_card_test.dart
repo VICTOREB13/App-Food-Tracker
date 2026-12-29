@@ -75,7 +75,7 @@ void main() {
       ),
     );
 
-    expect(find.text('0%'), findsNWidgets(5));
+    expect(find.text('0%'), findsNWidgets(4));
     expect(find.text('P 0%'), findsOneWidget);
     expect(find.text('C 0%'), findsOneWidget);
     expect(find.text('G 0%'), findsOneWidget);
@@ -95,7 +95,7 @@ void main() {
     );
 
     expect(find.text('2450'), findsOneWidget);
-    expect(find.text('100%'), findsNWidgets(5));
+    expect(find.text('100%'), findsNWidgets(4));
     expect(find.text('+450 exceso'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

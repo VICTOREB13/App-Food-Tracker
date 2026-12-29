@@ -1,8 +1,8 @@
-import 'dart:ui';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
+import 'package:food_tracker/core/ui/components/ve_bottom_sheet_scaffold.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 
 class DashboardFabMenu extends StatefulWidget {
@@ -56,16 +56,16 @@ class _DashboardFabMenuState extends State<DashboardFabMenu>
         };
 
     return <_FabItem>[
-      _FabItem(Icons.camera_alt_outlined, AppColors.primary, l10n.fabCameraTitle, l10n.fabCameraSubtitle, wrap(widget.onAiPhotoScan)),
-      _FabItem(Icons.photo_library_outlined, AppColors.caloriesFlame, l10n.fabGalleryTitle, l10n.fabGallerySubtitle, wrap(widget.onGalleryScan ?? widget.onAiPhotoScan)),
-      _FabItem(Icons.qr_code_scanner, AppColors.carbs, l10n.fabBarcodeTitle, l10n.fabBarcodeSubtitle, wrap(widget.onBarcodeScan)),
-      _FabItem(Icons.edit_note, AppColors.protein, l10n.fabManualTitle, l10n.fabManualSubtitle, wrap(widget.onManualEntry)),
-      _FabItem(Icons.water_drop_outlined, AppColors.water, l10n.fabWaterTitle, l10n.fabWaterSubtitle, wrap(() => widget.onQuickWater?.call())),
-      _FabItem(Icons.bolt, AppColors.carbsAmber, l10n.fabQuickTitle, l10n.fabQuickSubtitle, wrap(() => widget.onQuickMeal?.call())),
+      _FabItem(Icons.camera_alt_outlined, AppColors.primary, l10n.fabCameraTitle, wrap(widget.onAiPhotoScan)),
+      _FabItem(Icons.photo_library_outlined, AppColors.caloriesFlame, l10n.fabGalleryTitle, wrap(widget.onGalleryScan ?? widget.onAiPhotoScan)),
+      _FabItem(Icons.qr_code_scanner, AppColors.carbs, l10n.fabBarcodeTitle, wrap(widget.onBarcodeScan)),
+      _FabItem(Icons.edit_note, AppColors.protein, l10n.fabManualTitle, wrap(widget.onManualEntry)),
+      _FabItem(Icons.water_drop_outlined, AppColors.water, l10n.fabWaterTitle, wrap(() => widget.onQuickWater?.call())),
+      _FabItem(Icons.bolt, AppColors.carbsAmber, l10n.fabQuickTitle, wrap(() => widget.onQuickMeal?.call())),
       if (widget.onVoiceDictation != null)
-        _FabItem(Icons.mic_none_rounded, AppColors.aiAccent, l10n.fabVoiceTitle, l10n.fabVoiceSubtitle, wrap(widget.onVoiceDictation!)),
+        _FabItem(Icons.mic_none_rounded, AppColors.aiAccent, l10n.fabVoiceTitle, wrap(widget.onVoiceDictation!)),
       if (widget.onVideoScan != null)
-        _FabItem(Icons.burst_mode_outlined, AppColors.water, l10n.fabMultiAngleTitle, l10n.fabMultiAngleSubtitle, wrap(widget.onVideoScan!)),
+        _FabItem(Icons.burst_mode_outlined, AppColors.water, l10n.fabMultiAngleTitle, wrap(widget.onVideoScan!)),
     ];
   }
 
@@ -79,77 +79,59 @@ class _DashboardFabMenuState extends State<DashboardFabMenu>
       isScrollControlled: true,
       builder: (sheetContext) {
         final l10n = AppLocalizations.of(sheetContext);
-        final isDark = AppColors.isDark(sheetContext);
-        final sheetRadius = BorderRadius.circular(24);
         final actions = _buildActions(sheetContext, l10n);
 
-        return SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-            child: ClipRRect(
-              borderRadius: sheetRadius,
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-                child: Container(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-                  decoration: BoxDecoration(
-                    color: AppColors.surface(sheetContext).withValues(alpha: isDark ? 0.92 : 0.95),
-                    borderRadius: sheetRadius,
-                    border: Border.all(color: AppColors.border(sheetContext)),
-                  ),
-                  child: SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Center(
-                          child: Container(
-                            width: 36,
-                            height: 4,
-                            decoration: BoxDecoration(color: AppColors.border(sheetContext), borderRadius: BorderRadius.circular(2)),
-                          ),
+        return VeBottomSheetScaffold(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        l10n.fabSectionHeader,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.body(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 1.0,
+                          color: AppColors.textSecondary(sheetContext),
                         ),
-                        const SizedBox(height: 12),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                l10n.fabSectionHeader,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.0, color: AppColors.textSecondary(sheetContext)),
-                              ),
-                            ),
-                            IconButton(
-                              icon: const Icon(Icons.close, size: 20),
-                              onPressed: () {
-                                HapticFeedback.lightImpact();
-                                Navigator.of(sheetContext).pop();
-                              },
-                              padding: EdgeInsets.zero,
-                              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        if (widget.onWhatToEat != null) ...[
-                          _buildWhatToEatBanner(sheetContext, l10n),
-                          const SizedBox(height: 12),
-                        ],
-                        GridView.count(
-                          crossAxisCount: 2,
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          mainAxisSpacing: 10,
-                          crossAxisSpacing: 10,
-                          childAspectRatio: 1.5,
-                          children: actions.map((item) => _buildGridAction(sheetContext, item)).toList(),
-                        ),
-                      ],
+                      ),
                     ),
-                  ),
+                    IconButton(
+                      icon: const Icon(Icons.close, size: 20),
+                      tooltip: l10n.closeAction,
+                      onPressed: () {
+                        HapticFeedback.lightImpact();
+                        Navigator.of(sheetContext).pop();
+                      },
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                    ),
+                  ],
                 ),
-              ),
+                const SizedBox(height: 8),
+                if (widget.onWhatToEat != null) ...[
+                  _buildWhatToEatBanner(sheetContext, l10n),
+                  const SizedBox(height: 12),
+                ],
+                GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    mainAxisSpacing: 10,
+                    crossAxisSpacing: 10,
+                    mainAxisExtent: 86,
+                  ),
+                  itemCount: actions.length,
+                  itemBuilder: (ctx, i) => _buildGridAction(ctx, actions[i]),
+                ),
+              ],
             ),
           ),
         );
@@ -160,6 +142,7 @@ class _DashboardFabMenuState extends State<DashboardFabMenu>
   }
 
   Widget _buildWhatToEatBanner(BuildContext sheetContext, AppLocalizations l10n) {
+    final aiFg = AppColors.aiText(sheetContext);
     return InkWell(
       key: const Key('what_to_eat_fab_button'),
       onTap: () {
@@ -169,17 +152,21 @@ class _DashboardFabMenuState extends State<DashboardFabMenu>
       },
       borderRadius: BorderRadius.circular(16),
       child: Container(
+        constraints: const BoxConstraints(minHeight: 56),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: AppColors.protein.withValues(alpha: 0.12),
+          color: AppColors.aiSurface(sheetContext),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.protein.withValues(alpha: 0.35)),
+          border: Border.all(color: AppColors.aiBorder(sheetContext)),
         ),
         child: Row(
           children: [
             Container(
               padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(color: AppColors.protein, borderRadius: BorderRadius.circular(10)),
+              decoration: BoxDecoration(
+                color: AppColors.aiFill,
+                borderRadius: BorderRadius.circular(10),
+              ),
               child: const Icon(Icons.auto_awesome, color: Colors.white, size: 20),
             ),
             const SizedBox(width: 12),
@@ -187,12 +174,29 @@ class _DashboardFabMenuState extends State<DashboardFabMenu>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(l10n.whatToEatTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTypography.display(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.textPrimary(sheetContext))),
-                  Text(l10n.whatToEatSubtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTypography.body(fontSize: 11, color: AppColors.textSecondary(sheetContext))),
+                  Text(
+                    l10n.whatToEatTitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.display(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: aiFg,
+                    ),
+                  ),
+                  Text(
+                    l10n.whatToEatSubtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.body(
+                      fontSize: 11,
+                      color: AppColors.textSecondary(sheetContext),
+                    ),
+                  ),
                 ],
               ),
             ),
-            const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: AppColors.protein),
+            Icon(Icons.arrow_forward_ios_rounded, size: 14, color: aiFg),
           ],
         ),
       ),
@@ -200,6 +204,7 @@ class _DashboardFabMenuState extends State<DashboardFabMenu>
   }
 
   Widget _buildGridAction(BuildContext sheetContext, _FabItem item) {
+    final fg = AppColors.textForAccent(sheetContext, item.iconColor);
     return InkWell(
       onTap: () {
         HapticFeedback.lightImpact();
@@ -207,28 +212,34 @@ class _DashboardFabMenuState extends State<DashboardFabMenu>
       },
       borderRadius: BorderRadius.circular(14),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
         decoration: BoxDecoration(
           color: AppColors.surfaceSubtle(sheetContext),
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: AppColors.border(sheetContext)),
         ),
-        child: Row(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(color: item.iconColor.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(10)),
-              child: Icon(item.icon, color: item.iconColor, size: 18),
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: item.iconColor.withValues(alpha: AppColors.isDark(sheetContext) ? 0.16 : 0.12),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(item.icon, color: fg, size: 18),
             ),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTypography.display(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.textPrimary(sheetContext))),
-                  Text(item.subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTypography.body(fontSize: 10, color: AppColors.textSecondary(sheetContext))),
-                ],
+            const SizedBox(height: 6),
+            Text(
+              item.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: AppTypography.display(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary(sheetContext),
               ),
             ),
           ],
@@ -245,9 +256,9 @@ class _DashboardFabMenuState extends State<DashboardFabMenu>
       ),
       child: FloatingActionButton(
         onPressed: _openSpeedDialSheet,
-        backgroundColor: AppColors.primary,
+        backgroundColor: AppColors.primaryFill,
         foregroundColor: Colors.white,
-        elevation: 6,
+        elevation: 4,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         child: const Icon(Icons.add, size: 28),
       ),
@@ -259,8 +270,7 @@ class _FabItem {
   final IconData icon;
   final Color iconColor;
   final String title;
-  final String subtitle;
   final VoidCallback onTap;
 
-  const _FabItem(this.icon, this.iconColor, this.title, this.subtitle, this.onTap);
+  const _FabItem(this.icon, this.iconColor, this.title, this.onTap);
 }

@@ -47,9 +47,9 @@ class ChangelogTimelineTile extends StatelessWidget {
   static String _formatApkSize(int? bytes) =>
       (bytes == null || bytes <= 0) ? '' : '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
 
-  Widget _badge(BuildContext context, String label, Color darkColor, Color lightColor) {
+  Widget _badge(BuildContext context, String label, Color accent) {
     final isDark = AppColors.isDark(context);
-    final fg = isDark ? darkColor : lightColor;
+    final fg = AppColors.textForAccent(context, accent);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
       decoration: BoxDecoration(
@@ -57,7 +57,7 @@ class ChangelogTimelineTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(6),
         border: Border.all(color: fg.withValues(alpha: isDark ? 0.38 : 0.28)),
       ),
-      child: Text(label, style: AppTypography.body(fontSize: 10, fontWeight: FontWeight.w700, color: fg)),
+      child: Text(label, style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.w700, color: fg)),
     );
   }
 
@@ -137,9 +137,9 @@ class ChangelogTimelineTile extends StatelessWidget {
                                         style: AppTypography.numeric(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.textPrimary(context)),
                                       ),
                                     ),
-                                    if (isCurrentVersion) _badge(context, l10n.changelogCurrentBadge, AppColors.success, const Color(0xFF047857)),
-                                    if (isNewer) _badge(context, l10n.changelogNewBadge, AppColors.primary, const Color(0xFFB91C1C)),
-                                    if (release.isPrerelease) _badge(context, l10n.changelogPrereleaseBadge, AppColors.carbs, const Color(0xFFB45309)),
+                                    if (isCurrentVersion) _badge(context, l10n.changelogCurrentBadge, AppColors.success),
+                                    if (isNewer) _badge(context, l10n.changelogNewBadge, AppColors.primary),
+                                    if (release.isPrerelease) _badge(context, l10n.changelogPrereleaseBadge, AppColors.carbs),
                                     if (dateLabel.isNotEmpty) Text(dateLabel, style: AppTypography.body(fontSize: 11, color: AppColors.textSecondary(context))),
                                     if (sizeLabel.isNotEmpty) Text(sizeLabel, style: AppTypography.numeric(fontSize: 11, color: AppColors.textMuted(context))),
                                   ],
@@ -173,8 +173,9 @@ class ChangelogTimelineTile extends StatelessWidget {
                         if (canInstall)
                           ElevatedButton.icon(
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.primary,
+                              backgroundColor: AppColors.primaryFill,
                               foregroundColor: Colors.white,
+                              minimumSize: const Size(48, 48),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                             ),

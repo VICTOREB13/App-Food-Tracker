@@ -115,7 +115,7 @@ class PantryItemTile extends StatelessWidget {
                     color: AppColors.textForAccent(context, AppColors.protein),
                   ),
                   tooltip: l10n.logToMealTooltip,
-                  visualDensity: VisualDensity.compact,
+                  constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                   onPressed: onConsume,
                 ),
                 IconButton(
@@ -126,7 +126,7 @@ class PantryItemTile extends StatelessWidget {
                     color: AppColors.textSecondary(context),
                   ),
                   tooltip: l10n.delete,
-                  visualDensity: VisualDensity.compact,
+                  constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                   onPressed: onDelete,
                 ),
               ],

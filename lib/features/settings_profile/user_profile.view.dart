@@ -6,6 +6,7 @@ import 'package:food_tracker/features/settings_profile/models/user_profile.dart'
 import 'package:food_tracker/core/database/database_service.dart';
 import 'package:food_tracker/features/biometrics_weight/biometrics_weight.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
+import 'package:food_tracker/core/ui/components/confirmation_dialog.dart';
 import 'package:food_tracker/core/ui/components/ve_app_bar.dart';
 import 'package:food_tracker/features/settings_profile/widgets/profile/activity_goal_selector_card.dart';
 import 'package:food_tracker/features/settings_profile/widgets/profile/biometric_inputs_card.dart';
@@ -162,10 +163,7 @@ class _UserProfileViewState extends State<UserProfileView> {
 
     if (_age < 10 || _age > 120 || _height < 80 || _height > 250 || _weight < 30 || _weight > 300) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(l10n.enterValidBodyMeasurements),
-          backgroundColor: AppColors.primary,
-        ),
+        SnackBar(content: Text(l10n.enterValidBodyMeasurements)),
       );
       return;
     }
@@ -178,11 +176,7 @@ class _UserProfileViewState extends State<UserProfileView> {
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(l10n.profileAndGoalsSyncedSuccess),
-          backgroundColor: AppColors.protein,
-          behavior: SnackBarBehavior.floating,
-        ),
+        SnackBar(content: Text(l10n.profileAndGoalsSyncedSuccess)),
       );
 
       widget.onProfileSaved?.call();
@@ -193,93 +187,109 @@ class _UserProfileViewState extends State<UserProfileView> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(l10n.profileSaveError('$e')),
-          backgroundColor: AppColors.primary,
-        ),
+        SnackBar(content: Text(l10n.profileSaveError('$e'))),
       );
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
   }
 
+  Future<void> _confirmDiscardAndPop() async {
+    final isEn = Localizations.localeOf(context).languageCode == 'en';
+    final discard = await showVeConfirmationDialog(
+      context,
+      title: isEn ? 'Unsaved changes' : 'Cambios sin guardar',
+      message: isEn ? 'Discard your profile edits?' : '¿Descartar los cambios del perfil?',
+      confirmLabel: isEn ? 'Discard' : 'Descartar',
+      isDestructive: true,
+    );
+    if (discard == true && mounted) {
+      setState(() => _isDirty = false);
+      Navigator.of(context).pop();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return Scaffold(
-      appBar: VeAppBar(
-        title: widget.isOnboarding ? l10n.configureYourProfile : l10n.metabolicProfile,
-        subtitle: widget.isOnboarding
-            ? l10n.step1BioParamsAndTdee
-            : l10n.mifflinStJeorSubtitle,
-        leading: widget.isOnboarding && !Navigator.of(context).canPop()
-            ? null
-            : IconButton(
-                icon: const Icon(Icons.arrow_back_ios_new, size: 18),
-                onPressed: () => Navigator.of(context).maybePop(),
+    return PopScope(
+      canPop: !_isDirty || _isSaving,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _isDirty && !_isSaving) _confirmDiscardAndPop();
+      },
+      child: Scaffold(
+        appBar: VeAppBar(
+          title: widget.isOnboarding ? l10n.configureYourProfile : l10n.metabolicProfile,
+          subtitle: widget.isOnboarding ? l10n.step1BioParamsAndTdee : l10n.mifflinStJeorSubtitle,
+          leading: widget.isOnboarding && !Navigator.of(context).canPop()
+              ? null
+              : IconButton(
+                  icon: const Icon(Icons.arrow_back_ios_new, size: 18),
+                  constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                  onPressed: () => Navigator.of(context).maybePop(),
+                ),
+        ),
+        body: _isLoading
+            ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+            : ListView(
+                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: const EdgeInsets.all(16),
+                children: [
+                  MetabolicSummaryBentoCard(
+                    profile: _calculatedProfile,
+                    onProfileUpdated: (updated) => setState(() => _calculatedProfile = updated),
+                  ),
+                  const SizedBox(height: 16),
+                  BiometricInputsCard(
+                    initialName: _name,
+                    initialAge: _age,
+                    initialGender: _gender,
+                    initialHeight: _height,
+                    initialWeight: _weight,
+                    onChanged: _onBiometricsChanged,
+                  ),
+                  const SizedBox(height: 16),
+                  ActivityGoalSelectorCard(
+                    initialActivityLevel: _activityLevel,
+                    initialBodyGoal: _bodyGoal,
+                    initialEstimatedSteps: _estimatedSteps,
+                    onChanged: _onActivityGoalChanged,
+                  ),
+                  const SizedBox(height: 24),
+                  SizedBox(
+                    height: 52,
+                    child: ElevatedButton(
+                      onPressed: _isSaving ? null : _saveProfile,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primaryFill,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                      ),
+                      child: _isSaving
+                          ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
+                          : Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Icon(Icons.sync_rounded, size: 20),
+                                const SizedBox(width: 8),
+                                Flexible(
+                                  child: Text(
+                                    widget.isOnboarding ? l10n.completeOnboardingAndSave : l10n.saveProfileAndSyncGoals,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTypography.display(fontSize: 15, fontWeight: FontWeight.w700),
+                                  ),
+                                ),
+                              ],
+                            ),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                ],
               ),
       ),
-      body: _isLoading
-          ? const Center(
-              child: CircularProgressIndicator(color: AppColors.primary),
-            )
-          : ListView(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-              children: [
-                MetabolicSummaryBentoCard(
-                  profile: _calculatedProfile,
-                  onProfileUpdated: (updated) => setState(() => _calculatedProfile = updated),
-                ),
-                const SizedBox(height: 16),
-                BiometricInputsCard(
-                  initialName: _name,
-                  initialAge: _age,
-                  initialGender: _gender,
-                  initialHeight: _height,
-                  initialWeight: _weight,
-                  onChanged: _onBiometricsChanged,
-                ),
-                const SizedBox(height: 16),
-                ActivityGoalSelectorCard(
-                  initialActivityLevel: _activityLevel,
-                  initialBodyGoal: _bodyGoal,
-                  initialEstimatedSteps: _estimatedSteps,
-                  onChanged: _onActivityGoalChanged,
-                ),
-                const SizedBox(height: 24),
-                SizedBox(
-                  height: 52,
-                  child: ElevatedButton(
-                    onPressed: _isSaving ? null : _saveProfile,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFFB91C1C),
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                    ),
-                    child: _isSaving
-                        ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
-                        : Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              const Icon(Icons.sync_rounded, size: 20),
-                              const SizedBox(width: 8),
-                              Flexible(
-                                child: Text(
-                                  widget.isOnboarding ? l10n.completeOnboardingAndSave : l10n.saveProfileAndSyncGoals,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AppTypography.display(fontSize: 15, fontWeight: FontWeight.w700),
-                                ),
-                              ),
-                            ],
-                          ),
-                  ),
-                ),
-                const SizedBox(height: 24),
-              ],
-            ),
     );
   }
 }

@@ -78,8 +78,8 @@ class _DashboardViewState extends State<DashboardView> {
         ? VeFloatingBottomDock.dockHeight + VeFloatingBottomDock.bottomMargin
         : 0.0;
     final listBottomPadding = widget.embeddedInShell
-        ? 112.0 + MediaQuery.paddingOf(context).bottom
-        : 84.0;
+        ? VeFloatingBottomDock.reservedBottomSpace(context) + 96.0
+        : 96.0;
 
     return Scaffold(
       appBar: DashboardHeaderView(
@@ -119,25 +119,21 @@ class _DashboardViewState extends State<DashboardView> {
       ),
       body: RefreshIndicator(
         onRefresh: () => _controller.loadMeals(),
-        color: AppColors.primary,
-        child: ListView(
+        color: AppColors.primaryFill,
+        child: DashboardBentoGridView(
           padding: EdgeInsets.only(left: 16, right: 16, top: 12, bottom: listBottomPadding),
-          children: [
-            DashboardBentoGridView(
-              state: _controller.state,
-              onDateSelected: _controller.setSelectedDate,
-              onPreviousDay: _controller.goToPreviousDay,
-              onNextDay: _controller.goToNextDay,
-              onToday: _controller.goToToday,
-              onMealTap: _openMealDetail,
-              onAddMeal: (type) => DashboardActionsHelper.openManualEntry(
-                context,
-                _controller,
-                defaultType: type,
-              ),
-              onOpenMeal: _openMealDetail,
-            ),
-          ],
+          state: _controller.state,
+          onDateSelected: _controller.setSelectedDate,
+          onPreviousDay: _controller.goToPreviousDay,
+          onNextDay: _controller.goToNextDay,
+          onToday: _controller.goToToday,
+          onMealTap: _openMealDetail,
+          onAddMeal: (type) => DashboardActionsHelper.openManualEntry(
+            context,
+            _controller,
+            defaultType: type,
+          ),
+          onOpenMeal: _openMealDetail,
         ),
       ),
     );

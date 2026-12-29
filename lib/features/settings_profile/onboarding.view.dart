@@ -99,11 +99,11 @@ class _OnboardingViewState extends State<OnboardingView> {
   void _handleContinue() {
     final l10n = AppLocalizations.of(context);
     if (_currentStep == 0 && _name.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.enterNamePrompt), backgroundColor: AppColors.primary));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.enterNamePrompt)));
       return;
     }
     if (_currentStep == 1 && !_isCurrentStepValid) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.enterValidBiometricsPrompt), backgroundColor: AppColors.primary));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.enterValidBiometricsPrompt)));
       return;
     }
     _nextPage();
@@ -145,7 +145,7 @@ class _OnboardingViewState extends State<OnboardingView> {
     } catch (e) {
       if (!mounted) return;
       final l10n = AppLocalizations.of(context);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.saveProfileError('$e')), backgroundColor: AppColors.primary));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.saveProfileError('$e'))));
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }

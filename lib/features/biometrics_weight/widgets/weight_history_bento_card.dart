@@ -21,12 +21,32 @@ class WeightHistoryBentoCard extends StatefulWidget {
 
 class _WeightHistoryBentoCardState extends State<WeightHistoryBentoCard> {
   bool _expanded = false;
+  late List<WeightLog> _sortedLogs;
+
+  @override
+  void initState() {
+    super.initState();
+    _sortedLogs = _sortDescending(widget.logs);
+  }
+
+  @override
+  void didUpdateWidget(covariant WeightHistoryBentoCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.logs, widget.logs)) {
+      _sortedLogs = _sortDescending(widget.logs);
+    }
+  }
+
+  static List<WeightLog> _sortDescending(List<WeightLog> source) {
+    if (source.length <= 1) return source;
+    return List<WeightLog>.from(source)..sort((a, b) => b.date.compareTo(a.date));
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final sortedLogs = List<WeightLog>.from(widget.logs)
-      ..sort((a, b) => b.date.compareTo(a.date));
+    final sortedLogs = _sortedLogs;
+    final primaryFg = AppColors.textForAccent(context, AppColors.primary);
 
     final displayLogs = _expanded ? sortedLogs : sortedLogs.take(4).toList();
 
@@ -48,9 +68,9 @@ class _WeightHistoryBentoCardState extends State<WeightHistoryBentoCard> {
                       color: AppColors.primary.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.history_rounded,
-                      color: AppColors.primary,
+                      color: primaryFg,
                       size: 18,
                     ),
                   ),
@@ -68,7 +88,7 @@ class _WeightHistoryBentoCardState extends State<WeightHistoryBentoCard> {
               ),
               Text(
                 '${sortedLogs.length} ${sortedLogs.length == 1 ? l10n.singleRecord : l10n.multipleRecords}',
-                style: AppTypography.body(
+                style: AppTypography.numeric(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
                   color: AppColors.textMuted(context),
@@ -127,7 +147,7 @@ class _WeightHistoryBentoCardState extends State<WeightHistoryBentoCard> {
                           children: [
                             Text(
                               log.weight.toStringAsFixed(1),
-                              style: AppTypography.display(
+                              style: AppTypography.numeric(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w700,
                                 color: AppColors.textPrimary(context),
@@ -182,17 +202,20 @@ class _WeightHistoryBentoCardState extends State<WeightHistoryBentoCard> {
               Center(
                 child: TextButton.icon(
                   onPressed: () => setState(() => _expanded = !_expanded),
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                  ),
                   icon: Icon(
                     _expanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
                     size: 16,
-                    color: AppColors.primary,
+                    color: primaryFg,
                   ),
                   label: Text(
                     _expanded ? l10n.viewLess : l10n.viewAllCount('${sortedLogs.length}'),
                     style: AppTypography.body(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: AppColors.primary,
+                      color: primaryFg,
                     ),
                   ),
                 ),

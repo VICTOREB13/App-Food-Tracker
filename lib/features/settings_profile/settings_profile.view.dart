@@ -5,6 +5,7 @@ import 'package:food_tracker/core/models/ai_inference_provider.dart';
 import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 import 'package:food_tracker/core/ui/components/ve_app_bar.dart';
+import 'package:food_tracker/core/ui/components/ve_bottom_sheet_scaffold.dart';
 import 'package:food_tracker/core/ui/components/ve_floating_bottom_dock.dart';
 import 'package:food_tracker/core/ui/components/ve_logo.dart';
 import 'package:food_tracker/features/food_entry/food_entry.dart';
@@ -68,9 +69,7 @@ class _SettingsProfileViewState extends State<SettingsProfileView> {
 
   void _showSnack(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), backgroundColor: AppColors.protein),
-    );
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 
   String _resolveThemeLabel(ThemeMode mode, bool isEffectiveDark, AppLocalizations l10n) {
@@ -97,35 +96,25 @@ class _SettingsProfileViewState extends State<SettingsProfileView> {
           (ThemeMode.light, l10n.themeLightLabel, Icons.light_mode_outlined),
           (ThemeMode.system, l10n.themeSystemLabel, Icons.brightness_auto_outlined),
         ];
-        return Material(
-          color: AppColors.surface(sheetContext),
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-          clipBehavior: Clip.antiAlias,
-          child: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    l10n.visualThemeHeader,
-                    style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.0, color: AppColors.textSecondary(sheetContext)),
-                  ),
-                  const SizedBox(height: 12),
-                  for (final opt in options)
-                    ListTile(
-                      title: Text(opt.$2),
-                      leading: Icon(opt.$3),
-                      trailing: manager.themeMode == opt.$1 ? Icon(Icons.check, color: checkColor) : null,
-                      onTap: () {
-                        manager.setThemeMode(opt.$1);
-                        Navigator.of(sheetContext).pop();
-                      },
-                    ),
-                ],
-              ),
-            ),
+        return VeBottomSheetScaffold(
+          title: l10n.visualThemeHeader,
+          showCloseButton: true,
+          padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final opt in options)
+                ListTile(
+                  minVerticalPadding: 14,
+                  title: Text(opt.$2),
+                  leading: Icon(opt.$3),
+                  trailing: manager.themeMode == opt.$1 ? Icon(Icons.check, color: checkColor) : null,
+                  onTap: () {
+                    manager.setThemeMode(opt.$1);
+                    Navigator.of(sheetContext).pop();
+                  },
+                ),
+            ],
           ),
         );
       },

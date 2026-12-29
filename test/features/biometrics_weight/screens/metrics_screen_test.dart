@@ -129,8 +129,9 @@ void main() {
       expect(find.byType(MacroDistributionBentoCard), findsOneWidget);
       expect(find.byType(WeightHistoryBentoCard), findsOneWidget);
 
-      // Check FAB
-      expect(find.byType(FloatingActionButton), findsOneWidget);
+      // Check AppBar Record Weight action (no overlapping FAB)
+      expect(find.byType(FloatingActionButton), findsNothing);
+      expect(find.byKey(const ValueKey('record_weight_action_button')), findsOneWidget);
       expect(find.text('Registrar Peso'), findsWidgets);
     });
 
@@ -161,7 +162,7 @@ void main() {
       expect(BiometricsWeightController.instance.selectedWeightDays, equals(0));
     });
 
-    testWidgets('tapping FAB opens QuickWeightEntryDialog', (tester) async {
+    testWidgets('tapping AppBar Record Weight opens QuickWeightEntryDialog', (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
           home: MetricsScreen(),
@@ -169,8 +170,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final fab = find.byType(FloatingActionButton);
-      await tester.tap(fab);
+      await tester.tap(find.byKey(const ValueKey('record_weight_action_button')));
       await tester.pumpAndSettle();
 
       expect(find.byType(QuickWeightEntryDialog), findsOneWidget);
