@@ -2,7 +2,7 @@
 title: Changelog
 tipo: changelog
 estado: activo
-fecha: 2026-12-27
+fecha: 2026-12-29
 tags: [changelog, releases, trazabilidad, food-tracker, flutter]
 ---
 
@@ -15,6 +15,21 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 ## [Unreleased]
 
 - Sin cambios pendientes.
+
+## [1.10.1] - 2026-12-29
+
+### Added
+- **Backup v4 con memoria Welford (#70, PR #75):** `backup_correction_memory_helper.dart` exporta y restaura `food_correction_memory` (Welford `avg_grams`/`m2`/`count` y densidades verificadas por 100 g) dentro de la transacción atómica, excluyendo estrictamente `ai_cache` y `barcode_cache`, con compatibilidad total v1/v2/v3.
+- **Observabilidad local y tarjeta de diagnóstico (#71, PR #77):** `LocalTelemetryService` (ring-buffer acotado de 250 eventos sanitizados sin secretos/PII, persistencia JSON debounced no bloqueante), hooks en `AiCacheTelemetry`/`VisionCacheHelper` sin doble conteo y `DiagnosticsTelemetryCard` en Ajustes (responsive 320dp, ES/EN).
+- **SQLite FTS5 seguro en runtime (#69, PR #76):** `pantry_fts5_helper.dart` con `unicode61 remove_diacritics 2`, `PRAGMA recursive_triggers = ON`, triggers `INSERT`/`UPDATE`/`DELETE`, sanitización de consultas `MATCH` y fallback automático a `LIKE ... ESCAPE '\'` (`8.04x` más rápido en 5,000 filas selectivas).
+- **Auditoría y Walk en vivo Flutter (PR #74):** alineación VE-CORE v2 (`stack-mobile`, `architecture.md` `<= 180` líneas, sin `api_spec.md`), `marionette_flutter` protegido con `kDebugMode` en `lib/main.dart` y `alchemist` con `flutter_test_config.dart` + baseline CI de `MacroIndicatorChip`.
+
+### Changed
+- **Inyección de dependencias vía `get_it` (#68, PR #79):** `resolveService<T>(fallback)` en `service_locator.dart`, 8 servicios adicionales registrados perezosamente y 22 controladores/servicios/helpers de `lib/features/` migrados (`119 → 0` llamadas directas sin guarda `*.instance`).
+- **Versión:** actualizado a `1.10.1` en `pubspec.yaml`, `package.json` local y `AppConstants.appVersion` (`1157/1157` pruebas en verde).
+
+### Fixed
+- **Latencia al iniciar análisis de foto y bloqueo en hilo UI (#73, PR #78):** `AnalysisQueueService._enqueue` publica la tarea y notifica a la UI de forma síncrona (`0 ms`) antes de `presaveImagesIfNeeded`/SQLite con protección anti-carrera `_presaveFutures`; `ImageProcessingService.compressAndAnalyzeFileAsync` prioriza `NativeImageTransformBridge` antes de analizar calidad/`dHash` en `Isolate.run`; `DashboardActionsHelper` reenvía `precompressedBytes` e `imageDhash` (preservando upgrades HD 1024 px); eliminada la decodificación síncrona de `ImageQualityAnalyzer.analyzeBytes` en `_processTask`.
 
 ## [1.10.0] - 2026-12-27
 

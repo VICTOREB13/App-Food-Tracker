@@ -9,7 +9,7 @@ tags: [proyecto, arquitectura, local-first, hexagonal, vsa, micro-mvc, sqlite-wa
 
 # Arquitectura
 
-**Victor Engineer - Food Tracker** es un monolito modular **local-first** en Flutter organizado en tres raíces: `lib/core/` (infraestructura, contratos y adaptadores), `lib/features/` (siete slices VSA con Micro-MVC) y `lib/l10n/` (localización ES/EN). Versión vigente: **v1.10.0**.
+**Victor Engineer - Food Tracker** es un monolito modular **local-first** en Flutter organizado en tres raíces: `lib/core/` (infraestructura, contratos y adaptadores), `lib/features/` (siete slices VSA con Micro-MVC) y `lib/l10n/` (localización ES/EN). Versión vigente: **v1.10.1**.
 
 ## Topología
 
@@ -81,14 +81,14 @@ flowchart TB
 | `ISecureStoragePort` | `EncryptedStorageAdapter` | `SecureStorageService` |
 | `IAppWidgetSyncPort` | `HomeWidgetSyncAdapter` | `HomeWidgetService` y AppWidgets Android |
 
-- Las dependencias se resuelven mediante `get_it`; las pruebas inyectan dobles de prueba sobre puertos sin tocar infraestructura real.
+- Las dependencias y servicios transversales se resuelven mediante `get_it` y `resolveService<T>(fallback)` (`119 → 0` llamadas directas sin guarda en controladores/helpers de `lib/features/`); las pruebas inyectan dobles de prueba sin tocar infraestructura real.
 
-### ADR-03 · Persistencia Local-First SQLite v8 WAL y Backup v3
+### ADR-03 · Persistencia Local-First SQLite v8 WAL, FTS5 y Backup v4
 
-- `app_food_tracker.db` abre con inicialización memoizada (`_initFuture`), `busy_timeout = 5000`, `journal_mode = WAL`, `synchronous = NORMAL`, `foreign_keys = ON`, `temp_store = MEMORY` y `cache_size = -8000`.
-- Esquema v8 con 13 tablas (incluye `meal_images`, `analysis_queue`, `barcode_cache`, `food_correction_memory` y `ai_cache`), columnas `meal_items.estimated_grams` y `meals.image_dhash`, índices únicos parciales, rangos DST-safe, `txn.batch()`, mantenimiento WAL y búsqueda normalizada sin tildes.
+- `app_food_tracker.db` abre con inicialización memoizada (`_initFuture`), `busy_timeout = 5000`, `journal_mode = WAL`, `synchronous = NORMAL`, `foreign_keys = ON`, `recursive_triggers = ON`, `temp_store = MEMORY` y `cache_size = -8000`.
+- Esquema v8 con 13 tablas (incluye `meal_images`, `analysis_queue`, `barcode_cache`, `food_correction_memory` y `ai_cache`), columnas `meal_items.estimated_grams` y `meals.image_dhash`, FTS5 (`pantry_fts` con triggers y fallback automático a `LIKE`), índices únicos parciales, rangos DST-safe, `txn.batch()` y mantenimiento WAL.
 - Modelos `@immutable` con patrón Sentinel y sanitización centralizada; errores tipados vía `Result<T, Failure>`.
-- **Backup v3** exporta y restaura las 8 tablas de negocio en JSON auto-reparable e importación transaccional compatible con v1/v2/v3 (excluyendo cachés efímeras).
+- **Backup v4** exporta y restaura las 8 tablas de negocio más `food_correction_memory` (Welford) en JSON auto-reparable e importación transaccional compatible con v1/v2/v3/v4 (excluyendo cachés efímeras).
 
 ### ADR-04 · Inferencia BYOK Multi-Proveedor, Decision Gate y Caché Persistente
 
@@ -100,7 +100,7 @@ flowchart TB
 
 ### ADR-05 · Pipeline de Imagen, Captura Multiángulo, ML Kit Bundled y R8
 
-- `JpegHeaderReader` evita decodificaciones redundantes inspeccionando `SOF`/EXIF; la cola reutiliza buffers en RAM y aplica `highDetail` en una sola pasada (`768 px` estándar / `1024 px` HD).
+- `JpegHeaderReader` evita decodificaciones redundantes inspeccionando `SOF`/EXIF; `AnalysisQueueService._enqueue` publica el banner a `0 ms` antes de I/O (`_presaveFutures`), reutiliza `precompressedBytes`/`imageDhash` y nunca decodifica píxeles en el hilo UI.
 - `ImageQualityAnalyzer` evalúa resolución, luminancia (sin bloquear alimentos oscuros), blur (*Variance of Laplacian*) y `dHash` 64-bit para reutilizar análisis con `0 tokens`.
 - Nativo Android: `ImageTransformHandler.kt` (`BitmapFactory` + `ExifInterface`), `VoiceRecorderHandler.kt` en `ExecutorService`, `MediaStoreHandler.kt` (pool de 2 hilos y borrado API 29+), `AnalysisForegroundService.kt` (`WIFI_MODE_FULL` y `PendingIntent` cacheado) y voz en 2 etapas con `SpeechRecognizerHandler.kt` (`EXTRA_PREFER_OFFLINE`) y fallback a `.m4a`.
 - ML Kit empaquetado **100 % offline** desde el primer inicio para OCR de tablas nutricionales (validado con Atwater y fallback solo texto) y escaneo de códigos de barras vía CameraX (`BarcodeScannerActivity.kt`).
@@ -109,7 +109,7 @@ flowchart TB
 ### ADR-06 · Bilingüe Pure Dart, Widgets Android, Exports y Actualizador
 
 - Localización ES/EN 100 % Dart puro con claves canónicas de comida invariantes en SQLite y textos sincronizados hacia 5 AppWidgets Android mediante `SharedPreferences` y deep links `foodtracker://`.
-- Notificaciones locales de análisis/ayuno, exportación clínica PDF/CSV y parseo de changelog ejecutados en `Isolate.run`.
+- Notificaciones locales de análisis/ayuno, ring-buffer local de observabilidad (`LocalTelemetryService`, 250 eventos sanitizados + diagnóstico en Ajustes), exportación clínica PDF/CSV y parseo de changelog ejecutados en `Isolate.run`.
 - Actualizador in-app sobre GitHub Releases con `ETag`/`If-None-Match` (`304`), descarga reanudable, verificación SHA-256 en streaming y priorización del APK universal sobre variantes `--split-per-abi`.
 
 ## Referencias
