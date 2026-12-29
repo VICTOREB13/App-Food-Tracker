@@ -19,8 +19,10 @@ Future<bool?> showVeConfirmationDialog(
     context: context,
     builder: (dialogContext) => AlertDialog(
       backgroundColor: AppColors.surface(context),
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppColors.cardRadius),
         side: BorderSide(color: AppColors.border(context)),
       ),
       title: Text(
@@ -41,6 +43,10 @@ Future<bool?> showVeConfirmationDialog(
       actions: [
         TextButton(
           onPressed: () => Navigator.of(dialogContext).pop(false),
+          style: TextButton.styleFrom(
+            minimumSize: const Size(0, 48),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          ),
           child: Text(
             effectiveCancelLabel,
             style: AppTypography.body(
@@ -52,11 +58,12 @@ Future<bool?> showVeConfirmationDialog(
         ElevatedButton(
           onPressed: () => Navigator.of(dialogContext).pop(true),
           style: ElevatedButton.styleFrom(
-            backgroundColor: isDestructive ? AppColors.primary : AppColors.surfaceSubtle(context),
+            backgroundColor: isDestructive ? AppColors.primaryFill : AppColors.surfaceSubtle(context),
             foregroundColor: isDestructive ? Colors.white : AppColors.textPrimary(context),
             elevation: 0,
+            minimumSize: const Size(0, 48),
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(10),
               side: isDestructive ? BorderSide.none : BorderSide(color: AppColors.border(context)),
             ),
           ),

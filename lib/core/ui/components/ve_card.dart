@@ -23,22 +23,13 @@ class VeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final showShadow = enableShadow && !AppColors.isDark(context);
     final radius = BorderRadius.circular(borderRadius);
     final surface = backgroundColor ?? AppColors.surface(context);
     final border = Border.all(
       color: borderColor ?? AppColors.border(context),
       width: 1,
     );
-    final shadow = showShadow
-        ? const [
-            BoxShadow(
-              color: Color(0x06000000),
-              blurRadius: 18,
-              offset: Offset(0, 4),
-            ),
-          ]
-        : null;
+    final shadow = enableShadow ? AppColors.cardShadow(context) : null;
 
     if (onTap == null) {
       return Container(

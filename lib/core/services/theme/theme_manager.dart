@@ -108,6 +108,7 @@ class AppColors {
   static const Color primary = Color(0xFFEF4444);
   static const Color primaryLight = Color(0xFFEF4444);
   static const Color primaryDark = Color(0xFF991B1B);
+  static const Color primaryFill = Color(0xFFB91C1C);
   static const Color crimson = Color(0xFFEF4444);
 
   static const Color calories = Color(0xFFEF4444);
@@ -120,7 +121,32 @@ class AppColors {
   static const Color fatSapphire = Color(0xFF3B82F6);
   static const Color water = Color(0xFF06B6D4);
   static const Color success = Color(0xFF10B981);
+  static const Color successFill = Color(0xFF047857);
+  static const Color aiFill = Color(0xFF6D28D9);
   static const Color portion = Color(0xFF8B5CF6);
+
+  static Color warningText(BuildContext context) =>
+      isDark(context) ? const Color(0xFFFCD34D) : const Color(0xFF92400E);
+
+  static List<BoxShadow>? cardShadow(BuildContext context) => isDark(context)
+      ? null
+      : const [
+          BoxShadow(
+            color: Color(0x06000000),
+            blurRadius: 18,
+            offset: Offset(0, 4),
+          ),
+        ];
+
+  static List<BoxShadow>? dockShadow(BuildContext context) => isDark(context)
+      ? null
+      : const [
+          BoxShadow(
+            color: Color(0x14000000),
+            blurRadius: 20,
+            offset: Offset(0, 6),
+          ),
+        ];
 
   static const double cardRadius = 22.0;
   static const double pillRadius = 32.0;

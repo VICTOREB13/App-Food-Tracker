@@ -1,11 +1,10 @@
-import 'dart:ui';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 
-/// Translucent 4-tab floating pill dock for primary shell navigation.
+/// High-opacity, GPU-friendly 4-tab floating pill dock for primary shell navigation.
 class VeFloatingBottomDock extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int> onSelectTab;
@@ -36,25 +35,22 @@ class VeFloatingBottomDock extends StatelessWidget {
       _DockItem(3, Icons.settings_outlined, Icons.settings_rounded, l10n.settings),
     ];
 
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.only(bottom: bottomMargin),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: radius,
-            boxShadow: isDark
-                ? null
-                : const [BoxShadow(color: Color(0x14000000), blurRadius: 20, offset: Offset(0, 6))],
-          ),
-          child: ClipRRect(
-            borderRadius: radius,
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+    return RepaintBoundary(
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: bottomMargin),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: radius,
+              boxShadow: AppColors.dockShadow(context),
+            ),
+            child: ClipRRect(
+              borderRadius: radius,
               child: Container(
                 constraints: const BoxConstraints(minHeight: dockHeight),
                 decoration: BoxDecoration(
-                  color: AppColors.surface(context).withValues(alpha: isDark ? 0.88 : 0.92),
+                  color: AppColors.surface(context).withValues(alpha: isDark ? 0.96 : 0.97),
                   borderRadius: radius,
                   border: Border.all(color: AppColors.border(context), width: 1),
                 ),

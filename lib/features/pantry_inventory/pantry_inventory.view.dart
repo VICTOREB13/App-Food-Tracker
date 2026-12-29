@@ -9,6 +9,7 @@ import 'package:food_tracker/core/services/theme/theme_manager.dart';
 import 'package:food_tracker/core/ui/components/confirmation_dialog.dart';
 import 'package:food_tracker/core/ui/components/ve_app_bar.dart';
 import 'package:food_tracker/core/ui/components/ve_card.dart';
+import 'package:food_tracker/core/ui/components/ve_floating_bottom_dock.dart';
 import 'package:food_tracker/features/pantry_inventory/widgets/pantry_consumption_dialog.dart';
 import 'package:food_tracker/features/pantry_inventory/widgets/pantry_item_editor_dialog.dart';
 import 'package:food_tracker/features/pantry_inventory/widgets/pantry_item_tile.dart';
@@ -20,8 +21,13 @@ import 'pantry_inventory.model.dart';
 /// and AI brand detection (< 300 LoC budget).
 class PantryInventoryView extends StatefulWidget {
   final PantryInventoryController? controller;
+  final bool embeddedInShell;
 
-  const PantryInventoryView({super.key, this.controller});
+  const PantryInventoryView({
+    super.key,
+    this.controller,
+    this.embeddedInShell = false,
+  });
 
   @override
   State<PantryInventoryView> createState() => _PantryInventoryViewState();
@@ -109,6 +115,8 @@ class _PantryInventoryViewState extends State<PantryInventoryView> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final dockOffset = widget.embeddedInShell ? VeFloatingBottomDock.reservedBottomSpace(context) : 0.0;
+    final fabOffset = widget.embeddedInShell ? VeFloatingBottomDock.dockHeight + VeFloatingBottomDock.bottomMargin : 0.0;
     return ListenableBuilder(
       listenable: _controller,
       builder: (context, _) {
@@ -116,32 +124,35 @@ class _PantryInventoryViewState extends State<PantryInventoryView> {
         final filtered = state.filteredItems;
         return Scaffold(
           appBar: VeAppBar(title: l10n.myPantry, subtitle: l10n.pantryDescription, showVeBadge: false),
-          floatingActionButton: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              FloatingActionButton.small(
-                heroTag: 'fab_scan_label',
-                tooltip: l10n.widgetScanCameraSubtitle,
-                onPressed: state.isScanning ? null : _scanLabelWithCamera,
-                backgroundColor: AppColors.surface(context),
-                child: state.isScanning
-                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.document_scanner_outlined, color: AppColors.primary),
-              ),
-              const SizedBox(height: 10),
-              FloatingActionButton.extended(
-                heroTag: 'fab_add_pantry',
-                onPressed: () => _showEditDialog(),
-                backgroundColor: AppColors.primary,
-                icon: const Icon(Icons.add, color: Colors.white),
-                label: Text(l10n.addProductAction, style: AppTypography.body(fontWeight: FontWeight.w700, color: Colors.white)),
-              ),
-            ],
+          floatingActionButton: Padding(
+            padding: EdgeInsets.only(bottom: fabOffset),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                FloatingActionButton.small(
+                  heroTag: 'fab_scan_label',
+                  tooltip: l10n.widgetScanCameraSubtitle,
+                  onPressed: state.isScanning ? null : _scanLabelWithCamera,
+                  backgroundColor: AppColors.surface(context),
+                  child: state.isScanning
+                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.document_scanner_outlined, color: AppColors.primary),
+                ),
+                const SizedBox(height: 10),
+                FloatingActionButton.extended(
+                  heroTag: 'fab_add_pantry',
+                  onPressed: () => _showEditDialog(),
+                  backgroundColor: AppColors.primaryFill,
+                  icon: const Icon(Icons.add, color: Colors.white),
+                  label: Text(l10n.addProductAction, style: AppTypography.body(fontWeight: FontWeight.w700, color: Colors.white)),
+                ),
+              ],
+            ),
           ),
           body: state.isLoading
               ? const Center(child: CircularProgressIndicator())
               : ListView(
-                  padding: const EdgeInsets.all(16),
+                  padding: EdgeInsets.fromLTRB(16, 16, 16, dockOffset + 16),
                   children: [
                     _buildCategoryFilterRow(context, l10n, state),
                     const SizedBox(height: 12),

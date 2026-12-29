@@ -11,6 +11,7 @@ import 'package:food_tracker/core/domain/meal.dart';
 import 'package:food_tracker/core/database/database_service.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 import 'package:food_tracker/core/ui/components/ve_app_bar.dart';
+import 'package:food_tracker/core/ui/components/ve_floating_bottom_dock.dart';
 import 'package:food_tracker/features/biometrics_weight/widgets/calorie_compliance_bento_card.dart';
 import 'package:food_tracker/features/biometrics_weight/widgets/clinical_export_dialog.dart';
 import 'package:food_tracker/features/biometrics_weight/widgets/macro_distribution_bento_card.dart';
@@ -22,7 +23,8 @@ import 'package:food_tracker/features/biometrics_weight/widgets/weekly_digest_ca
 
 /// Dedicated screen with Bento Grid for historical analytics and progress tracking.
 class MetricsScreen extends StatefulWidget {
-  const MetricsScreen({super.key});
+  final bool embeddedInShell;
+  const MetricsScreen({super.key, this.embeddedInShell = false});
 
   /// Returns the inclusive start date for a trailing [selectedDays] calendar window.
   /// Passing `<= 0` returns the historical sentinel start date (`2000-01-01`).
@@ -127,6 +129,8 @@ class _MetricsScreenState extends State<MetricsScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final dockOffset = widget.embeddedInShell ? VeFloatingBottomDock.reservedBottomSpace(context) : 0.0;
+    final fabOffset = widget.embeddedInShell ? VeFloatingBottomDock.dockHeight + VeFloatingBottomDock.bottomMargin : 0.0;
     return Scaffold(
       appBar: VeAppBar(
         title: l10n.metricsAndProgress,
@@ -140,23 +144,26 @@ class _MetricsScreenState extends State<MetricsScreen> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => showQuickWeightEntryDialog(
-          context,
-          initialWeight: _mealController.currentWeight,
-        ),
-        backgroundColor: AppColors.primary,
-        icon: const Icon(Icons.monitor_weight_outlined, color: Colors.white),
-        label: Text(
-          l10n.recordWeight,
-          style: AppTypography.body(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white),
+      floatingActionButton: Padding(
+        padding: EdgeInsets.only(bottom: fabOffset),
+        child: FloatingActionButton.extended(
+          onPressed: () => showQuickWeightEntryDialog(
+            context,
+            initialWeight: _mealController.currentWeight,
+          ),
+          backgroundColor: AppColors.primaryFill,
+          icon: const Icon(Icons.monitor_weight_outlined, color: Colors.white),
+          label: Text(
+            l10n.recordWeight,
+            style: AppTypography.body(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white),
+          ),
         ),
       ),
       body: RefreshIndicator(
         onRefresh: _loadData,
         color: AppColors.primary,
         child: ListView(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          padding: EdgeInsets.fromLTRB(16, 14, 16, dockOffset + 14),
           children: [
             // 1. Time range filter
             _buildRangeSelector(),

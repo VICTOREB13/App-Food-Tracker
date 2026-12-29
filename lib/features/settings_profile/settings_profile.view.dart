@@ -5,6 +5,7 @@ import 'package:food_tracker/core/models/ai_inference_provider.dart';
 import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 import 'package:food_tracker/core/ui/components/ve_app_bar.dart';
+import 'package:food_tracker/core/ui/components/ve_floating_bottom_dock.dart';
 import 'package:food_tracker/core/ui/components/ve_logo.dart';
 import 'package:food_tracker/features/food_entry/food_entry.dart';
 import 'package:food_tracker/features/settings_profile/widgets/ai_provider_selector_card.dart';
@@ -29,8 +30,13 @@ export 'user_profile.view.dart';
 /// Primary settings view organized into 3 iOS-style grouped containers.
 class SettingsProfileView extends StatefulWidget {
   final SettingsProfileController? controller;
+  final bool embeddedInShell;
 
-  const SettingsProfileView({super.key, this.controller});
+  const SettingsProfileView({
+    super.key,
+    this.controller,
+    this.embeddedInShell = false,
+  });
 
   @override
   State<SettingsProfileView> createState() => _SettingsProfileViewState();
@@ -147,7 +153,12 @@ class _SettingsProfileViewState extends State<SettingsProfileView> {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          16,
+          16,
+          (widget.embeddedInShell ? VeFloatingBottomDock.reservedBottomSpace(context) : 0.0) + 16,
+        ),
         children: [
           SettingsGroupCard(
             title: l10n.settingsGroupProfileGoals,

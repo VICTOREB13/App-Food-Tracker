@@ -43,21 +43,9 @@ class _AppShellViewState extends State<AppShellView> {
     });
   }
 
-  Widget _wrapSecondaryTab(Widget child, double bottomClearance) {
-    return Padding(
-      padding: EdgeInsets.only(bottom: bottomClearance),
-      child: MediaQuery.removePadding(
-        context: context,
-        removeBottom: bottomClearance > 0,
-        child: child,
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final isKeyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
-    final secondaryClearance = isKeyboardOpen ? 0.0 : VeFloatingBottomDock.reservedBottomSpace(context);
 
     return Scaffold(
       backgroundColor: AppColors.background(context),
@@ -75,13 +63,13 @@ class _AppShellViewState extends State<AppShellView> {
                     )
                   : const SizedBox.shrink(),
               _visitedTabs.contains(1)
-                  ? _wrapSecondaryTab(const MetricsScreen(), secondaryClearance)
+                  ? const MetricsScreen(embeddedInShell: true)
                   : const SizedBox.shrink(),
               _visitedTabs.contains(2)
-                  ? _wrapSecondaryTab(const PantryInventoryView(), secondaryClearance)
+                  ? const PantryInventoryView(embeddedInShell: true)
                   : const SizedBox.shrink(),
               _visitedTabs.contains(3)
-                  ? _wrapSecondaryTab(const SettingsProfileView(), secondaryClearance)
+                  ? const SettingsProfileView(embeddedInShell: true)
                   : const SizedBox.shrink(),
             ],
           ),
