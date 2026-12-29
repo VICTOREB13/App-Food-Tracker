@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:food_tracker/core/models/daily_goals.dart';
+import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
 import 'package:food_tracker/features/food_entry/food_entry.dart';
 import 'package:food_tracker/features/biometrics_weight/biometrics_weight.dart';
 import 'package:food_tracker/core/database/database_service.dart';
@@ -9,8 +11,11 @@ import 'package:food_tracker/features/biometrics_weight/widgets/quick_weight_ent
 import 'package:food_tracker/features/biometrics_weight/widgets/streak_compliance_bento_card.dart';
 import 'package:food_tracker/features/biometrics_weight/widgets/weight_history_bento_card.dart';
 import 'package:food_tracker/features/biometrics_weight/widgets/weight_trend_bento_card.dart';
+import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import '../../../support/fake_secure_storage.dart';
 
 void main() {
   setUpAll(() async {
@@ -170,6 +175,68 @@ void main() {
 
       expect(find.byType(QuickWeightEntryDialog), findsOneWidget);
       expect(find.text('PESO CORPORAL (KG)'), findsOneWidget);
+    });
+
+    test('computeRangeStart returns exactly N inclusive calendar days', () {
+      final now = DateTime(2026, 12, 29, 23, 59);
+      final start30 = MetricsScreen.computeRangeStart(now, 30);
+      final today = DateTime(now.year, now.month, now.day);
+      final inclusiveDays = today.difference(start30).inDays + 1;
+      expect(inclusiveDays, equals(30));
+      expect(MetricsScreen.computeRangeStart(now, 0), equals(DateTime(2000, 1, 1)));
+    });
+
+    testWidgets('30-day window logs at most 30 days and loads real DailyGoals from storage', (tester) async {
+      tester.view.physicalSize = const Size(800, 2000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+        SecureStorageService.resetInstance();
+      });
+
+      SharedPreferences.setMockInitialValues({});
+      final fakeStorage = FakeSecureStorage();
+      final secure = SecureStorageService.withStorage(fakeStorage);
+      await secure.setDailyGoals(
+        const DailyGoals(calories: 1573, protein: 140, carbs: 160, fat: 45),
+      );
+      SecureStorageService.setMockInstance(secure);
+
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day, 12);
+      for (var i = 0; i < 31; i++) {
+        await DatabaseService.instance.insertMeal(
+          Meal(
+            id: 'day_$i',
+            name: 'Meal $i',
+            mealType: 'Almuerzo',
+            date: today.subtract(Duration(days: i)),
+            calories: 1500,
+            protein: 120,
+            carbs: 150,
+            fat: 45,
+          ),
+        );
+      }
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          locale: Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: MetricsScreen(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // 30 distinct calendar days (not 31) and real 1573 kcal goal (not 2000)
+      expect(find.textContaining('31 / 30'), findsNothing);
+      expect(find.textContaining('31 of 30'), findsNothing);
+      expect(find.text('30 of 30 days with intake'), findsOneWidget);
+      expect(find.text('30 of 30 days logged (100%)'), findsOneWidget);
+      expect(find.textContaining('1573 kcal'), findsWidgets);
+      expect(find.textContaining('2000 kcal'), findsNothing);
     });
   });
 }

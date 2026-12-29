@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:food_tracker/core/services/ai/gemini_vision_service.dart';
+import 'package:food_tracker/core/interfaces/vision_model_provider_interface.dart';
 import 'package:food_tracker/features/dashboard/services/speech_recognition_service.dart';
 import 'package:food_tracker/features/dashboard/services/voice_audio_recorder_service.dart';
 import 'package:food_tracker/features/dashboard/widgets/voice/wavelogs_bottom_sheet.dart';
@@ -10,7 +10,7 @@ export 'package:food_tracker/features/dashboard/widgets/voice/wavelogs_bottom_sh
 /// Opens the Wavelogs modal bottom sheet while preserving the legacy caller API.
 Future<void> showVoiceMealRecordingDialog(
   BuildContext context, {
-  GeminiVisionService? visionService,
+  IVisionModelProvider? visionService,
   VoiceVisionFactory? visionFactory,
   IVoiceAudioRecorder? recorder,
   ISpeechRecognitionService? speechService,
@@ -26,7 +26,7 @@ Future<void> showVoiceMealRecordingDialog(
 
 /// Backward-compatible widget wrapper delegating to [WavelogsBottomSheet].
 class VoiceMealRecordingDialog extends StatelessWidget {
-  final GeminiVisionService? visionService;
+  final IVisionModelProvider? visionService;
   final VoiceVisionFactory? visionFactory;
   final IVoiceAudioRecorder? recorder;
   final ISpeechRecognitionService? speechService;

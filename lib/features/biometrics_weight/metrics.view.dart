@@ -1,3 +1,8 @@
+import 'package:food_tracker/core/adapters/encrypted_storage_adapter.dart';
+import 'package:food_tracker/core/di/service_locator.dart';
+import 'package:food_tracker/core/models/daily_goals.dart';
+import 'package:food_tracker/core/ports/secure_storage_port.dart';
+import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
 import 'package:food_tracker/features/settings_profile/settings_profile.controller.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:food_tracker/core/services/theme/app_typography.dart';
@@ -20,6 +25,14 @@ import 'package:food_tracker/features/biometrics_weight/widgets/weekly_digest_ca
 class MetricsScreen extends StatefulWidget {
   const MetricsScreen({super.key});
 
+  /// Returns the inclusive start date for a trailing [selectedDays] calendar window.
+  /// Passing `<= 0` returns the historical sentinel start date (`2000-01-01`).
+  static DateTime computeRangeStart(DateTime now, int selectedDays) {
+    if (selectedDays <= 0) return DateTime(2000, 1, 1);
+    final today = DateTime(now.year, now.month, now.day);
+    return today.subtract(Duration(days: selectedDays - 1));
+  }
+
   @override
   State<MetricsScreen> createState() => _MetricsScreenState();
 }
@@ -28,6 +41,7 @@ class _MetricsScreenState extends State<MetricsScreen> {
   final BiometricsWeightController _mealController = BiometricsWeightController.instance;
   int _selectedDays = 30;
   List<Meal> _rangeMeals = [];
+  DailyGoals _dailyGoals = SettingsProfileController.instance.dailyGoals;
 
   static const List<int> _availableRanges = [7, 30, 90, 0];
 
@@ -52,9 +66,18 @@ class _MetricsScreenState extends State<MetricsScreen> {
     try {
       await _mealController.loadWeightLogs(days: _selectedDays);
       final now = DateTime.now();
-      final start = _selectedDays == 0
-          ? DateTime(2000, 1, 1)
-          : now.subtract(Duration(days: _selectedDays));
+      final start = MetricsScreen.computeRangeStart(now, _selectedDays);
+      DailyGoals goals = SettingsProfileController.instance.dailyGoals;
+      try {
+        final storage = resolveService<ISecureStoragePort>(
+          () => EncryptedStorageAdapter(
+            service: resolveService<SecureStorageService>(
+              () => SecureStorageService.instance,
+            ),
+          ),
+        );
+        goals = await storage.getDailyGoals();
+      } catch (_) {}
       List<Meal> meals;
       try {
         final aggregates = await DatabaseService.instance.getDailyMacroAggregates(start, now);
@@ -82,6 +105,7 @@ class _MetricsScreenState extends State<MetricsScreen> {
       if (mounted) {
         setState(() {
           _rangeMeals = meals;
+          _dailyGoals = goals;
         });
       }
     } catch (_) {
@@ -150,7 +174,7 @@ class _MetricsScreenState extends State<MetricsScreen> {
                     child: CalorieComplianceBentoCard(
                       meals: _rangeMeals,
                       days: _selectedDays,
-                      goals: SettingsProfileController.instance.dailyGoals,
+                      goals: _dailyGoals,
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -168,14 +192,14 @@ class _MetricsScreenState extends State<MetricsScreen> {
             // 4. Macro distribution bento card
             MacroDistributionBentoCard(
               meals: _rangeMeals,
-              goals: SettingsProfileController.instance.dailyGoals,
+              goals: _dailyGoals,
             ),
             const SizedBox(height: 14),
 
             // 5. Weekly nutritional digest card
             WeeklyDigestCard(
               meals: _rangeMeals,
-              goals: SettingsProfileController.instance.dailyGoals,
+              goals: _dailyGoals,
             ),
             const SizedBox(height: 14),
 

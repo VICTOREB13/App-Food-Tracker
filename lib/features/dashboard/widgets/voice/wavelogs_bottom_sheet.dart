@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
-import 'package:food_tracker/core/services/ai/gemini_vision_service.dart';
+import 'package:food_tracker/core/interfaces/vision_model_provider_interface.dart';
 import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 import 'package:food_tracker/features/dashboard/services/speech_recognition_service.dart';
@@ -19,7 +19,7 @@ export 'voice_meal_analyzer.dart' show VoiceVisionFactory;
 
 Future<void> showWavelogsBottomSheet(
   BuildContext context, {
-  GeminiVisionService? visionService,
+  IVisionModelProvider? visionService,
   VoiceVisionFactory? visionFactory,
   IVoiceAudioRecorder? recorder,
   ISpeechRecognitionService? speechService,
@@ -41,7 +41,7 @@ Future<void> showWavelogsBottomSheet(
 }
 
 class WavelogsBottomSheet extends StatefulWidget {
-  final GeminiVisionService? visionService;
+  final IVisionModelProvider? visionService;
   final VoiceVisionFactory? visionFactory;
   final IVoiceAudioRecorder? recorder;
   final ISpeechRecognitionService? speechService;

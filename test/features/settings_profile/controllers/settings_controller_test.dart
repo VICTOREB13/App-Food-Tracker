@@ -326,22 +326,28 @@ void main() {
       expect(HomeWidgetService.instance.currentLocale, equals(const Locale('es')));
     });
 
-    test('loadLocale loads stored locale and synchronizes HomeWidgetService', () async {
+    test('loadLocale loads stored locale, notifies listeners, and synchronizes HomeWidgetService', () async {
       SharedPreferences.setMockInitialValues({'app_locale_code': 'en'});
       expect(controller.currentLocale, isNull);
+      var notifyCount = 0;
+      controller.addListener(() => notifyCount++);
 
       await controller.loadLocale();
       expect(controller.currentLocale, equals(const Locale('en')));
       expect(HomeWidgetService.instance.currentLocale, equals(const Locale('en')));
+      expect(notifyCount, equals(1));
     });
 
-    test('loadLocale with no stored locale defaults HomeWidgetService to es', () async {
+    test('loadLocale with no stored locale does not notify and defaults HomeWidgetService to es', () async {
       SharedPreferences.setMockInitialValues({});
       expect(controller.currentLocale, isNull);
+      var notifyCount = 0;
+      controller.addListener(() => notifyCount++);
 
       await controller.loadLocale();
       expect(controller.currentLocale, isNull);
       expect(HomeWidgetService.instance.currentLocale, equals(const Locale('es')));
+      expect(notifyCount, equals(0));
     });
   });
 

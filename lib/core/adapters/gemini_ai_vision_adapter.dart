@@ -141,6 +141,26 @@ class GeminiAiVisionAdapter implements IAiVisionPort {
   }
 
   @override
+  Future<MealAnalysisResult> analyzeMealText({
+    required String textPrompt,
+    String? overrideModel,
+    String? pantryContext,
+    String? thinkingLevel,
+    int? maxOutputTokens,
+    String language = 'es',
+  }) async {
+    final provider = await _resolveProvider(overrideModel: overrideModel);
+    return await provider.analyzeMealText(
+      textPrompt: textPrompt,
+      overrideModel: overrideModel,
+      pantryContext: pantryContext,
+      thinkingLevel: thinkingLevel,
+      maxOutputTokens: maxOutputTokens,
+      language: language,
+    );
+  }
+
+  @override
   Future<MealAnalysisResult> analyzeVideoFramesMeal({
     required List<Uint8List> frameBytesList,
     String? userNotes,

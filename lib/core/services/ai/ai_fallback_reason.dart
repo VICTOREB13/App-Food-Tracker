@@ -31,6 +31,7 @@ class AiFallbackReason {
       case AiErrorKind.emptyResponse:
         return emptyResponse;
       case AiErrorKind.safetyBlocked:
+      case AiErrorKind.unsupportedAudio:
       case AiErrorKind.auth:
       case AiErrorKind.unknown:
         break;

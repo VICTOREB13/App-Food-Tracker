@@ -13,6 +13,7 @@ import 'package:food_tracker/features/settings_profile/widgets/profile/master_pr
 import 'package:food_tracker/features/settings_profile/widgets/profile/metabolic_summary_bento_card.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../support/fake_secure_storage.dart';
 
@@ -80,6 +81,7 @@ void main() {
   group('WeightHistoryBentoCard Widget Tests', () {
     setUpAll(() async {
       await initializeDateFormatting('es', null);
+      await initializeDateFormatting('en', null);
     });
 
     testWidgets('muestra mensaje cuando no hay registros de peso', (tester) async {
@@ -142,6 +144,33 @@ void main() {
       await tester.tap(find.text('Ver menos'));
       await tester.pumpAndSettle();
       expect(find.text('Ver todos (6)'), findsOneWidget);
+    });
+
+    testWidgets('formats dates according to active en vs es locale', (tester) async {
+      final date = DateTime(2026, 9, 8, 10, 0);
+      final logs = [WeightLog(id: 'w_loc', date: date, weight: 78.4)];
+      final enExpected = DateFormat('EEE, d MMM yyyy', 'en').format(date);
+      final esExpected = DateFormat('EEE, d MMM yyyy', 'es').format(date);
+      expect(enExpected, isNot(equals(esExpected)));
+
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(body: WeightHistoryBentoCard(logs: logs)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(enExpected), findsOneWidget);
+      expect(find.text(esExpected), findsNothing);
+
+      await tester.pumpWidget(
+        _wrapMetricsEs(WeightHistoryBentoCard(logs: logs)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(esExpected), findsOneWidget);
+      expect(find.text(enExpected), findsNothing);
     });
   });
 

@@ -157,7 +157,9 @@ class SettingsProfileController extends ChangeNotifier with AiProviderSettingsMi
       final prefs = await SharedPreferences.getInstance();
       final code = prefs.getString('app_locale_code');
       final loc = (code != null && code.isNotEmpty) ? Locale(code) : null;
+      final changed = loc != _state.locale;
       _state = _state.copyWith(locale: loc);
+      if (changed) notifyListeners();
       await _homeWidget.syncAllWidgetsWithLocale(loc ?? const Locale('es'));
     } catch (_) {}
   }

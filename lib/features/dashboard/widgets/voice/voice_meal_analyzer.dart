@@ -1,21 +1,24 @@
 import 'dart:convert';
 import 'dart:typed_data';
+import 'package:food_tracker/core/adapters/gemini_ai_vision_adapter.dart';
 import 'package:food_tracker/core/database/database_service.dart';
+import 'package:food_tracker/core/interfaces/vision_model_provider_interface.dart';
 import 'package:food_tracker/core/models/ai_inference_provider.dart';
-import 'package:food_tracker/core/services/ai/gemini_vision_service.dart';
-import 'package:food_tracker/core/services/ai/openai_compatible_vision_service.dart';
+import 'package:food_tracker/core/ports/ai_vision_port.dart';
+import 'package:food_tracker/core/services/ai/ai_error_mapper.dart';
+import 'package:food_tracker/core/services/ai/ai_vision_provider_factory.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
 import 'package:food_tracker/features/food_entry/food_entry.dart';
 import 'package:food_tracker/features/food_entry/services/analysis_provider_helper.dart';
 
-typedef VoiceVisionFactory = GeminiVisionService Function({
+typedef VoiceVisionFactory = IVisionModelProvider Function({
   required String apiKey,
   required String modelName,
   String? masterPrompt,
 });
 
-/// Coordinates BYOK config lookup, provider-aware audio/text analysis, and meal persistence
-/// for the Wavelogs dictation bottom sheet.
+/// Coordinates BYOK config lookup, provider-aware audio/text analysis via [IAiVisionPort],
+/// and meal persistence for the Wavelogs dictation bottom sheet.
 class VoiceMealAnalyzer {
   VoiceMealAnalyzer._();
 
@@ -27,8 +30,10 @@ class VoiceMealAnalyzer {
     required String missingApiKeyMessage,
     Uint8List? audioBytes,
     String audioMimeType = 'audio/m4a',
-    GeminiVisionService? visionService,
+    IVisionModelProvider? visionService,
     VoiceVisionFactory? visionFactory,
+    IAiVisionPort? visionPort,
+    AiVisionProviderFactory? providerFactory,
   }) async {
     final trimmedText = text.trim();
     final storage = SecureStorageService.instance;
@@ -55,108 +60,50 @@ class VoiceMealAnalyzer {
       if (raw.trim().isNotEmpty) pantryCtx = raw;
     } catch (_) {}
 
+    final IAiVisionPort port = visionPort ??
+        (visionService != null
+            ? GeminiAiVisionAdapter(visionModelProvider: visionService)
+            : visionFactory != null
+                ? GeminiAiVisionAdapter(
+                    visionModelProvider: visionFactory(
+                      apiKey: config.apiKey,
+                      modelName: config.effectiveModel,
+                      masterPrompt: config.masterPrompt,
+                    ),
+                  )
+                : GeminiAiVisionAdapter(
+                    providerFactory:
+                        providerFactory ?? AiVisionProviderFactory(storage: storage),
+                  ));
+
     final MealAnalysisResult analysis;
     if (audioBytes != null && audioBytes.isNotEmpty) {
-      final notes = trimmedText.isNotEmpty ? trimmedText : null;
-      if (visionService != null) {
-        analysis = await visionService.analyzeSpeechMeal(
+      try {
+        analysis = await port.analyzeSpeechMeal(
           audioBytes: audioBytes,
           mimeType: audioMimeType,
-          userNotes: notes,
+          userNotes: trimmedText.isNotEmpty ? trimmedText : null,
           pantryContext: pantryCtx,
           thinkingLevel: config.thinkingLevel,
           maxOutputTokens: config.maxOutputTokens,
           language: effectiveLanguage,
         );
-      } else if (visionFactory != null) {
-        final service = visionFactory(
-          apiKey: config.apiKey,
-          modelName: config.effectiveModel,
-          masterPrompt: config.masterPrompt,
-        );
-        analysis = await service.analyzeSpeechMeal(
-          audioBytes: audioBytes,
-          mimeType: audioMimeType,
-          userNotes: notes,
-          pantryContext: pantryCtx,
-          thinkingLevel: config.thinkingLevel,
-          maxOutputTokens: config.maxOutputTokens,
-          language: effectiveLanguage,
-        );
-      } else if (config.provider.isOpenAiCompatible) {
-        final provider = OpenAiCompatibleVisionService(
-          provider: config.provider,
-          apiKey: config.apiKey,
-          modelName: config.effectiveModel,
-          masterPrompt: config.masterPrompt,
-        );
-        analysis = await provider.analyzeSpeechMeal(
-          audioBytes: audioBytes,
-          mimeType: audioMimeType,
-          userNotes: notes,
-          pantryContext: pantryCtx,
-          thinkingLevel: config.thinkingLevel,
-          maxOutputTokens: config.maxOutputTokens,
-          language: effectiveLanguage,
-        );
-      } else {
-        final service = GeminiVisionService(
-          apiKey: config.apiKey,
-          modelName: config.effectiveModel,
-          masterPrompt: config.masterPrompt,
-        );
-        analysis = await service.analyzeSpeechMeal(
-          audioBytes: audioBytes,
-          mimeType: audioMimeType,
-          userNotes: notes,
-          pantryContext: pantryCtx,
-          thinkingLevel: config.thinkingLevel,
-          maxOutputTokens: config.maxOutputTokens,
-          language: effectiveLanguage,
-        );
+      } catch (e) {
+        if (config.provider.isOpenAiCompatible &&
+            (e is UnsupportedError ||
+                AiErrorMapper.classify(e) == AiErrorKind.unsupportedAudio)) {
+          throw Exception(
+            AiErrorMapper.userFriendlyErrorMessage(
+              e,
+              providerName: config.provider.displayName,
+              language: effectiveLanguage,
+            ),
+          );
+        }
+        rethrow;
       }
-    } else if (visionService != null) {
-      analysis = await visionService.analyzeMealText(
-        textPrompt: trimmedText,
-        pantryContext: pantryCtx,
-        thinkingLevel: config.thinkingLevel,
-        maxOutputTokens: config.maxOutputTokens,
-        language: effectiveLanguage,
-      );
-    } else if (visionFactory != null) {
-      final service = visionFactory(
-        apiKey: config.apiKey,
-        modelName: config.effectiveModel,
-        masterPrompt: config.masterPrompt,
-      );
-      analysis = await service.analyzeMealText(
-        textPrompt: trimmedText,
-        pantryContext: pantryCtx,
-        thinkingLevel: config.thinkingLevel,
-        maxOutputTokens: config.maxOutputTokens,
-        language: effectiveLanguage,
-      );
-    } else if (config.provider.isOpenAiCompatible) {
-      final provider = OpenAiCompatibleVisionService(
-        provider: config.provider,
-        apiKey: config.apiKey,
-        modelName: config.effectiveModel,
-        masterPrompt: config.masterPrompt,
-      );
-      analysis = await provider.analyzeMealText(
-        textPrompt: trimmedText,
-        pantryContext: pantryCtx,
-        thinkingLevel: config.thinkingLevel,
-        maxOutputTokens: config.maxOutputTokens,
-        language: effectiveLanguage,
-      );
     } else {
-      final service = GeminiVisionService(
-        apiKey: config.apiKey,
-        modelName: config.effectiveModel,
-        masterPrompt: config.masterPrompt,
-      );
-      analysis = await service.analyzeMealText(
+      analysis = await port.analyzeMealText(
         textPrompt: trimmedText,
         pantryContext: pantryCtx,
         thinkingLevel: config.thinkingLevel,
