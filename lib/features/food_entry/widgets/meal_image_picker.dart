@@ -2,6 +2,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:food_tracker/core/di/service_registry.dart';
+import 'package:food_tracker/core/interfaces/image_processing_service_interface.dart';
 import 'package:food_tracker/features/food_entry/services/image_processing_service.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
@@ -103,8 +105,9 @@ Future<String?> pickAndSaveMealImage({
 
   final bytes = await _readAndDeleteTempFile(file);
   if (bytes == null || bytes.isEmpty) return null;
-  final compressed = await ImageProcessingService.instance.compressAndResizeAsync(bytes);
-  return ImageProcessingService.instance.saveMealImage(
+  final imageService = resolveService<IImageProcessingService>(() => ImageProcessingService.instance);
+  final compressed = await imageService.compressAndResizeAsync(bytes);
+  return imageService.saveMealImage(
     compressed,
     mealType: mealType,
     date: date,

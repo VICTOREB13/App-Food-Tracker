@@ -1,3 +1,4 @@
+import 'package:food_tracker/core/di/service_registry.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:food_tracker/core/services/platform/local_telemetry_service.dart';
@@ -22,7 +23,8 @@ class DiagnosticsTelemetryCard extends StatefulWidget {
 }
 
 class _DiagnosticsTelemetryCardState extends State<DiagnosticsTelemetryCard> {
-  LocalTelemetryService get _service => widget.service ?? LocalTelemetryService.instance;
+  LocalTelemetryService get _service =>
+      widget.service ?? resolveService<LocalTelemetryService>(() => LocalTelemetryService.instance);
 
   Future<void> _copyLog() async {
     final l10n = AppLocalizations.of(context);

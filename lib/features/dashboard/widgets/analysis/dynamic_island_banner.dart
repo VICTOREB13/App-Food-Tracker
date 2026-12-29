@@ -3,8 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 import 'package:food_tracker/core/ui/components/ve_loading_ring.dart';
-import 'package:food_tracker/features/food_entry/services/analysis_queue_service.dart';
-import 'package:food_tracker/features/food_entry/widgets/meal_analysis_pacing.dart';
+import 'package:food_tracker/features/food_entry/food_entry.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'analysis_banner_actions.dart';
 

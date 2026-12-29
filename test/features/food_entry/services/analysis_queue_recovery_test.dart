@@ -12,7 +12,6 @@ import 'package:food_tracker/core/interfaces/vision_model_provider_interface.dar
 import 'package:food_tracker/core/services/ai/decision_gate_reason.dart';
 import 'package:food_tracker/core/services/ai/decision_gate_service.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
-import 'package:food_tracker/features/dashboard/dashboard.controller.dart';
 import 'package:food_tracker/features/food_entry/food_entry.controller.dart';
 import 'package:food_tracker/features/food_entry/models/food_item.dart';
 import 'package:food_tracker/features/food_entry/models/meal.dart';
@@ -94,7 +93,6 @@ void main() {
       );
       DatabaseService.instance.setDatabaseForTesting(db);
       FoodEntryController.resetInstance();
-      DashboardController.resetInstance();
       final storage = _MemStorage()
         ..data['gemini_api_key'] = 'k'
         ..data['gemini_selected_model'] = 'gemini-3.8-flash'
@@ -117,7 +115,6 @@ void main() {
       SecureStorageService.resetInstance();
       SettingsProfileController.resetInstance();
       FoodEntryController.resetInstance();
-      DashboardController.resetInstance();
       await DatabaseService.instance.closeForTesting();
       if (await tempDir.exists()) await tempDir.delete(recursive: true);
     });

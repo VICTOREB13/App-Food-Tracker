@@ -97,7 +97,7 @@ void main() {
 
   late Database db;
   late AdversarialFakeStorage fakeStorage;
-  late SettingsController controller;
+  late SettingsProfileController controller;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
@@ -139,17 +139,17 @@ void main() {
     );
     DatabaseService.instance.setDatabaseForTesting(db);
 
-    SettingsController.resetInstance();
-    controller = SettingsController.instance;
+    SettingsProfileController.resetInstance();
+    controller = SettingsProfileController.instance;
   });
 
   tearDown(() async {
     await DatabaseService.instance.closeForTesting();
     SecureStorageService.resetInstance();
-    SettingsController.resetInstance();
+    SettingsProfileController.resetInstance();
   });
 
-  group('Adversarial SettingsController & Model Selection Tests', () {
+  group('Adversarial SettingsProfileController & Model Selection Tests', () {
     test('1. Empty API Key generates ZERO spurious network calls and falls back cleanly', () async {
       int requestCount = 0;
       final mockClient = MockClient((request) async {

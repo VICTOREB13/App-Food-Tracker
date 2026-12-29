@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:food_tracker/core/di/service_registry.dart';
 import 'package:food_tracker/core/services/nutrition/nutrition_label_scanner_service.dart';
 import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
@@ -32,7 +33,8 @@ class _PantryInventoryViewState extends State<PantryInventoryView> {
   @override
   void initState() {
     super.initState();
-    _controller = widget.controller ?? PantryInventoryController.instance;
+    _controller = widget.controller ??
+        resolveService<PantryInventoryController>(() => PantryInventoryController.instance);
     _controller.loadItems();
   }
 
@@ -53,7 +55,8 @@ class _PantryInventoryViewState extends State<PantryInventoryView> {
     _controller.setScanning(true);
     try {
       final bytes = await File(picked.path).readAsBytes();
-      final scanned = await NutritionLabelScannerService.instance.scanNutritionLabel(imageBytes: bytes);
+      final scanned = await resolveService<NutritionLabelScannerService>(() => NutritionLabelScannerService.instance)
+          .scanNutritionLabel(imageBytes: bytes);
       if (!mounted) return;
       _controller.setScanning(false);
       if (scanned != null) {

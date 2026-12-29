@@ -12,8 +12,8 @@ import 'package:food_tracker/core/services/ai/openai_compatible_model_service.da
 import 'package:food_tracker/core/services/platform/home_widget_service.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
-import 'package:food_tracker/features/biometrics_weight/services/metabolic_calculator.dart';
-import 'package:food_tracker/features/data_backup/services/backup_service.dart';
+import 'package:food_tracker/features/biometrics_weight/biometrics_weight.dart';
+import 'package:food_tracker/features/data_backup/data_backup.dart';
 import 'ai_provider_settings.mixin.dart';
 import 'settings_profile.model.dart';
 

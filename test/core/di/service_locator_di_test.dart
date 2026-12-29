@@ -253,6 +253,15 @@ void main() {
       expect(getIt<QuickLogSuggestionsService>(), same(QuickLogSuggestionsService.instance));
       expect(getIt<PantryInventoryController>(), same(PantryInventoryController.instance));
       expect(getIt<DataBackupController>(), same(DataBackupController.instance));
+      expect(AnalysisQueueService.instance.onMealCommitted, isNotNull);
+    });
+
+    test('resetServiceLocator clears AnalysisQueueService.onMealCommitted hook', () async {
+      setupServiceLocator(isTesting: true);
+      expect(AnalysisQueueService.instance.onMealCommitted, isNotNull);
+
+      await resetServiceLocator();
+      expect(AnalysisQueueService.instance.onMealCommitted, isNull);
     });
 
     test('setupServiceLocator is idempotent and resetServiceLocator clears new entries', () async {

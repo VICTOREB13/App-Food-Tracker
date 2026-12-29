@@ -1,14 +1,13 @@
 import 'package:food_tracker/core/adapters/encrypted_storage_adapter.dart';
 import 'package:food_tracker/core/di/service_registry.dart';
-import 'package:food_tracker/core/models/daily_goals.dart';
 import 'package:food_tracker/core/ports/secure_storage_port.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
-import 'package:food_tracker/features/settings_profile/settings_profile.controller.dart';
+import 'package:food_tracker/features/settings_profile/settings_profile.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'biometrics_weight.controller.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
-import 'package:food_tracker/features/food_entry/models/meal.dart';
+import 'package:food_tracker/core/domain/meal.dart';
 import 'package:food_tracker/core/database/database_service.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 import 'package:food_tracker/core/ui/components/ve_app_bar.dart';
@@ -38,10 +37,12 @@ class MetricsScreen extends StatefulWidget {
 }
 
 class _MetricsScreenState extends State<MetricsScreen> {
-  final BiometricsWeightController _mealController = BiometricsWeightController.instance;
+  final BiometricsWeightController _mealController =
+      resolveService<BiometricsWeightController>(() => BiometricsWeightController.instance);
   int _selectedDays = 30;
   List<Meal> _rangeMeals = [];
-  DailyGoals _dailyGoals = SettingsProfileController.instance.dailyGoals;
+  DailyGoals _dailyGoals =
+      resolveService<SettingsProfileController>(() => SettingsProfileController.instance).dailyGoals;
 
   static const List<int> _availableRanges = [7, 30, 90, 0];
 
@@ -67,7 +68,8 @@ class _MetricsScreenState extends State<MetricsScreen> {
       await _mealController.loadWeightLogs(days: _selectedDays);
       final now = DateTime.now();
       final start = MetricsScreen.computeRangeStart(now, _selectedDays);
-      DailyGoals goals = SettingsProfileController.instance.dailyGoals;
+      DailyGoals goals =
+          resolveService<SettingsProfileController>(() => SettingsProfileController.instance).dailyGoals;
       try {
         final storage = resolveService<ISecureStoragePort>(
           () => EncryptedStorageAdapter(
@@ -78,9 +80,10 @@ class _MetricsScreenState extends State<MetricsScreen> {
         );
         goals = await storage.getDailyGoals();
       } catch (_) {}
+      final db = resolveService<DatabaseService>(() => DatabaseService.instance);
       List<Meal> meals;
       try {
-        final aggregates = await DatabaseService.instance.getDailyMacroAggregates(start, now);
+        final aggregates = await db.getDailyMacroAggregates(start, now);
         meals = aggregates
             .map(
               (agg) => Meal(
@@ -99,8 +102,8 @@ class _MetricsScreenState extends State<MetricsScreen> {
             .toList(growable: false);
       } on UnsupportedError {
         meals = _selectedDays == 0
-            ? await DatabaseService.instance.getAllMeals()
-            : await DatabaseService.instance.getMealsByRange(start, now);
+            ? await db.getAllMeals()
+            : await db.getMealsByRange(start, now);
       }
       if (mounted) {
         setState(() {

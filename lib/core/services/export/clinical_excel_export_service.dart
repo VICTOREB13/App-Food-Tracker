@@ -3,15 +3,16 @@ import 'dart:isolate';
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 import 'package:path/path.dart' as p;
-import 'package:food_tracker/core/interfaces/clinical_excel_export_service_interface.dart';
-import 'package:food_tracker/core/interfaces/database_service_interface.dart';
+import 'package:food_tracker/core/adapters/sqflite_database_adapter.dart';
+import 'package:food_tracker/core/di/service_registry.dart';
+import 'package:food_tracker/core/ports/database_port.dart';
 import 'package:food_tracker/core/domain/meal.dart';
 import 'package:food_tracker/core/database/database_service.dart';
 import 'package:food_tracker/core/services/storage/accessible_storage_resolver.dart';
 
 /// Service generating RFC 4180 compliant CSV reports formatted for clinical analysis.
-class ClinicalExcelExportService implements IClinicalExcelExportService {
-  final IDatabaseService _db;
+class ClinicalExcelExportService {
+  final IDatabasePort _db;
 
   static ClinicalExcelExportService? _mockInstance;
   static final ClinicalExcelExportService _defaultInstance = ClinicalExcelExportService();
@@ -21,8 +22,11 @@ class ClinicalExcelExportService implements IClinicalExcelExportService {
   @visibleForTesting
   static void setMockInstance(ClinicalExcelExportService? mock) => _mockInstance = mock;
 
-  ClinicalExcelExportService({IDatabaseService? databaseService})
-      : _db = databaseService ?? DatabaseService.instance;
+  ClinicalExcelExportService({IDatabasePort? databaseService})
+      : _db = databaseService ??
+            resolveService<IDatabasePort>(
+              () => SqfliteDatabaseAdapter(databaseService: DatabaseService.instance),
+            );
 
   static final RegExp _formulaLeadingPattern = RegExp(r'^[\s]*[=+\-@\t\r]');
 
@@ -52,7 +56,6 @@ class ClinicalExcelExportService implements IClinicalExcelExportService {
     return safeValue;
   }
 
-  @override
   String generateClinicalCsv({required List<Meal> meals}) {
     final buffer = StringBuffer();
     // UTF-8 BOM for Microsoft Excel / LibreOffice / Google Sheets
@@ -160,7 +163,6 @@ class ClinicalExcelExportService implements IClinicalExcelExportService {
     return buffer.toString();
   }
 
-  @override
   Future<String> exportClinicalCsv({
     required DateTime startDate,
     required DateTime endDate,
@@ -168,7 +170,7 @@ class ClinicalExcelExportService implements IClinicalExcelExportService {
     final start = DateTime(startDate.year, startDate.month, startDate.day, 0, 0, 0);
     final end = DateTime(endDate.year, endDate.month, endDate.day, 23, 59, 59);
     final db = _db;
-    final meals = db is DatabaseService
+    final meals = db is SqfliteDatabaseAdapter
         ? await db.getMealsForExport(start, end, includeImages: false)
         : await db.getMealsByRange(start, end);
     final mealMaps = meals.map((m) => m.toSqliteMap()).toList(growable: false);
@@ -181,7 +183,6 @@ class ClinicalExcelExportService implements IClinicalExcelExportService {
   static String _buildCsvSync(List<Meal> meals) =>
       ClinicalExcelExportService().generateClinicalCsv(meals: meals);
 
-  @override
   Future<File> exportClinicalCsvFile({
     required DateTime startDate,
     required DateTime endDate,

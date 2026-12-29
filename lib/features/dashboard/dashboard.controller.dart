@@ -15,8 +15,8 @@ import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
 import 'package:food_tracker/core/utils/streak_calculator.dart';
 import 'package:food_tracker/features/biometrics_weight/biometrics_weight.dart';
 import 'package:food_tracker/features/fasting_tracker/fasting_tracker.dart';
-import 'package:food_tracker/features/food_entry/models/meal.dart';
-import 'package:food_tracker/features/food_entry/services/image_processing_service.dart';
+import 'package:food_tracker/core/domain/meal.dart';
+import 'package:food_tracker/core/services/media/image_processing_service.dart';
 import 'dashboard.model.dart';
 
 /// State management controller for the primary Dashboard view.

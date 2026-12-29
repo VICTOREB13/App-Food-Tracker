@@ -1,8 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:food_tracker/core/utils/text_normalizer.dart';
-import 'package:food_tracker/features/food_entry/models/food_item.dart';
-import 'package:food_tracker/features/food_entry/models/meal_decomposer.dart';
-import 'package:food_tracker/features/pantry_inventory/models/pantry_item.dart';
+import 'package:food_tracker/core/domain/food_item.dart';
+import 'package:food_tracker/core/domain/meal_decomposer.dart';
+import 'package:food_tracker/core/domain/pantry_item.dart';
 
 /// Quantity and normalized food phrase extracted from a spoken meal segment.
 @immutable

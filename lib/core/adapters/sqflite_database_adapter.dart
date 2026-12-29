@@ -25,6 +25,14 @@ class SqfliteDatabaseAdapter implements IDatabasePort {
   /// for low-level backup/snapshot operations.
   Future<Database> get database => _dbService.database;
 
+  /// Fetches meals in `[start, end]` optionally omitting heavy image paths for export.
+  Future<List<Meal>> getMealsForExport(
+    DateTime start,
+    DateTime end, {
+    bool includeImages = false,
+  }) =>
+      _dbService.getMealsForExport(start, end, includeImages: includeImages);
+
   @override
   Future<void> init() => _dbService.init();
   @override

@@ -175,7 +175,7 @@ class MealController extends ChangeNotifier {
       final profile = await _db.getUserProfile();
       if (profile != null) {
         final settings = _settingsOverride ??
-            resolveService<SettingsProfileController>(() => SettingsController.instance);
+            resolveService<SettingsProfileController>(() => SettingsProfileController.instance);
         await settings.refreshDailyGoals(profile.dailyGoals);
         settings.notifyProfileUpdated();
       }

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:food_tracker/core/di/service_registry.dart';
 import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/features/food_entry/food_entry.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
@@ -60,7 +61,7 @@ class _PantryConsumptionDialogState extends State<PantryConsumptionDialog> {
         items: [scaledItem],
       );
 
-      await MealController.instance.saveMeal(meal);
+      await resolveService<FoodEntryController>(() => FoodEntryController.instance).saveMeal(meal);
 
       if (mounted) {
         final l10n = AppLocalizations.of(context);

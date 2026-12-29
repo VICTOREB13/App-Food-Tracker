@@ -39,9 +39,7 @@ class _AppUpdateCardState extends State<AppUpdateCard> {
   void initState() {
     super.initState();
     _updateService = widget.updateService ??
-        (getIt.isRegistered<IAppUpdateService>()
-            ? getIt<IAppUpdateService>()
-            : AppUpdateService.instance);
+        resolveService<IAppUpdateService>(() => AppUpdateService.instance);
   }
 
   Future<void> _handleCheckUpdates() async {

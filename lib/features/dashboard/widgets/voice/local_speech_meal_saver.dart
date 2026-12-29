@@ -1,8 +1,9 @@
 import 'dart:convert';
+import 'package:food_tracker/core/di/service_registry.dart';
+import 'package:food_tracker/core/domain/pantry_item.dart';
 import 'package:food_tracker/core/database/database_service.dart';
 import 'package:food_tracker/features/dashboard/services/local_speech_meal_parser.dart';
 import 'package:food_tracker/features/food_entry/food_entry.dart';
-import 'package:food_tracker/features/pantry_inventory/models/pantry_item.dart';
 
 /// Attempts Stage-1 offline meal logging from a transcript against SQLite pantry
 /// items without invoking any LLM or requiring an API key.
@@ -36,10 +37,11 @@ class LocalSpeechMealSaver {
       'items': parsed.items.map((e) => e.toMap()).toList(growable: false),
     });
 
+    final foodEntry = resolveService<FoodEntryController>(() => FoodEntryController.instance);
     final baseMeal = Meal(
       name: parsed.dishName,
       mealType: mealType,
-      date: MealController.instance.selectedDate,
+      date: foodEntry.selectedDate,
       calories: parsed.totalCalories,
       protein: parsed.totalProtein,
       carbs: parsed.totalCarbs,
@@ -48,13 +50,13 @@ class LocalSpeechMealSaver {
       aiBreakdownJson: breakdown,
     );
     final meal = baseMeal.recalculateFromItems(parsed.items);
-    await MealController.instance.addMeal(meal);
+    await foodEntry.upsertMeal(meal);
     return meal;
   }
 
   static Future<List<PantryItem>> _loadPantrySafely() async {
     try {
-      return await DatabaseService.instance.pantryDao.getPantryItems();
+      return await resolveService<DatabaseService>(() => DatabaseService.instance).pantryDao.getPantryItems();
     } catch (_) {
       return const [];
     }

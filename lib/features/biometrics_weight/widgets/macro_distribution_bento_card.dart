@@ -1,11 +1,12 @@
 import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
-import 'package:food_tracker/core/models/daily_goals.dart';
+import 'package:food_tracker/core/di/service_registry.dart';
+import 'package:food_tracker/core/domain/meal.dart';
 import 'package:food_tracker/core/models/macro_distribution.dart';
 import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 import 'package:food_tracker/core/ui/components/ve_card.dart';
-import 'package:food_tracker/features/food_entry/food_entry.dart';
+import 'package:food_tracker/features/settings_profile/settings_profile.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 
 class MacroDistributionBentoCard extends StatelessWidget {
@@ -20,7 +21,8 @@ class MacroDistributionBentoCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final effectiveGoals = goals ?? MealController.instance.dailyGoals;
+    final effectiveGoals = goals ??
+        resolveService<SettingsProfileController>(() => SettingsProfileController.instance).dailyGoals;
 
     final daysSet = <String>{};
     for (final meal in meals) {

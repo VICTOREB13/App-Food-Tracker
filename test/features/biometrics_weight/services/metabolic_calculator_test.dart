@@ -392,7 +392,7 @@ void main() {
       expect(goals.fat, equals(profile.targetFat));
     });
 
-    test('saveAndSynchronizeProfile persiste en SQLite, SecureStorage y sincroniza SettingsController', () async {
+    test('saveAndSynchronizeProfile persiste en SQLite, SecureStorage y sincroniza SettingsProfileController', () async {
       sqfliteFfiInit();
       databaseFactory = databaseFactoryFfi;
       final db = await databaseFactoryFfi.openDatabase(
@@ -429,7 +429,7 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       final fakeStorage = FakeFlutterSecureStorage();
       SecureStorageService.setMockInstance(SecureStorageService.withStorage(fakeStorage));
-      SettingsController.resetInstance();
+      SettingsProfileController.resetInstance();
 
       final profile = MetabolicCalculator.calculateProfile(
         name: 'Carlos',
@@ -453,9 +453,9 @@ void main() {
       final inStorage = await SecureStorageService.instance.getDailyGoals();
       expect(inStorage.calories, equals(profile.targetCalories));
 
-      // Verify SettingsController
-      expect(SettingsController.instance.dailyGoals.calories, equals(profile.targetCalories));
-      expect(SettingsController.instance.dailyGoals.protein, equals(profile.targetProtein));
+      // Verify SettingsProfileController
+      expect(SettingsProfileController.instance.dailyGoals.calories, equals(profile.targetCalories));
+      expect(SettingsProfileController.instance.dailyGoals.protein, equals(profile.targetProtein));
 
       await DatabaseService.instance.closeForTesting();
     });

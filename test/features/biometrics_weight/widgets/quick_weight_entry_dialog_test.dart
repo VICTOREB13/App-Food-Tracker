@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
-import 'package:food_tracker/features/food_entry/food_entry.dart';
+import 'package:food_tracker/features/biometrics_weight/biometrics_weight.dart';
 import 'package:food_tracker/core/database/database_service.dart';
 import 'package:food_tracker/features/biometrics_weight/widgets/quick_weight_entry_dialog.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -141,7 +141,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Registrar Peso'), findsNothing);
-      expect(MealController.instance.weightLogs, isEmpty);
+      expect(BiometricsWeightController.instance.weightLogs, isEmpty);
     });
 
     testWidgets('successfully records valid weight entry', (tester) async {
@@ -173,9 +173,9 @@ void main() {
       expect(find.textContaining('77.8 kg'), findsOneWidget);
 
       // Verify controller state
-      expect(MealController.instance.latestWeightLog, isNotNull);
-      expect(MealController.instance.latestWeightLog!.weight, equals(77.8));
-      expect(MealController.instance.latestWeightLog!.notes, equals('En ayunas'));
+      expect(BiometricsWeightController.instance.latestWeightLog, isNotNull);
+      expect(BiometricsWeightController.instance.latestWeightLog!.weight, equals(77.8));
+      expect(BiometricsWeightController.instance.latestWeightLog!.notes, equals('En ayunas'));
     });
   });
 }

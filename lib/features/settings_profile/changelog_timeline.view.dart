@@ -48,9 +48,9 @@ class _ChangelogTimelineViewState extends State<ChangelogTimelineView> {
   void initState() {
     super.initState();
     _updateService = widget.updateService ??
-        (getIt.isRegistered<IAppUpdateService>() ? getIt<IAppUpdateService>() : AppUpdateService.instance);
+        resolveService<IAppUpdateService>(() => AppUpdateService.instance);
     _installerService = widget.installerService ??
-        (getIt.isRegistered<IAppInstallerService>() ? getIt<IAppInstallerService>() : AppInstallerService.instance);
+        resolveService<IAppInstallerService>(() => AppInstallerService.instance);
     _loadReleases();
   }
 

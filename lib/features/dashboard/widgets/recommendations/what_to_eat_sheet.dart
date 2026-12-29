@@ -1,8 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:uuid/uuid.dart';
+import 'package:food_tracker/core/di/service_registry.dart';
 import 'package:food_tracker/core/models/models.dart';
-import 'package:food_tracker/features/food_entry/meal_controller.dart';
+import 'package:food_tracker/features/food_entry/food_entry.dart';
 import 'package:food_tracker/core/interfaces/nutritional_recommendation_service_interface.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/core/database/database_service.dart';
@@ -68,7 +69,8 @@ class _WhatToEatSheetState extends State<WhatToEatSheet> {
     }
 
     try {
-      final s = widget.service ?? NutritionalRecommendationService.instance;
+      final s = widget.service ??
+          resolveService<INutritionalRecommendationService>(() => NutritionalRecommendationService.instance);
       final plan = await s.getWhatShouldIEatToday(
         date: widget.date,
         category: targetCategory,
@@ -125,8 +127,8 @@ class _WhatToEatSheetState extends State<WhatToEatSheet> {
             .map((ing) => FoodItem(name: ing, calories: 0, protein: 0, carbs: 0, fat: 0))
             .toList(),
       );
-      await DatabaseService.instance.insertMeal(meal);
-      await MealController.instance.loadMeals();
+      await resolveService<DatabaseService>(() => DatabaseService.instance).insertMeal(meal);
+      await resolveService<FoodEntryController>(() => FoodEntryController.instance).loadMeals();
       if (mounted) {
         final l10n = AppLocalizations.of(context);
         Navigator.of(context).pop();

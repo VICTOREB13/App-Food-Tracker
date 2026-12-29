@@ -1,11 +1,12 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:food_tracker/core/di/service_registry.dart';
 import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/features/food_entry/food_entry.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 import 'package:food_tracker/core/ui/components/ve_app_bar.dart';
 import 'package:food_tracker/core/ui/components/ve_card.dart';
-import 'package:food_tracker/features/dashboard/widgets/quick_meal_dialog.dart';
+import 'package:food_tracker/features/dashboard/dashboard.dart';
 /// Hub view for Food Entry and Meal Management under Vertical Slice Architecture (<300 LoC).
 class FoodEntryView extends StatefulWidget {
   const FoodEntryView({super.key});
@@ -15,7 +16,8 @@ class FoodEntryView extends StatefulWidget {
 }
 
 class _FoodEntryViewState extends State<FoodEntryView> {
-  final FoodEntryController _controller = FoodEntryController.instance;
+  final FoodEntryController _controller =
+      resolveService<FoodEntryController>(() => FoodEntryController.instance);
 
   @override
   void initState() {

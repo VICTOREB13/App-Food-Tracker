@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:food_tracker/core/di/service_registry.dart';
 import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/features/settings_profile/settings_profile.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
@@ -7,14 +8,15 @@ import 'package:food_tracker/core/ui/components/ve_card.dart';
 
 /// Bento card for dynamic runtime language selection (Español / English).
 class LanguageSelectorCard extends StatelessWidget {
-  final SettingsController? controller;
+  final SettingsProfileController? controller;
   final bool embedded;
 
   const LanguageSelectorCard({super.key, this.controller, this.embedded = false});
 
   @override
   Widget build(BuildContext context) {
-    final ctrl = controller ?? SettingsController.instance;
+    final ctrl = controller ??
+        resolveService<SettingsProfileController>(() => SettingsProfileController.instance);
 
     return AnimatedBuilder(
       animation: ctrl,

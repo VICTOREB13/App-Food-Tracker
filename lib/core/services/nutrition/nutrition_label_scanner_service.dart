@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
-import 'package:food_tracker/core/interfaces/nutrition_label_scanner_service_interface.dart';
 import 'package:food_tracker/core/domain/pantry_item.dart';
 import 'package:food_tracker/core/services/ai/ai_persistent_cache.dart';
 import 'package:food_tracker/core/services/ai/gemini_resilience_helper.dart';
@@ -15,7 +14,7 @@ import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
 /// Stage 1 uses bundled on-device ML Kit OCR + local regex/Atwater validation.
 /// Stage 2 falls back to text-only Gemini parsing (zero image tokens).
 /// Stage 3 falls back to Gemini Vision only when ML Kit yields no usable text.
-class NutritionLabelScannerService implements INutritionLabelScannerService {
+class NutritionLabelScannerService {
   final String? _apiKey;
   final SecureStorageService _secureStorage;
   final GeminiRestClient _restClient;
@@ -86,7 +85,6 @@ class NutritionLabelScannerService implements INutritionLabelScannerService {
     try { return PantryItem.fromJson(json); } catch (_) { return null; }
   }
 
-  @override
   Future<PantryItem?> scanNutritionLabel({
     required Uint8List imageBytes,
     String? brandHint,

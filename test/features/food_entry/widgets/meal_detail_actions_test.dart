@@ -11,7 +11,7 @@ import 'package:food_tracker/core/interfaces/decision_gate_service_interface.dar
 import 'package:food_tracker/core/interfaces/vision_model_provider_interface.dart';
 import 'package:food_tracker/core/models/ai_inference_provider.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
-import 'package:food_tracker/features/food_entry/meal_controller.dart';
+import 'package:food_tracker/features/food_entry/food_entry.controller.dart';
 import 'package:food_tracker/features/food_entry/models/calibrated_dishware.dart';
 import 'package:food_tracker/features/food_entry/models/food_item.dart';
 import 'package:food_tracker/features/food_entry/models/meal.dart';
@@ -133,12 +133,12 @@ class _FakeVision extends Fake implements IVisionModelProvider {
   }
 }
 
-class _ThrowingMealController extends Fake implements MealController {
+class _ThrowingMealController extends Fake implements FoodEntryController {
   @override
   Future<void> upsertMeal(Meal meal) async => throw StateError('sqlite locked');
 }
 
-class _CapturingMealController extends Fake implements MealController {
+class _CapturingMealController extends Fake implements FoodEntryController {
   Meal? lastMeal;
   @override
   Future<void> upsertMeal(Meal meal) async => lastMeal = meal;
@@ -197,7 +197,7 @@ void main() {
     });
 
     tearDown(() async {
-      MealController.resetInstance();
+      FoodEntryController.resetInstance();
       ImageProcessingService.resetInstance();
       SecureStorageService.resetInstance();
       SettingsProfileController.resetInstance();
@@ -364,7 +364,7 @@ void main() {
         imagePath: imgFile.path,
       );
       final captureCtrl = _CapturingMealController();
-      MealController.setMockInstance(captureCtrl);
+      FoodEntryController.setMockInstance(captureCtrl);
       bool saved = false;
 
       await tester.pumpWidget(
@@ -405,7 +405,7 @@ void main() {
       expect(captureCtrl.lastMeal?.sodium, equals(0.0));
       expect(captureCtrl.lastMeal?.sugar, equals(0.0));
 
-      MealController.setMockInstance(_ThrowingMealController());
+      FoodEntryController.setMockInstance(_ThrowingMealController());
       ImageProcessingService.setMockInstance(_RenameSpyImageService());
       late BuildContext capturedContext;
 

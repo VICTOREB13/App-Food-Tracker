@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:food_tracker/core/errors/failures.dart';
 import 'package:food_tracker/core/errors/result.dart';
 import 'package:food_tracker/core/interfaces/daos_interfaces.dart';
-import 'package:food_tracker/features/settings_profile/models/user_profile.dart';
+import 'package:food_tracker/core/domain/user_profile.dart';
 import 'biometrics_weight.dart';
 
 class _FakeWeightLogDao implements IWeightLogDao {

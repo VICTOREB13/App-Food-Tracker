@@ -1,3 +1,4 @@
+import 'package:food_tracker/core/di/service_registry.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:food_tracker/core/database/database_service.dart';
@@ -5,7 +6,7 @@ import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/features/settings_profile/models/user_profile.dart';
 import 'package:food_tracker/features/settings_profile/settings_profile.controller.dart';
-import 'package:food_tracker/features/biometrics_weight/services/metabolic_calculator.dart';
+import 'package:food_tracker/features/biometrics_weight/biometrics_weight.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 import 'package:food_tracker/core/ui/components/ve_card.dart';
@@ -80,17 +81,19 @@ class _MetabolicSummaryBentoCardState extends State<MetabolicSummaryBentoCard> {
           updatedAt: DateTime.now(),
         );
         try {
+          final storage = resolveService<SecureStorageService>(() => SecureStorageService.instance);
           if (normalized.isEmpty) {
-            await SecureStorageService.instance.deleteMasterPrompt();
+            await storage.deleteMasterPrompt();
           } else {
-            await SecureStorageService.instance.setMasterPrompt(normalized);
+            await storage.setMasterPrompt(normalized);
           }
           await (widget.profileSaver?.call(updated) ??
-              DatabaseService.instance.saveUserProfile(updated));
+              resolveService<DatabaseService>(() => DatabaseService.instance).saveUserProfile(updated));
           if (mounted) setState(() => _currentProfile = updated);
           widget.onProfileUpdated?.call(updated);
           if (widget.profileSaver == null) {
-            SettingsProfileController.instance.notifyProfileUpdated();
+            resolveService<SettingsProfileController>(() => SettingsProfileController.instance)
+                .notifyProfileUpdated();
           }
           if (!mounted) return;
           final l10n = AppLocalizations.of(context);

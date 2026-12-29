@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:food_tracker/core/di/service_registry.dart';
 import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'food_entry.controller.dart';
 import 'package:food_tracker/features/food_entry/models/calibrated_dishware.dart';
@@ -28,10 +29,11 @@ class _DishwareSettingsScreenState extends State<DishwareSettingsScreen> {
   Future<void> _loadDishware() async {
     setState(() => _isLoading = true);
     try {
-      await FoodEntryController.instance.loadDishware();
+      final ctrl = resolveService<FoodEntryController>(() => FoodEntryController.instance);
+      await ctrl.loadDishware();
       if (mounted) {
         setState(() {
-          _dishwareList = FoodEntryController.instance.dishwareList;
+          _dishwareList = ctrl.dishwareList;
           _isLoading = false;
         });
       }
@@ -52,12 +54,12 @@ class _DishwareSettingsScreenState extends State<DishwareSettingsScreen> {
   }
 
   Future<void> _deleteDishware(CalibratedDishware item) async {
-    await FoodEntryController.instance.deleteDishware(item.id);
+    await resolveService<FoodEntryController>(() => FoodEntryController.instance).deleteDishware(item.id);
     _loadDishware();
   }
 
   Future<void> _setDefault(CalibratedDishware item) async {
-    await FoodEntryController.instance.setDefaultDishware(item.id);
+    await resolveService<FoodEntryController>(() => FoodEntryController.instance).setDefaultDishware(item.id);
     _loadDishware();
   }
 
@@ -224,8 +226,9 @@ class _DishwareEditorDialogState extends State<_DishwareEditorDialog> {
       depthCm: double.tryParse(_depthCtrl.text.trim()) ?? 2.0,
       isDefault: _isDefault,
     );
-    await FoodEntryController.instance.saveDishware(dishware);
-    if (_isDefault) await FoodEntryController.instance.setDefaultDishware(dishware.id);
+    final ctrl = resolveService<FoodEntryController>(() => FoodEntryController.instance);
+    await ctrl.saveDishware(dishware);
+    if (_isDefault) await ctrl.setDefaultDishware(dishware.id);
     if (mounted) Navigator.of(context).pop(true);
   }
 

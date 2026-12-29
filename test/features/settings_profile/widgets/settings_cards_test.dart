@@ -10,8 +10,7 @@ import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
 import 'package:food_tracker/features/settings_profile/settings_profile.dart';
 import 'package:food_tracker/features/settings_profile/widgets/app_update_card.dart';
 import 'package:food_tracker/features/settings_profile/widgets/database_maintenance_card.dart';
-import 'package:food_tracker/features/settings_profile/widgets/in_app_update_dialog.dart';
-import 'package:food_tracker/features/settings_profile/widgets/json_file_picker_dialog.dart';
+import 'package:food_tracker/features/data_backup/widgets/json_file_picker_dialog.dart';
 import 'package:food_tracker/features/settings_profile/widgets/language_selector_card.dart';
 import 'package:food_tracker/features/settings_profile/widgets/storage_mode_card.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
@@ -93,7 +92,7 @@ Widget _wrapSettings(Widget child, {Locale? locale}) {
 void main() {
   group('LanguageSelectorCard Widget Tests', () {
     testWidgets('renders language options and updates controller on tap', (tester) async {
-      final controller = SettingsController();
+      final controller = SettingsProfileController();
 
       await tester.pumpWidget(_wrapSettings(LanguageSelectorCard(controller: controller)));
 
@@ -117,7 +116,7 @@ void main() {
     setUp(() {
       fakeStorage = _SettingsFakeSecureStorage();
       SecureStorageService.setMockInstance(SecureStorageService.withStorage(fakeStorage));
-      SettingsController.resetInstance();
+      SettingsProfileController.resetInstance();
     });
 
     tearDown(() {
@@ -125,7 +124,7 @@ void main() {
     });
 
     testWidgets('renders storage mode options and toggles between public and private', (tester) async {
-      final controller = SettingsController.instance;
+      final controller = SettingsProfileController.instance;
       expect(controller.storageMode, equals(StorageMode.public));
 
       await tester.pumpWidget(

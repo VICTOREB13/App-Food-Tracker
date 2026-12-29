@@ -1,22 +1,26 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:food_tracker/features/food_entry/models/meal.dart';
-import 'package:food_tracker/features/food_entry/services/analysis_queue_service.dart';
-import 'package:food_tracker/features/food_entry/widgets/meal_analysis_pacing.dart';
+import 'package:food_tracker/core/di/service_registry.dart';
+import 'package:food_tracker/features/food_entry/food_entry.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'analysis/dynamic_island_banner.dart';
 
 /// Displays active, completed, and failed background meal analysis tasks.
 class AnalysisProgressBanner extends StatelessWidget {
   final void Function(Meal meal) onOpenMeal;
+  final AnalysisQueueService? queueService;
 
   const AnalysisProgressBanner({
     super.key,
     required this.onOpenMeal,
+    this.queueService,
   });
+
+  AnalysisQueueService get _queue =>
+      queueService ?? resolveService<AnalysisQueueService>(() => AnalysisQueueService.instance);
 
   void _handleManualEdit(BuildContext context, AnalysisTask task) {
     final l10n = AppLocalizations.of(context);
-    final meal = AnalysisQueueService.instance.createManualMealFromFailedTask(task.id) ??
+    final meal = _queue.createManualMealFromFailedTask(task.id) ??
         Meal(
           id: task.id,
           name: l10n.unclassifiedMeal,
@@ -29,7 +33,7 @@ class AnalysisProgressBanner extends StatelessWidget {
           fat: 0.0,
           notes: task.userContext,
         );
-    AnalysisQueueService.instance.dismissTask(task.id);
+    _queue.dismissTask(task.id);
     onOpenMeal(meal);
   }
 
@@ -45,10 +49,11 @@ class AnalysisProgressBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final queue = _queue;
     return AnimatedBuilder(
-      animation: AnalysisQueueService.instance,
+      animation: queue,
       builder: (context, _) {
-        final tasks = AnalysisQueueService.instance.visibleTasks;
+        final tasks = queue.visibleTasks;
         if (tasks.isEmpty) return const SizedBox.shrink();
 
         return Column(
@@ -57,16 +62,16 @@ class AnalysisProgressBanner extends StatelessWidget {
             return DynamicIslandBanner(
               task: task,
               stageMessage: _resolveStageMessage(context, task),
-              onRetry: () => AnalysisQueueService.instance.retryTask(task.id),
+              onRetry: () => queue.retryTask(task.id),
               onManualEdit: () => _handleManualEdit(context, task),
               onOpenMeal: () {
                 final meal = task.resultMeal;
                 if (meal == null) return;
-                AnalysisQueueService.instance.dismissTask(task.id);
+                queue.dismissTask(task.id);
                 onOpenMeal(meal);
               },
-              onDismiss: () => AnalysisQueueService.instance.dismissTask(task.id),
-              onConfirmAnalyze: () => AnalysisQueueService.instance.confirmAndAnalyze(task.id),
+              onDismiss: () => queue.dismissTask(task.id),
+              onConfirmAnalyze: () => queue.confirmAndAnalyze(task.id),
             );
           }).toList(),
         );

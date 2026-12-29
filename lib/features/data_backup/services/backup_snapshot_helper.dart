@@ -1,14 +1,14 @@
 import 'package:sqflite/sqflite.dart';
 import 'package:food_tracker/core/database/daos/database_schema.dart';
 import 'package:food_tracker/core/utils/text_normalizer.dart';
-import 'package:food_tracker/features/biometrics_weight/models/weight_log.dart';
-import 'package:food_tracker/features/fasting_tracker/models/fasting_log.dart';
-import 'package:food_tracker/features/food_entry/models/calibrated_dishware.dart';
-import 'package:food_tracker/features/food_entry/models/meal.dart';
-import 'package:food_tracker/features/food_entry/models/meal_image.dart';
-import 'package:food_tracker/features/food_entry/models/meal_template.dart';
-import 'package:food_tracker/features/pantry_inventory/models/pantry_item.dart';
-import 'package:food_tracker/features/settings_profile/models/user_profile.dart';
+import 'package:food_tracker/core/domain/weight_log.dart';
+import 'package:food_tracker/core/domain/fasting_log.dart';
+import 'package:food_tracker/core/domain/calibrated_dishware.dart';
+import 'package:food_tracker/core/domain/meal.dart';
+import 'package:food_tracker/core/domain/meal_image.dart';
+import 'package:food_tracker/core/domain/meal_template.dart';
+import 'package:food_tracker/core/domain/pantry_item.dart';
+import 'package:food_tracker/core/domain/user_profile.dart';
 import 'backup_correction_memory_helper.dart';
 
 /// Transactional snapshot helper for Backup schema v4 export and restore across

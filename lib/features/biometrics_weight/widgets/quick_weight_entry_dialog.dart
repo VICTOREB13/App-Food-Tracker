@@ -1,6 +1,9 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:food_tracker/core/database/database_service.dart';
+import 'package:food_tracker/core/di/service_registry.dart';
 import 'package:food_tracker/core/services/theme/app_typography.dart';
-import 'package:food_tracker/features/food_entry/food_entry.dart';
+import 'package:food_tracker/features/biometrics_weight/biometrics_weight.controller.dart';
+import 'package:food_tracker/features/settings_profile/settings_profile.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 import 'quick_weight_adjuster_row.dart';
@@ -79,7 +82,16 @@ class _QuickWeightEntryDialogState extends State<QuickWeightEntryDialog> {
     setState(() { _errorMessage = null; _isSaving = true; });
     try {
       final notes = _notesController.text.trim().isNotEmpty ? _notesController.text.trim() : null;
-      await MealController.instance.recordWeight(weight, notes: notes, date: _selectedDate);
+      final biometrics = resolveService<BiometricsWeightController>(() => BiometricsWeightController.instance);
+      await biometrics.recordWeight(weight, notes: notes, date: _selectedDate);
+      try {
+        final profile = await resolveService<DatabaseService>(() => DatabaseService.instance).getUserProfile();
+        if (profile != null) {
+          final settings = resolveService<SettingsProfileController>(() => SettingsProfileController.instance);
+          await settings.refreshDailyGoals(profile.dailyGoals);
+          settings.notifyProfileUpdated();
+        }
+      } catch (_) {}
       if (!mounted) return;
       Navigator.of(context).pop();
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(

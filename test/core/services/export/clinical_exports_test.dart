@@ -1,16 +1,16 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:food_tracker/core/interfaces/database_service_interface.dart';
+import 'package:food_tracker/core/ports/database_port.dart';
 import 'package:food_tracker/core/services/export/clinical_excel_export_service.dart';
 import 'package:food_tracker/core/services/export/clinical_pdf_export_service.dart';
 import 'package:food_tracker/core/services/export/clinical_share_service.dart';
-import 'package:food_tracker/features/food_entry/models/food_item.dart';
-import 'package:food_tracker/features/food_entry/models/meal.dart';
+import 'package:food_tracker/core/domain/food_item.dart';
+import 'package:food_tracker/core/domain/meal.dart';
 
-class _PdfFakeDatabaseService implements IDatabaseService {
+class _PdfFakeDatabasePort implements IDatabasePort {
   final List<Meal> meals;
-  _PdfFakeDatabaseService([this.meals = const []]);
+  _PdfFakeDatabasePort([this.meals = const []]);
 
   @override
   Future<List<Meal>> getMealsByRange(DateTime start, DateTime end) async => meals;
@@ -44,7 +44,7 @@ void main() {
           FoodItem(name: 'Arroz blanco', estimatedGrams: 180, calories: 230, protein: 4, carbs: 50, fat: 1),
         ],
       );
-      service = ClinicalPdfExportService(databaseService: _PdfFakeDatabaseService([meal1]));
+      service = ClinicalPdfExportService(databaseService: _PdfFakeDatabasePort([meal1]));
     });
 
     test('generateClinicalPdf produces non-empty valid PDF bytes with %PDF magic header', () async {

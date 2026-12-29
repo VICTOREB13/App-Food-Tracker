@@ -5,15 +5,16 @@ import 'package:intl/intl.dart';
 import 'package:path/path.dart' as p;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'package:food_tracker/core/interfaces/clinical_pdf_export_service_interface.dart';
-import 'package:food_tracker/core/interfaces/database_service_interface.dart';
+import 'package:food_tracker/core/adapters/sqflite_database_adapter.dart';
+import 'package:food_tracker/core/di/service_registry.dart';
+import 'package:food_tracker/core/ports/database_port.dart';
 import 'package:food_tracker/core/domain/meal.dart';
 import 'package:food_tracker/core/services/storage/accessible_storage_resolver.dart';
 import 'package:food_tracker/core/database/database_service.dart';
 
 /// Service generating professional PDF clinical reports with nutritional breakdowns.
-class ClinicalPdfExportService implements IClinicalPdfExportService {
-  final IDatabaseService _db;
+class ClinicalPdfExportService {
+  final IDatabasePort _db;
 
   static ClinicalPdfExportService? _mockInstance;
   static final ClinicalPdfExportService _defaultInstance = ClinicalPdfExportService();
@@ -23,8 +24,11 @@ class ClinicalPdfExportService implements IClinicalPdfExportService {
   @visibleForTesting
   static void setMockInstance(ClinicalPdfExportService? mock) => _mockInstance = mock;
 
-  ClinicalPdfExportService({IDatabaseService? databaseService})
-      : _db = databaseService ?? DatabaseService.instance;
+  ClinicalPdfExportService({IDatabasePort? databaseService})
+      : _db = databaseService ??
+            resolveService<IDatabasePort>(
+              () => SqfliteDatabaseAdapter(databaseService: DatabaseService.instance),
+            );
 
   static final RegExp _multiSpacePattern = RegExp(r' {2,}');
 
@@ -59,7 +63,6 @@ class ClinicalPdfExportService implements IClinicalPdfExportService {
     return buffer.toString().replaceAll(_multiSpacePattern, ' ').trim();
   }
 
-  @override
   Future<Uint8List> generateClinicalPdf({required List<Meal> meals}) {
     final mealMaps = meals.map((m) => m.toSqliteMap()).toList(growable: false);
     final generatedAt = DateTime.now().toIso8601String();
@@ -255,7 +258,6 @@ class ClinicalPdfExportService implements IClinicalPdfExportService {
     );
   }
 
-  @override
   Future<File> exportClinicalPdfFile({
     required DateTime startDate,
     required DateTime endDate,
@@ -264,7 +266,7 @@ class ClinicalPdfExportService implements IClinicalPdfExportService {
     final start = DateTime(startDate.year, startDate.month, startDate.day, 0, 0, 0);
     final end = DateTime(endDate.year, endDate.month, endDate.day, 23, 59, 59);
     final db = _db;
-    final meals = db is DatabaseService
+    final meals = db is SqfliteDatabaseAdapter
         ? await db.getMealsForExport(start, end, includeImages: false)
         : await db.getMealsByRange(start, end);
     final pdfBytes = await generateClinicalPdf(meals: meals);

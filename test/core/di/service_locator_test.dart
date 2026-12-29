@@ -5,7 +5,6 @@ import 'package:food_tracker/app/di/service_locator.dart';
 import 'package:food_tracker/core/interfaces/daos_interfaces.dart';
 import 'package:food_tracker/core/interfaces/database_service_interface.dart';
 import 'package:food_tracker/core/interfaces/image_processing_service_interface.dart';
-import 'package:food_tracker/features/food_entry/services/analysis_queue_service.dart';
 import 'package:food_tracker/features/data_backup/services/backup_service.dart';
 import 'package:food_tracker/core/database/daos/dishware_dao.dart';
 import 'package:food_tracker/core/database/daos/fasting_dao.dart';
@@ -44,7 +43,7 @@ void main() {
       expect(getIt.isRegistered<IImageProcessingService>(), isTrue);
       expect(getIt.isRegistered<ImageProcessingService>(), isTrue);
       expect(getIt.isRegistered<MealController>(), isTrue);
-      expect(getIt.isRegistered<SettingsController>(), isTrue);
+      expect(getIt.isRegistered<SettingsProfileController>(), isTrue);
       expect(getIt.isRegistered<SecureStorageService>(), isTrue);
       expect(getIt.isRegistered<ThemeManager>(), isTrue);
       expect(getIt.isRegistered<AnalysisQueueService>(), isTrue);
@@ -64,8 +63,8 @@ void main() {
       final mealCtrl = getIt<MealController>();
       expect(mealCtrl, equals(MealController.instance));
 
-      final settingsCtrl = getIt<SettingsController>();
-      expect(settingsCtrl, equals(SettingsController.instance));
+      final settingsCtrl = getIt<SettingsProfileController>();
+      expect(settingsCtrl, equals(SettingsProfileController.instance));
 
       final vision = getIt<GeminiVisionService>(param1: 'dummy-key', param2: 'dummy-model');
       expect(vision.apiKey, equals('dummy-key'));

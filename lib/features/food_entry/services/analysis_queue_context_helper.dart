@@ -6,7 +6,7 @@ import 'package:food_tracker/core/interfaces/decision_gate_service_interface.dar
 import 'package:food_tracker/features/food_entry/models/food_item.dart';
 import 'package:food_tracker/features/food_entry/services/correction_memory_service.dart';
 import 'package:food_tracker/features/food_entry/services/image_processing_service.dart';
-import 'package:food_tracker/features/settings_profile/settings_profile.controller.dart';
+import 'package:food_tracker/features/settings_profile/settings_profile.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 
 /// Helpers for queue localization, correction-memory prompt enrichment, and adaptive resizing.

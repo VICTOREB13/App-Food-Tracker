@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:food_tracker/core/di/service_registry.dart';
 import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/core/interfaces/nutritional_recommendation_service_interface.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
@@ -85,7 +86,8 @@ class _RecommendationDiagnosticCardState extends State<RecommendationDiagnosticC
   Future<void> _loadReport() async {
     setState(() => _isLoading = true);
     try {
-      final s = widget.service ?? NutritionalRecommendationService.instance;
+      final s = widget.service ??
+          resolveService<INutritionalRecommendationService>(() => NutritionalRecommendationService.instance);
       final rep = await s.analyzeHistory(days: _selectedDays);
       if (mounted) {
         setState(() {

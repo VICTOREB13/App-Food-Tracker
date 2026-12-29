@@ -1,10 +1,10 @@
+import 'package:food_tracker/core/di/service_registry.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:food_tracker/core/services/theme/app_typography.dart';
-import '../biometrics_weight/biometrics_weight.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/features/settings_profile/models/user_profile.dart';
 import 'package:food_tracker/core/database/database_service.dart';
-import 'package:food_tracker/features/biometrics_weight/services/metabolic_calculator.dart';
+import 'package:food_tracker/features/biometrics_weight/biometrics_weight.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 import 'package:food_tracker/core/ui/components/ve_app_bar.dart';
 import 'package:food_tracker/features/settings_profile/widgets/profile/activity_goal_selector_card.dart';
@@ -48,19 +48,23 @@ class _UserProfileViewState extends State<UserProfileView> {
   @override
   void initState() {
     super.initState();
-    _controller = widget.controller ?? SettingsProfileController.instance;
+    _controller = widget.controller ??
+        resolveService<SettingsProfileController>(() => SettingsProfileController.instance);
     _loadProfile();
-    BiometricsWeightController.instance.addListener(_onMealControllerChanged);
+    resolveService<BiometricsWeightController>(() => BiometricsWeightController.instance)
+        .addListener(_onMealControllerChanged);
   }
 
   @override
   void dispose() {
-    BiometricsWeightController.instance.removeListener(_onMealControllerChanged);
+    resolveService<BiometricsWeightController>(() => BiometricsWeightController.instance)
+        .removeListener(_onMealControllerChanged);
     super.dispose();
   }
 
   void _onMealControllerChanged() {
-    final currentWeight = BiometricsWeightController.instance.currentWeight;
+    final currentWeight =
+        resolveService<BiometricsWeightController>(() => BiometricsWeightController.instance).currentWeight;
     if (currentWeight != null && currentWeight > 0 && currentWeight != _weight && mounted) {
       if (_isDirty) {
         setState(() {
@@ -75,7 +79,7 @@ class _UserProfileViewState extends State<UserProfileView> {
 
   Future<void> _loadProfile() async {
     try {
-      final saved = await DatabaseService.instance.getUserProfile();
+      final saved = await resolveService<DatabaseService>(() => DatabaseService.instance).getUserProfile();
       if (saved != null) {
         _name = saved.name ?? _name;
         _age = saved.age;

@@ -1,4 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:food_tracker/core/di/service_registry.dart';
+import 'package:food_tracker/core/interfaces/image_processing_service_interface.dart';
+import 'package:food_tracker/core/services/media/image_processing_service.dart';
 import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/features/food_entry/food_entry.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
@@ -33,7 +36,9 @@ class _PhotoPruningCardState extends State<PhotoPruningCard> {
 
     setState(() => _isPruning = true);
     try {
-      final prunedCount = await MealController.instance.pruneOldPhotos(_selectedRetentionDays);
+      final prunedCount = await resolveService<IImageProcessingService>(() => ImageProcessingService.instance)
+          .pruneOldMealPhotos(retentionDays: _selectedRetentionDays);
+      await resolveService<FoodEntryController>(() => FoodEntryController.instance).loadMeals();
       if (!mounted) return;
 
       if (prunedCount > 0) {

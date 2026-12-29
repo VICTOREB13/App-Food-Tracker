@@ -1,5 +1,6 @@
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:food_tracker/core/di/service_registry.dart';
 import 'package:food_tracker/core/services/platform/home_widget_service.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 import 'package:food_tracker/core/ui/components/ve_floating_bottom_dock.dart';
@@ -36,10 +37,10 @@ class _DashboardViewState extends State<DashboardView> {
   @override
   void initState() {
     super.initState();
-    _controller = widget.controller ?? DashboardController.instance;
+    _controller = widget.controller ?? resolveService<DashboardController>(() => DashboardController.instance);
     _controller.addListener(_onControllerChange);
     _controller.init();
-    HomeWidgetService.instance.init(
+    resolveService<HomeWidgetService>(() => HomeWidgetService.instance).init(
       onDeepLink: (uri) {
         if (!mounted) return;
         DashboardActionsHelper.handleWidgetDeepLink(

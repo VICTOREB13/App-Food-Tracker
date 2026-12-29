@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:food_tracker/core/di/service_registry.dart';
 import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:path/path.dart' as p;
 import 'package:food_tracker/l10n/app_localizations.dart';
@@ -38,15 +39,11 @@ class _ClinicalExportDialogState extends State<_ClinicalExportDialog> {
 
       final File file;
       if (_selectedFormat == 'PDF') {
-        file = await ClinicalPdfExportService.instance.exportClinicalPdfFile(
-          startDate: start,
-          endDate: now,
-        );
+        file = await resolveService<ClinicalPdfExportService>(() => ClinicalPdfExportService.instance)
+            .exportClinicalPdfFile(startDate: start, endDate: now);
       } else {
-        file = await ClinicalExcelExportService.instance.exportClinicalCsvFile(
-          startDate: start,
-          endDate: now,
-        );
+        file = await resolveService<ClinicalExcelExportService>(() => ClinicalExcelExportService.instance)
+            .exportClinicalCsvFile(startDate: start, endDate: now);
       }
 
       if (mounted) {
@@ -186,7 +183,8 @@ class _ClinicalExportDialogState extends State<_ClinicalExportDialog> {
                             child: OutlinedButton.icon(
                               onPressed: () {
                                 HapticFeedback.selectionClick();
-                                ClinicalShareService.instance.shareFile(_exportedFile!);
+                                resolveService<ClinicalShareService>(() => ClinicalShareService.instance)
+                                    .shareFile(_exportedFile!);
                               },
                               icon: const Icon(Icons.share_outlined, size: 16),
                               label: FittedBox(fit: BoxFit.scaleDown, child: Text(l10n.shareReportAction, maxLines: 1, style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w600))),
@@ -203,7 +201,8 @@ class _ClinicalExportDialogState extends State<_ClinicalExportDialog> {
                             child: ElevatedButton.icon(
                               onPressed: () {
                                 HapticFeedback.selectionClick();
-                                ClinicalShareService.instance.openFile(_exportedFile!);
+                                resolveService<ClinicalShareService>(() => ClinicalShareService.instance)
+                                    .openFile(_exportedFile!);
                               },
                               icon: const Icon(Icons.open_in_new_rounded, size: 16),
                               label: FittedBox(fit: BoxFit.scaleDown, child: Text(l10n.openReportAction, maxLines: 1, style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w600))),

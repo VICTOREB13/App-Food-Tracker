@@ -3,11 +3,13 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
-import 'package:food_tracker/features/food_entry/food_entry.dart';
-import 'package:food_tracker/features/dashboard/dashboard.controller.dart';
+import 'package:food_tracker/core/di/service_registry.dart';
+import 'package:food_tracker/core/domain/food_item.dart';
+import 'package:food_tracker/core/domain/meal.dart';
+import 'package:food_tracker/core/domain/meal_analysis_result.dart';
+import 'package:food_tracker/features/food_entry/food_entry.controller.dart';
 import 'package:food_tracker/core/database/daos/database_schema.dart';
 import 'package:food_tracker/core/database/database_service.dart';
-import 'package:food_tracker/core/di/service_registry.dart';
 import 'package:food_tracker/core/interfaces/vision_model_provider_interface.dart';
 import 'package:food_tracker/core/models/ai_inference_provider.dart';
 import 'package:food_tracker/core/models/analysis_task.dart';
@@ -28,6 +30,9 @@ class AnalysisQueueService extends ChangeNotifier {
   AnalysisQueueService._();
 
   static const int maxAutoResumeBatch = 2;
+
+  /// Optional hook fired after an analysis commits or fails so outer slices (e.g. dashboard) can refresh.
+  FutureOr<void> Function()? onMealCommitted;
 
   @visibleForTesting DecisionGateService? decisionGateOverride;
   @visibleForTesting IVisionModelProvider Function({required String apiKey, required String modelName, String? masterPrompt})? visionFactoryOverride;
@@ -138,7 +143,7 @@ class AnalysisQueueService extends ChangeNotifier {
 
   Future<void> _refreshControllers() async {
     try {
-      await resolveService<DashboardController>(() => DashboardController.instance).loadDashboardData();
+      await onMealCommitted?.call();
       await resolveService<FoodEntryController>(() => FoodEntryController.instance).loadMeals();
     } catch (_) {}
   }

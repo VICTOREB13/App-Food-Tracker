@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:food_tracker/core/di/service_registry.dart';
 import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/features/pantry_inventory/models/pantry_item.dart';
@@ -83,7 +84,7 @@ class _PantryItemEditorDialogState extends State<PantryItemEditorDialog> {
       stockQuantity: existing?.stockQuantity,
     );
 
-    final dao = DatabaseService.instance.pantryDao;
+    final dao = resolveService<DatabaseService>(() => DatabaseService.instance).pantryDao;
     if (widget.initialItem == null) {
       await dao.insertPantryItem(newItem);
     } else {

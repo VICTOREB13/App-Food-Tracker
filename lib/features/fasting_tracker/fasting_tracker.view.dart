@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:food_tracker/core/di/service_registry.dart';
 import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 import 'package:food_tracker/core/ui/components/ve_card.dart';
@@ -28,7 +29,8 @@ class _FastingTrackerViewState extends State<FastingTrackerView> {
   @override
   void initState() {
     super.initState();
-    _controller = widget.controller ?? FastingTrackerController.instance;
+    _controller = widget.controller ??
+        resolveService<FastingTrackerController>(() => FastingTrackerController.instance);
     _controller.loadActiveFast();
   }
 

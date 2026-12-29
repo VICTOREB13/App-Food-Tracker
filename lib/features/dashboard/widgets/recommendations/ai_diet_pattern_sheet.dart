@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:food_tracker/core/di/service_registry.dart';
 import 'package:food_tracker/core/interfaces/diet_advisor_service_interface.dart';
 import 'package:food_tracker/core/models/diet_pattern_insight.dart';
 import 'package:food_tracker/core/services/ai/diet_advisor_service.dart';
@@ -49,7 +50,8 @@ class _AiDietPatternSheetState extends State<AiDietPatternSheet> {
       setState(() => _isRefreshing = true);
     }
     try {
-      final s = widget.service ?? DietAdvisorService.instance;
+      final s = widget.service ??
+          resolveService<IDietAdvisorService>(() => DietAdvisorService.instance);
       final DietPatternInsight res;
       if (!useLlm && s is DietAdvisorService) {
         res = await s.getLocalDietPatternInsights(days: _selectedDays);

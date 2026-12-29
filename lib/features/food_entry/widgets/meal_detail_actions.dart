@@ -1,16 +1,17 @@
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
+import 'package:food_tracker/core/di/service_registry.dart';
+import 'package:food_tracker/core/interfaces/image_processing_service_interface.dart';
+import 'package:food_tracker/core/services/media/image_processing_service.dart';
 import 'package:food_tracker/core/database/database_service.dart';
 import 'package:food_tracker/core/interfaces/vision_model_provider_interface.dart';
-import 'package:food_tracker/core/models/ai_inference_provider.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
 import 'package:food_tracker/core/ui/components/confirmation_dialog.dart';
 import 'package:food_tracker/features/food_entry/food_entry.dart';
-import 'package:food_tracker/features/food_entry/services/analysis_provider_helper.dart';
 import 'package:food_tracker/features/food_entry/widgets/meal_detail_image_helper.dart';
-import 'package:food_tracker/features/settings_profile/settings_profile.controller.dart';
+import 'package:food_tracker/features/settings_profile/settings_profile.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 
 Future<bool> confirmAndDeleteMeal(BuildContext context, Meal meal) async {
@@ -24,7 +25,11 @@ Future<bool> confirmAndDeleteMeal(BuildContext context, Meal meal) async {
   );
   if (confirmed != true) return false;
   try {
-    await MealController.instance.deleteMeal(meal);
+    final imageService = resolveService<IImageProcessingService>(() => ImageProcessingService.instance);
+    for (final path in meal.allImagePaths) {
+      await imageService.deleteMealImage(path);
+    }
+    await resolveService<FoodEntryController>(() => FoodEntryController.instance).deleteMeal(meal);
     return true;
   } catch (e) {
     if (context.mounted) {
@@ -96,7 +101,7 @@ Future<bool> saveMealEntry({
     final updated = items.isNotEmpty
         ? baseMeal.recalculateFromItems(items)
         : baseMeal.copyWith(aiBreakdownJson: null);
-    await MealController.instance.upsertMeal(updated);
+    await resolveService<FoodEntryController>(() => FoodEntryController.instance).upsertMeal(updated);
     await MealDetailImageHelper.deleteReplacedImages(
       initialMeal: initialMeal,
       activePaths: updated.allImagePaths.toSet(),
@@ -136,7 +141,7 @@ Future<MealAnalysisResult?> reanalyzeMealWithAi({
   if (imagePath == null) return null;
   final l10n = AppLocalizations.of(context);
   final effectiveLanguage = language ??
-      SettingsProfileController.instance.currentLocale?.languageCode ??
+      resolveService<SettingsProfileController>(() => SettingsProfileController.instance).currentLocale?.languageCode ??
       Localizations.maybeLocaleOf(context)?.languageCode ??
       'es';
   final file = File(imagePath);
@@ -149,7 +154,7 @@ Future<MealAnalysisResult?> reanalyzeMealWithAi({
     return null;
   }
 
-  final storage = SecureStorageService.instance;
+  final storage = resolveService<SecureStorageService>(() => SecureStorageService.instance);
   final activeProvider = await storage.getAiInferenceProvider();
   final apiKey = await storage.getApiKeyForProvider(activeProvider);
   if (apiKey == null || apiKey.trim().isEmpty) {
@@ -177,14 +182,15 @@ Future<MealAnalysisResult?> reanalyzeMealWithAi({
     String? shape = dishShape;
     String? pantryCtx = pantryContext;
     try {
+      final db = resolveService<DatabaseService>(() => DatabaseService.instance);
       if (diameter == null || depth == null || shape == null) {
-        final defDish = await DatabaseService.instance.dishwareDao.getDefaultDishware();
+        final defDish = await db.dishwareDao.getDefaultDishware();
         diameter ??= defDish?.diameterCm;
         depth ??= defDish?.depthCm;
         shape ??= defDish?.shape;
       }
       final pantryHint = '$currentDishName $currentNotes'.trim();
-      pantryCtx ??= await DatabaseService.instance.getRelevantPantryPromptContext(
+      pantryCtx ??= await db.getRelevantPantryPromptContext(
         contextHint: pantryHint.isEmpty ? null : pantryHint,
       );
     } catch (_) {}

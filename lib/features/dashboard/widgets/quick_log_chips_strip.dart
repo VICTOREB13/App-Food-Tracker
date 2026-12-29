@@ -1,8 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
-import 'package:food_tracker/features/food_entry/models/meal_template.dart';
-import 'package:food_tracker/features/food_entry/services/quick_log_suggestions_service.dart';
+import 'package:food_tracker/features/food_entry/food_entry.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 
 /// Compact horizontal chip strip displaying saved meal templates and frequent meals.

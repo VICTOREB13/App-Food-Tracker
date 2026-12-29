@@ -1,9 +1,8 @@
 import 'package:food_tracker/core/di/service_registry.dart';
 import 'package:food_tracker/core/interfaces/vision_model_provider_interface.dart';
-import 'package:food_tracker/core/models/ai_inference_provider.dart';
 import 'package:food_tracker/core/services/ai/ai_vision_provider_factory.dart';
 import 'package:food_tracker/core/services/storage/secure_storage_service.dart';
-import 'package:food_tracker/features/settings_profile/settings_profile.controller.dart';
+import 'package:food_tracker/features/settings_profile/settings_profile.dart';
 
 /// Resolved active provider credentials and inference preferences for a queued task.
 class ResolvedAnalysisConfig {

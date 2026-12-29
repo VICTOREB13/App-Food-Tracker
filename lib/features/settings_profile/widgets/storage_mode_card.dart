@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:food_tracker/core/di/service_registry.dart';
 import 'package:food_tracker/core/services/theme/app_typography.dart';
 import 'package:food_tracker/features/settings_profile/settings_profile.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
@@ -13,7 +14,7 @@ class StorageModeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final controller = SettingsController.instance;
+    final controller = resolveService<SettingsProfileController>(() => SettingsProfileController.instance);
     final l10n = AppLocalizations.of(context);
 
     return ListenableBuilder(
