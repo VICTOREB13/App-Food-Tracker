@@ -12,6 +12,7 @@ import 'package:food_tracker/features/settings_profile/widgets/app_update_card.d
 import 'package:food_tracker/features/settings_profile/widgets/backup_card.dart';
 import 'package:food_tracker/features/settings_profile/widgets/daily_goals_card.dart';
 import 'package:food_tracker/features/settings_profile/widgets/database_maintenance_card.dart';
+import 'package:food_tracker/features/settings_profile/widgets/diagnostics_telemetry_card.dart';
 import 'package:food_tracker/features/settings_profile/widgets/gemini_model_selector_card.dart';
 import 'package:food_tracker/features/settings_profile/widgets/language_selector_card.dart';
 import 'package:food_tracker/features/settings_profile/widgets/photo_pruning_card.dart';
@@ -248,6 +249,7 @@ class _SettingsProfileViewState extends State<SettingsProfileView> {
                   _showSnack(l10n.portionMemoryClearedMessage);
                 },
               ),
+              const DiagnosticsTelemetryCard(embedded: true),
               const AppUpdateCard(embedded: true),
             ],
           ),

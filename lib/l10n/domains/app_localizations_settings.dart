@@ -218,5 +218,18 @@ abstract class AppLocalizationsSettings extends AppLocalizationsProfile {
   String get dbWalLabel;
   String get dbHealthOkLabel;
   String get dbHealthWarningLabel;
+
+  String get diagnosticsTelemetryHeader;
+  String get diagnosticsHitRateLabel;
+  String get diagnosticsAvgLatencyLabel;
+  String get diagnosticsEventsLabel;
+  String get diagnosticsCacheLabel;
+  String get diagnosticsOfflineLabel;
+  String get diagnosticsApiLabel;
+  String get diagnosticsErrorsLabel;
+  String get diagnosticsCopyLogAction;
+  String get diagnosticsClearAction;
+  String get diagnosticsLogCopiedMessage;
+  String get diagnosticsLogClearedMessage;
 }
 

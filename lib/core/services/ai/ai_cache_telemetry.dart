@@ -1,5 +1,6 @@
 import 'dart:collection';
 import 'package:flutter/foundation.dart';
+import 'package:food_tracker/core/services/platform/local_telemetry_service.dart';
 
 /// Immutable token and cache usage snapshot for a single AI inference call.
 @immutable
@@ -67,9 +68,22 @@ class AiCacheTelemetry {
 
   void recordRemoteUsage(AiUsageMetrics metrics) {
     _enqueue(metrics);
+    if (identical(this, instance)) {
+      LocalTelemetryService.instance.record(
+        kind: LocalTelemetryService.kindForOperation(metrics.operation),
+        source: metrics.localCacheHit ? 'cache_hit_l1' : 'remote_api',
+        model: metrics.model,
+        cachedTokens: metrics.cachedContentTokenCount,
+        outputTokens: metrics.candidatesTokenCount,
+      );
+    }
   }
 
-  void recordLocalCacheHit({required String model, required String operation}) {
+  void recordLocalCacheHit({
+    required String model,
+    required String operation,
+    bool emitLocalTelemetry = true,
+  }) {
     _localCacheHits++;
     _enqueue(
       AiUsageMetrics(
@@ -79,6 +93,13 @@ class AiCacheTelemetry {
         timestamp: DateTime.now(),
       ),
     );
+    if (emitLocalTelemetry && identical(this, instance)) {
+      LocalTelemetryService.instance.record(
+        kind: LocalTelemetryService.kindForOperation(operation),
+        source: 'cache_hit_l1',
+        model: model,
+      );
+    }
   }
 
   void recordLocalCacheMiss() {
