@@ -50,13 +50,13 @@ class MacroIndicatorChip extends StatelessWidget {
             style: AppTypography.body(
               fontSize: isCompact ? 10 : 11,
               fontWeight: FontWeight.w600,
-              color: accentColor,
+              color: AppColors.textForAccent(context, accentColor),
             ),
           ),
           const SizedBox(width: 4),
           Text(
             value,
-            style: AppTypography.body(
+            style: AppTypography.numeric(
               fontSize: isCompact ? 11 : 12,
               fontWeight: FontWeight.w700,
               color: AppColors.textPrimary(context),
