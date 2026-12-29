@@ -218,5 +218,18 @@ abstract class AppLocalizationsEnSettings extends AppLocalizationsEnProfile {
   @override String get dbWalLabel => 'WAL';
   @override String get dbHealthOkLabel => 'Integrity OK';
   @override String get dbHealthWarningLabel => 'Check DB';
+
+  @override String get diagnosticsTelemetryHeader => 'DIAGNOSTICS & METRICS';
+  @override String get diagnosticsHitRateLabel => 'Cache hit';
+  @override String get diagnosticsAvgLatencyLabel => 'Avg latency';
+  @override String get diagnosticsEventsLabel => 'Events';
+  @override String get diagnosticsCacheLabel => 'L1/L2';
+  @override String get diagnosticsOfflineLabel => 'Offline';
+  @override String get diagnosticsApiLabel => 'API';
+  @override String get diagnosticsErrorsLabel => 'Errors';
+  @override String get diagnosticsCopyLogAction => 'Copy log';
+  @override String get diagnosticsClearAction => 'Clear';
+  @override String get diagnosticsLogCopiedMessage => 'Log copied.';
+  @override String get diagnosticsLogClearedMessage => 'Metrics cleared.';
 }
 

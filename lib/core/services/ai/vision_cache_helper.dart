@@ -3,6 +3,7 @@ import 'package:food_tracker/core/services/ai/ai_cache_telemetry.dart';
 import 'package:food_tracker/core/services/ai/ai_persistent_cache.dart';
 import 'package:food_tracker/core/services/ai/ai_response_cache.dart';
 import 'package:food_tracker/core/services/ai/sha256_util.dart';
+import 'package:food_tracker/core/services/platform/local_telemetry_service.dart';
 import 'package:food_tracker/features/food_entry/models/food_item.dart';
 import 'package:food_tracker/features/food_entry/models/meal_analysis_result.dart';
 
@@ -79,9 +80,24 @@ class VisionCacheHelper {
     required String model,
     required String operation,
   }) async {
+    final sw = Stopwatch()..start();
+    final recordLocal = identical(telemetry, AiCacheTelemetry.instance);
+    final kind = LocalTelemetryService.kindForOperation(operation);
     final memHit = l1.get<MealAnalysisResult>(cacheKey);
     if (memHit != null) {
-      telemetry.recordLocalCacheHit(model: model, operation: operation);
+      telemetry.recordLocalCacheHit(
+        model: model,
+        operation: operation,
+        emitLocalTelemetry: false,
+      );
+      if (recordLocal) {
+        LocalTelemetryService.instance.record(
+          kind: kind,
+          source: 'cache_hit_l1',
+          latencyMs: sw.elapsedMilliseconds,
+          model: model,
+        );
+      }
       return memHit;
     }
     final raw = await l2.getString(cacheKey);
@@ -90,10 +106,31 @@ class VisionCacheHelper {
         final parsed = MealAnalysisResult.fromJsonString(raw);
         if (parsed.items.isNotEmpty || parsed.totalCalories > 0) {
           l1.put<MealAnalysisResult>(cacheKey, parsed);
-          telemetry.recordLocalCacheHit(model: model, operation: operation);
+          telemetry.recordLocalCacheHit(
+            model: model,
+            operation: operation,
+            emitLocalTelemetry: false,
+          );
+          if (recordLocal) {
+            LocalTelemetryService.instance.record(
+              kind: kind,
+              source: 'cache_hit_l2',
+              latencyMs: sw.elapsedMilliseconds,
+              model: model,
+            );
+          }
           return parsed;
         }
       } catch (e) {
+        if (recordLocal) {
+          LocalTelemetryService.instance.record(
+            kind: kind,
+            source: 'error',
+            latencyMs: sw.elapsedMilliseconds,
+            model: model,
+            fallbackReason: 'cache_decode_error',
+          );
+        }
         debugPrint('VisionCacheHelper: failed to decode cached $operation ($e)');
       }
     }

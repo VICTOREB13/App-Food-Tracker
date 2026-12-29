@@ -218,5 +218,18 @@ abstract class AppLocalizationsEsSettings extends AppLocalizationsEsProfile {
   @override String get dbWalLabel => 'WAL';
   @override String get dbHealthOkLabel => 'Integridad OK';
   @override String get dbHealthWarningLabel => 'Revisar BD';
+
+  @override String get diagnosticsTelemetryHeader => 'DIAGNÓSTICO Y MÉTRICAS';
+  @override String get diagnosticsHitRateLabel => 'Aciertos caché';
+  @override String get diagnosticsAvgLatencyLabel => 'Latencia media';
+  @override String get diagnosticsEventsLabel => 'Eventos';
+  @override String get diagnosticsCacheLabel => 'L1/L2';
+  @override String get diagnosticsOfflineLabel => 'Offline';
+  @override String get diagnosticsApiLabel => 'API';
+  @override String get diagnosticsErrorsLabel => 'Errores';
+  @override String get diagnosticsCopyLogAction => 'Copiar log';
+  @override String get diagnosticsClearAction => 'Limpiar';
+  @override String get diagnosticsLogCopiedMessage => 'Log copiado.';
+  @override String get diagnosticsLogClearedMessage => 'Métricas borradas.';
 }
 
