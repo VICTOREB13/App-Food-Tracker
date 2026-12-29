@@ -233,6 +233,7 @@ class OpenAiCompatibleVisionService implements IVisionModelProvider {
   }
 
   /// Direct text meal analysis using Chat Completions without fake audio payloads.
+  @override
   Future<MealAnalysisResult> analyzeMealText({
     required String textPrompt, String? overrideModel, String? pantryContext,
     String? thinkingLevel, int? maxOutputTokens, String language = 'es',

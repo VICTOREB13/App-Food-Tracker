@@ -51,6 +51,16 @@ abstract interface class IAiVisionPort {
     String language = 'es',
   });
 
+  /// Analyzes a plain-text meal description without multimodal audio payloads.
+  Future<MealAnalysisResult> analyzeMealText({
+    required String textPrompt,
+    String? overrideModel,
+    String? pantryContext,
+    String? thinkingLevel,
+    int? maxOutputTokens,
+    String language = 'es',
+  });
+
   /// Analyzes multiple video frames for 3D multi-angle volumetric meal estimation.
   Future<MealAnalysisResult> analyzeVideoFramesMeal({
     required List<Uint8List> frameBytesList,

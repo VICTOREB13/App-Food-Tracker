@@ -9,6 +9,7 @@ enum AiErrorKind {
   maxTokens,
   safetyBlocked,
   emptyResponse,
+  unsupportedAudio,
   auth,
   timeout,
   network,
@@ -48,6 +49,8 @@ class AiErrorMapper {
         (s.startsWith('your ') && s.contains('api key is invalid')) ||
         s.startsWith('analysis timed out') ||
         s.startsWith('internet connection was lost') ||
+        s.contains('no admite entrada de audio') ||
+        s.contains('does not support audio input') ||
         s.startsWith('an error occurred while analyzing');
   }
 
@@ -94,6 +97,18 @@ class AiErrorMapper {
       s.contains('no logr') ||
       s.contains('could not identify food');
 
+  static bool _matchesUnsupportedAudio(String s) =>
+      s.contains('input_audio') ||
+      s.contains('unsupported_media_type') ||
+      s.contains('does not support audio') ||
+      s.contains('no admite entrada de audio') ||
+      (s.contains('audio') &&
+          (s.contains('not support') ||
+              s.contains('unsupported') ||
+              s.contains('modalit') ||
+              s.contains('no soport') ||
+              s.contains('no admite')));
+
   static bool _matchesAuth(String s) =>
       s.contains('api key') ||
       s.contains('permission_denied') ||
@@ -138,11 +153,15 @@ class AiErrorMapper {
       return AiErrorKind.network;
     }
 
+    if (error is UnsupportedError) return AiErrorKind.unsupportedAudio;
     if (error is GeminiApiException) {
       final status = error.statusCode;
       final msg = error.message.toLowerCase();
       if (status == 402 || _matchesQuotaExhausted(msg)) {
         return AiErrorKind.quotaExhausted;
+      }
+      if (status == 415 || _matchesUnsupportedAudio(msg)) {
+        return AiErrorKind.unsupportedAudio;
       }
       if (_matchesMaxTokens(msg)) return AiErrorKind.maxTokens;
       if (_matchesSafety(msg)) return AiErrorKind.safetyBlocked;
@@ -161,6 +180,7 @@ class AiErrorMapper {
     final s = _stripExceptionPrefix(error.toString()).toLowerCase();
     if (_matchesTimeout(s)) return AiErrorKind.timeout;
     if (_matchesNetwork(s)) return AiErrorKind.network;
+    if (_matchesUnsupportedAudio(s)) return AiErrorKind.unsupportedAudio;
     if (_matchesQuotaExhausted(s)) return AiErrorKind.quotaExhausted;
     if (_matchesMaxTokens(s)) return AiErrorKind.maxTokens;
     if (_matchesSafety(s)) return AiErrorKind.safetyBlocked;
@@ -223,6 +243,10 @@ class AiErrorMapper {
         return isEn
             ? 'The AI could not identify food in the photo. Try a closer shot or better lighting.'
             : 'La IA no logró identificar alimentos en la foto. Intenta con una toma más cercana o mejor iluminación.';
+      case AiErrorKind.unsupportedAudio:
+        return isEn
+            ? '$providerName does not support audio input with the active model. Use text or keyboard dictation.'
+            : '$providerName no admite entrada de audio con el modelo activo. Escribe o usa el dictado del teclado.';
       case AiErrorKind.auth:
         return isEn
             ? 'Your $providerName API key is invalid or lacks permissions. Verify it in Settings.'

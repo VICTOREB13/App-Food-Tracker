@@ -50,6 +50,15 @@ abstract class IVisionModelProvider {
     String language = 'es',
   });
 
+  Future<MealAnalysisResult> analyzeMealText({
+    required String textPrompt,
+    String? overrideModel,
+    String? pantryContext,
+    String? thinkingLevel,
+    int? maxOutputTokens,
+    String language = 'es',
+  });
+
   Future<MealAnalysisResult> analyzeVideoFramesMeal({
     required List<Uint8List> frameBytesList,
     String? userNotes,

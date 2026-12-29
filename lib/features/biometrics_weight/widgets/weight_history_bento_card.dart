@@ -102,7 +102,8 @@ class _WeightHistoryBentoCardState extends State<WeightHistoryBentoCard> {
               ),
               itemBuilder: (context, index) {
                 final log = displayLogs[index];
-                final dateStr = DateFormat('EEE, d MMM yyyy', 'es').format(log.date);
+                final localeCode = Localizations.localeOf(context).languageCode;
+                final dateStr = DateFormat('EEE, d MMM yyyy', localeCode).format(log.date);
                 final hasNotes = log.notes != null && log.notes!.trim().isNotEmpty;
 
                 return Column(

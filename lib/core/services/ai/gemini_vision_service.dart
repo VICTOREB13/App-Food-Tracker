@@ -219,6 +219,7 @@ class GeminiVisionService implements IVisionModelProvider {
   }
 
   /// Direct text inference without multimodal fake audio payloads.
+  @override
   Future<MealAnalysisResult> analyzeMealText({
     required String textPrompt, String? overrideModel, String? pantryContext,
     String? thinkingLevel, int? maxOutputTokens, String language = 'es',

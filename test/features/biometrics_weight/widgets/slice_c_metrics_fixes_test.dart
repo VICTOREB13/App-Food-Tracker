@@ -208,5 +208,36 @@ void main() {
       );
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets('CalorieComplianceBentoCard renders passed custom DailyGoals target', (tester) async {
+      setViewport320(tester);
+      const customGoals = DailyGoals(calories: 1573, protein: 130, carbs: 165, fat: 44);
+      final today = DateTime.now();
+      final meals = [
+        Meal(
+          name: 'Lunch',
+          calories: 1573,
+          protein: 120,
+          carbs: 160,
+          fat: 45,
+          date: today,
+        ),
+      ];
+
+      await tester.pumpWidget(
+        _wrap320(
+          CalorieComplianceBentoCard(
+            meals: meals,
+            days: 30,
+            goals: customGoals,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('1573 kcal'), findsOneWidget);
+      expect(find.textContaining('2000 kcal'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
   });
 }
