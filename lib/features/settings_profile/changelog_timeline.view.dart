@@ -105,12 +105,12 @@ class _ChangelogTimelineViewState extends State<ChangelogTimelineView> {
       _stableOnly ? _releases.where((r) => !r.isPrerelease).toList(growable: false) : _releases;
 
   Widget _buildError(BuildContext context, AppLocalizations l10n) => Center(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.cloud_off_rounded, size: 40, color: AppColors.primary),
+              Icon(Icons.cloud_off_rounded, size: 40, color: AppColors.textForAccent(context, AppColors.primary)),
               const SizedBox(height: 12),
               Text(
                 l10n.changelogLoadError,
@@ -121,8 +121,9 @@ class _ChangelogTimelineViewState extends State<ChangelogTimelineView> {
               ElevatedButton.icon(
                 key: const Key('changelog_retry_button'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
+                  backgroundColor: AppColors.primaryFill,
                   foregroundColor: Colors.white,
+                  minimumSize: const Size(48, 48),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 ),
                 onPressed: () => _loadReleases(forceRefresh: true),

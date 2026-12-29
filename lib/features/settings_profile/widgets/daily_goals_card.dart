@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:food_tracker/core/services/theme/app_typography.dart';
+import 'package:food_tracker/core/utils/number_parser.dart';
 import 'package:food_tracker/l10n/app_localizations.dart';
 import 'package:food_tracker/core/models/daily_goals.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
@@ -65,10 +66,10 @@ class _DailyGoalsCardState extends State<DailyGoalsCard> {
   }
 
   void _onSave() {
-    final cal = double.tryParse(_caloriesController.text.trim()) ?? 2000.0;
-    final prot = double.tryParse(_proteinController.text.trim()) ?? 140.0;
-    final carbs = double.tryParse(_carbsController.text.trim()) ?? 220.0;
-    final fat = double.tryParse(_fatController.text.trim()) ?? 65.0;
+    final cal = parseLocalizedDouble(_caloriesController.text) ?? 2000.0;
+    final prot = parseLocalizedDouble(_proteinController.text) ?? 140.0;
+    final carbs = parseLocalizedDouble(_carbsController.text) ?? 220.0;
+    final fat = parseLocalizedDouble(_fatController.text) ?? 65.0;
 
     final updated = DailyGoals(
       calories: cal,
@@ -82,88 +83,94 @@ class _DailyGoalsCardState extends State<DailyGoalsCard> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final numStyle = AppTypography.numeric(fontSize: 14, color: AppColors.textPrimary(context));
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-          Row(
-            children: [
-              const Icon(Icons.track_changes_outlined, size: 20, color: AppColors.protein),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  l10n.dailyGoalsHeader,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.body(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.0,
-                    color: AppColors.textSecondary(context),
-                  ),
+        Row(
+          children: [
+            Icon(Icons.track_changes_outlined, size: 20, color: AppColors.textForAccent(context, AppColors.protein)),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                l10n.dailyGoalsHeader,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.body(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1.0,
+                  color: AppColors.textSecondary(context),
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _caloriesController,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: InputDecoration(labelText: l10n.caloriesKcalLabel),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: TextField(
-                  controller: _proteinController,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: InputDecoration(labelText: l10n.proteinGramsLabel),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _carbsController,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: InputDecoration(labelText: l10n.carbsGramsLabel),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: TextField(
-                  controller: _fatController,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: InputDecoration(labelText: l10n.fatGramsLabel),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Align(
-            alignment: Alignment.centerRight,
-            child: ElevatedButton.icon(
-              onPressed: _onSave,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.surfaceSubtle(context),
-                foregroundColor: AppColors.textPrimary(context),
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  side: BorderSide(color: AppColors.border(context)),
-                ),
-              ),
-              icon: const Icon(Icons.save_outlined, size: 16),
-              label: Text(l10n.updateGoalsAction, style: AppTypography.body(fontWeight: FontWeight.w700)),
             ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _caloriesController,
+                style: numStyle,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: InputDecoration(labelText: l10n.calories, suffixText: 'kcal'),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: TextField(
+                controller: _proteinController,
+                style: numStyle,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: InputDecoration(labelText: l10n.protein, suffixText: 'g'),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _carbsController,
+                style: numStyle,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: InputDecoration(labelText: l10n.carbs, suffixText: 'g'),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: TextField(
+                controller: _fatController,
+                style: numStyle,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: InputDecoration(labelText: l10n.fat, suffixText: 'g'),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Align(
+          alignment: Alignment.centerRight,
+          child: ElevatedButton.icon(
+            onPressed: _onSave,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.surfaceSubtle(context),
+              foregroundColor: AppColors.textPrimary(context),
+              elevation: 0,
+              minimumSize: const Size(48, 48),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+                side: BorderSide(color: AppColors.border(context)),
+              ),
+            ),
+            icon: const Icon(Icons.save_outlined, size: 16),
+            label: Text(l10n.updateGoalsAction, style: AppTypography.body(fontWeight: FontWeight.w700)),
           ),
-        ],
-      );
+        ),
+      ],
+    );
     return widget.embedded ? Padding(padding: const EdgeInsets.all(16), child: content) : VeCard(child: content);
   }
 }

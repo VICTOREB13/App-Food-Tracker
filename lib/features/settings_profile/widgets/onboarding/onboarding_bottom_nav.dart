@@ -66,10 +66,11 @@ class OnboardingBottomNav extends StatelessWidget {
                       ? onFinish
                       : (isValid ? onNext : onInvalidTap)),
               style: ElevatedButton.styleFrom(
-                backgroundColor: isActive ? const Color(0xFFB91C1C) : inactiveBg,
+                backgroundColor: isActive ? AppColors.primaryFill : inactiveBg,
                 foregroundColor: isActive ? Colors.white : inactiveFg,
                 disabledBackgroundColor: inactiveBg,
                 disabledForegroundColor: inactiveFg,
+                minimumSize: const Size(48, 48),
                 side: isActive ? BorderSide.none : BorderSide(color: AppColors.border(context)),
                 elevation: 0,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),

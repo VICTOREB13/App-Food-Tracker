@@ -8,6 +8,7 @@ import 'weight_chart_render_utils.dart';
 /// Hardware-accelerated CustomPainter for smooth 60/120 FPS weight trend visualization.
 class WeightLineChartPainter extends CustomPainter {
   final List<WeightLog> logs;
+  final bool isSorted;
   final Color lineColor;
   final Color gradientColor;
   final Color gridColor;
@@ -16,6 +17,7 @@ class WeightLineChartPainter extends CustomPainter {
 
   const WeightLineChartPainter({
     required this.logs,
+    this.isSorted = false,
     this.lineColor = AppColors.primary,
     this.gradientColor = AppColors.primary,
     this.gridColor = const Color(0xFF27272A),
@@ -70,9 +72,20 @@ class WeightLineChartPainter extends CustomPainter {
     const paddingTop = 18.0;
     const paddingBottom = 24.0;
 
-    // Sort ascending by date to guarantee chronological monotonicity
-    final sorted = List<WeightLog>.from(logs)
-      ..sort((a, b) => a.date.compareTo(b.date));
+    // Use pre-sorted list when provided; otherwise verify order before copying.
+    final List<WeightLog> sorted;
+    if (isSorted) {
+      sorted = logs;
+    } else {
+      var ascending = true;
+      for (var i = 1; i < logs.length; i++) {
+        if (logs[i].date.isBefore(logs[i - 1].date)) {
+          ascending = false;
+          break;
+        }
+      }
+      sorted = ascending ? logs : (List<WeightLog>.from(logs)..sort((a, b) => a.date.compareTo(b.date)));
+    }
 
     double minWeight = sorted.first.weight;
     double maxWeight = sorted.first.weight;

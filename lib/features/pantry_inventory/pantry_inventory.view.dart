@@ -71,7 +71,7 @@ class _PantryInventoryViewState extends State<PantryInventoryView> {
       } else {
         final l10n = AppLocalizations.of(context);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.failedToExtractNutritionLabel), backgroundColor: AppColors.primary),
+          SnackBar(content: Text(l10n.failedToExtractNutritionLabel)),
         );
       }
     } catch (e) {
@@ -79,7 +79,7 @@ class _PantryInventoryViewState extends State<PantryInventoryView> {
       _controller.setScanning(false);
       final l10n = AppLocalizations.of(context);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.scanError('$e')), backgroundColor: AppColors.primary),
+        SnackBar(content: Text(l10n.scanError('$e'))),
       );
     } finally {
       try {
@@ -116,59 +116,74 @@ class _PantryInventoryViewState extends State<PantryInventoryView> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final dockOffset = widget.embeddedInShell ? VeFloatingBottomDock.reservedBottomSpace(context) : 0.0;
-    final fabOffset = widget.embeddedInShell ? VeFloatingBottomDock.dockHeight + VeFloatingBottomDock.bottomMargin : 0.0;
+    final primaryFg = AppColors.textForAccent(context, AppColors.primary);
     return ListenableBuilder(
       listenable: _controller,
       builder: (context, _) {
         final state = _controller.state;
-        final filtered = state.filteredItems;
+        final filtered = _controller.filteredItems;
+        final itemCount = filtered.isEmpty ? 2 : filtered.length + 1;
         return Scaffold(
-          appBar: VeAppBar(title: l10n.myPantry, subtitle: l10n.pantryDescription, showVeBadge: false),
-          floatingActionButton: Padding(
-            padding: EdgeInsets.only(bottom: fabOffset),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                FloatingActionButton.small(
-                  heroTag: 'fab_scan_label',
-                  tooltip: l10n.widgetScanCameraSubtitle,
-                  onPressed: state.isScanning ? null : _scanLabelWithCamera,
-                  backgroundColor: AppColors.surface(context),
-                  child: state.isScanning
-                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Icon(Icons.document_scanner_outlined, color: AppColors.primary),
-                ),
-                const SizedBox(height: 10),
-                FloatingActionButton.extended(
-                  heroTag: 'fab_add_pantry',
+          appBar: VeAppBar(
+            title: l10n.myPantry,
+            subtitle: l10n.pantryDescription,
+            showVeBadge: false,
+            actions: [
+              IconButton(
+                key: const ValueKey('pantry_scan_appbar_button'),
+                tooltip: l10n.widgetScanCameraSubtitle,
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                onPressed: state.isScanning ? null : _scanLabelWithCamera,
+                icon: state.isScanning
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                    : Icon(Icons.document_scanner_outlined, color: primaryFg),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(right: 8, top: 4, bottom: 4),
+                child: TextButton.icon(
+                  key: const ValueKey('pantry_add_appbar_button'),
                   onPressed: () => _showEditDialog(),
-                  backgroundColor: AppColors.primaryFill,
-                  icon: const Icon(Icons.add, color: Colors.white),
-                  label: Text(l10n.addProductAction, style: AppTypography.body(fontWeight: FontWeight.w700, color: Colors.white)),
+                  style: TextButton.styleFrom(
+                    backgroundColor: AppColors.primaryFill,
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size(48, 40),
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  icon: const Icon(Icons.add, size: 18),
+                  label: Text(
+                    l10n.addProductAction,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white),
+                  ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
           body: state.isLoading
               ? const Center(child: CircularProgressIndicator())
-              : ListView(
-                  padding: EdgeInsets.fromLTRB(16, 16, 16, dockOffset + 16),
-                  children: [
-                    _buildCategoryFilterRow(context, l10n, state),
-                    const SizedBox(height: 12),
-                    if (filtered.isEmpty)
-                      _buildEmptyState(context, l10n, state.isScanning)
-                    else
-                      ...filtered.map(
-                        (item) => PantryItemTile(
-                          item: item,
-                          onTap: () => _showEditDialog(item),
-                          onConsume: () => _consumeItem(item),
-                          onDelete: () => _confirmDeleteItem(item),
-                        ),
-                      ),
-                    const SizedBox(height: 88),
-                  ],
+              : ListView.builder(
+                  padding: EdgeInsets.fromLTRB(16, 16, 16, dockOffset + 24),
+                  itemCount: itemCount,
+                  itemBuilder: (ctx, index) {
+                    if (index == 0) {
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: _buildCategoryFilterRow(ctx, l10n, state),
+                      );
+                    }
+                    if (filtered.isEmpty) {
+                      return _buildEmptyState(ctx, l10n, state.isScanning);
+                    }
+                    final item = filtered[index - 1];
+                    return PantryItemTile(
+                      item: item,
+                      onTap: () => _showEditDialog(item),
+                      onConsume: () => _consumeItem(item),
+                      onDelete: () => _confirmDeleteItem(item),
+                    );
+                  },
                 ),
         );
       },
@@ -179,16 +194,13 @@ class _PantryInventoryViewState extends State<PantryInventoryView> {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       physics: const BouncingScrollPhysics(),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 38),
-        child: Row(
-          children: [
-            for (var i = 0; i < PantryCategory.values.length; i++) ...[
-              if (i > 0) const SizedBox(width: 8),
-              _buildCategoryChip(context, l10n, state, PantryCategory.values[i]),
-            ],
+      child: Row(
+        children: [
+          for (var i = 0; i < PantryCategory.values.length; i++) ...[
+            if (i > 0) const SizedBox(width: 8),
+            _buildCategoryChip(context, l10n, state, PantryCategory.values[i]),
           ],
-        ),
+        ],
       ),
     );
   }
@@ -203,10 +215,12 @@ class _PantryInventoryViewState extends State<PantryInventoryView> {
         color: isSelected ? Colors.white : AppColors.textPrimary(context),
       ),
       selected: isSelected,
-      selectedColor: AppColors.primary,
+      selectedColor: AppColors.primaryFill,
       backgroundColor: AppColors.surface(context),
-      visualDensity: VisualDensity.compact,
-      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      side: BorderSide(color: isSelected ? AppColors.primaryFill : AppColors.border(context)),
+      showCheckmark: false,
+      materialTapTargetSize: MaterialTapTargetSize.padded,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       onSelected: (selected) {
         if (selected) {
           HapticFeedback.selectionClick();
@@ -237,6 +251,7 @@ class _PantryInventoryViewState extends State<PantryInventoryView> {
             children: [
               OutlinedButton.icon(
                 key: const Key('empty_pantry_scan_button'),
+                style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
                 onPressed: isScanning ? null : _scanLabelWithCamera,
                 icon: const Icon(Icons.document_scanner_outlined, size: 18),
                 label: Text(l10n.widgetScanCameraSubtitle, style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w600)),
@@ -244,7 +259,11 @@ class _PantryInventoryViewState extends State<PantryInventoryView> {
               ElevatedButton.icon(
                 key: const Key('empty_pantry_add_button'),
                 onPressed: () => _showEditDialog(),
-                style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primaryFill,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size(48, 48),
+                ),
                 icon: const Icon(Icons.add, size: 18),
                 label: Text(l10n.addProductAction, style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w700)),
               ),

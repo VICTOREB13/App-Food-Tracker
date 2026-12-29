@@ -51,7 +51,6 @@ class BiometricsWeightView extends StatelessWidget {
                     final str = next % 1 == 0 ? next.toInt().toString() : next.toStringAsFixed(1);
                     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                       content: Text(l10n.weightLoggedSuccess(str)),
-                      backgroundColor: AppColors.primary,
                       duration: const Duration(seconds: 1),
                     ));
                   }
@@ -104,23 +103,28 @@ class BiometricsWeightView extends StatelessWidget {
               ? onAddWeight!()
               : showQuickWeightEntryDialog(context, initialWeight: _ctrl.currentWeight),
           borderRadius: BorderRadius.circular(8),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-              color: AppColors.primary.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.add, size: 14, color: primaryFg),
-                const SizedBox(width: 4),
-                Text(
-                  l10n.quickLogWeight,
-                  style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.w700, color: primaryFg),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+            child: Center(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
                 ),
-              ],
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.add, size: 14, color: primaryFg),
+                    const SizedBox(width: 4),
+                    Text(
+                      l10n.quickLogWeight,
+                      style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.w700, color: primaryFg),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
@@ -146,10 +150,12 @@ class BiometricsWeightView extends StatelessWidget {
                 fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                 color: isSelected ? Colors.white : AppColors.textSecondary(context),
               ),
-              selectedColor: const Color(0xFFB91C1C),
+              selectedColor: AppColors.primaryFill,
               backgroundColor: AppColors.surfaceSubtle(context),
-              side: BorderSide(color: isSelected ? const Color(0xFFB91C1C) : AppColors.border(context)),
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              side: BorderSide(color: isSelected ? AppColors.primaryFill : AppColors.border(context)),
+              showCheckmark: false,
+              materialTapTargetSize: MaterialTapTargetSize.padded,
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
             ),
           );
         }).toList(),
@@ -184,7 +190,7 @@ class BiometricsWeightView extends StatelessWidget {
           children: [
             Text(
               l10n.currentWeightHeader,
-              style: AppTypography.body(fontSize: 10, fontWeight: FontWeight.w600, letterSpacing: 0.5, color: AppColors.textSecondary(context)),
+              style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: 0.5, color: AppColors.textSecondary(context)),
             ),
             const SizedBox(height: 2),
             Row(
@@ -194,7 +200,7 @@ class BiometricsWeightView extends StatelessWidget {
               children: [
                 Text(
                   curWeight != null ? curWeight.toStringAsFixed(1) : '--',
-                  style: AppTypography.display(fontSize: 26, fontWeight: FontWeight.w800, color: AppColors.textPrimary(context), letterSpacing: -0.5),
+                  style: AppTypography.numeric(fontSize: 26, fontWeight: FontWeight.w800, color: AppColors.textPrimary(context), letterSpacing: -0.5),
                 ),
                 const SizedBox(width: 4),
                 Text('kg', style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textSecondary(context))),
@@ -207,9 +213,9 @@ class BiometricsWeightView extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(l10n.startWeightHeader, style: AppTypography.body(fontSize: 10, fontWeight: FontWeight.w600, letterSpacing: 0.5, color: AppColors.textSecondary(context))),
+              Text(l10n.startWeightHeader, style: AppTypography.body(fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: 0.5, color: AppColors.textSecondary(context))),
               const SizedBox(height: 2),
-              Text('${startWeight.toStringAsFixed(1)} kg', style: AppTypography.display(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.textSecondary(context))),
+              Text('${startWeight.toStringAsFixed(1)} kg', style: AppTypography.numeric(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.textSecondary(context))),
             ],
           ),
         if (delta != null)
@@ -221,7 +227,7 @@ class BiometricsWeightView extends StatelessWidget {
               children: [
                 Icon(trendIcon, size: 14, color: trendFg),
                 const SizedBox(width: 3),
-                Text('${delta >= 0 ? '+' : ''}${delta.toStringAsFixed(1)} kg', style: AppTypography.display(fontSize: 12, fontWeight: FontWeight.w700, color: trendFg)),
+                Text('${delta >= 0 ? '+' : ''}${delta.toStringAsFixed(1)} kg', style: AppTypography.numeric(fontSize: 12, fontWeight: FontWeight.w700, color: trendFg)),
               ],
             ),
           ),
@@ -231,7 +237,7 @@ class BiometricsWeightView extends StatelessWidget {
             decoration: BoxDecoration(color: AppColors.surfaceSubtle(context), borderRadius: BorderRadius.circular(8), border: Border.all(color: AppColors.border(context))),
             child: Text(
               '${l10n.movingAverage7dLabel}: ${state.movingAverage7d.toStringAsFixed(1)} kg',
-              style: AppTypography.body(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.textSecondary(context)),
+              style: AppTypography.numeric(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.textSecondary(context)),
             ),
           ),
       ],
@@ -248,7 +254,7 @@ class BiometricsWeightView extends StatelessWidget {
           lineColor: AppColors.primary,
           gradientColor: AppColors.primary,
           gridColor: AppColors.border(context),
-          labelStyle: AppTypography.body(fontSize: 10, fontWeight: FontWeight.w500, color: AppColors.textSecondary(context)),
+          labelStyle: AppTypography.numeric(fontSize: 11, fontWeight: FontWeight.w500, color: AppColors.textSecondary(context)),
           emptyPlaceholderText: l10n.noWeightLogsInRange,
         ),
       ),

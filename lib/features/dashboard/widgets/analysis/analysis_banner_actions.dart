@@ -29,8 +29,8 @@ class AnalysisBannerActions extends StatelessWidget {
             TextButton.icon(
               style: TextButton.styleFrom(
                 foregroundColor: AppColors.textPrimary(context),
-                minimumSize: const Size(0, 40),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                minimumSize: const Size(48, 48),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 tapTargetSize: MaterialTapTargetSize.padded,
               ),
               icon: const Icon(Icons.edit_note_rounded, size: 16),
@@ -42,11 +42,11 @@ class AnalysisBannerActions extends StatelessWidget {
             ),
             ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
+                backgroundColor: AppColors.primaryFill,
                 foregroundColor: Colors.white,
                 elevation: 0,
-                minimumSize: const Size(0, 40),
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                minimumSize: const Size(48, 48),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 tapTargetSize: MaterialTapTargetSize.padded,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               ),
@@ -82,14 +82,14 @@ class AnalysisBannerRightAction extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     if (canOpenMeal) {
       return IconButton(
-        constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
         tooltip: l10n.openDish,
-        icon: const Icon(Icons.arrow_forward_ios_rounded, size: 16, color: AppColors.success),
+        icon: Icon(Icons.arrow_forward_ios_rounded, size: 16, color: AppColors.textForAccent(context, AppColors.success)),
         onPressed: onOpenMeal,
       );
     }
     return IconButton(
-      constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
       tooltip: l10n.closeAction,
       icon: const Icon(Icons.close_rounded, size: 16),
       onPressed: onDismiss,

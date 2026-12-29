@@ -60,7 +60,7 @@ class DateSelectorBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
       decoration: BoxDecoration(
         color: AppColors.surface(context),
         borderRadius: BorderRadius.circular(12),
@@ -75,46 +75,59 @@ class DateSelectorBar extends StatelessWidget {
             color: AppColors.textPrimary(context),
             tooltip: l10n.previousDayTooltip,
             padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           ),
-          InkWell(
-            onTap: () async {
-              final picked = await showDatePicker(
-                context: context,
-                initialDate: selectedDate,
-                firstDate: DateTime(2020),
-                lastDate: DateTime(2035),
-                builder: (context, child) => Theme(
-                  data: Theme.of(context).copyWith(
-                    colorScheme: Theme.of(context).colorScheme.copyWith(
-                          primary: AppColors.primary,
-                        ),
-                  ),
-                  child: child!,
-                ),
-              );
-              if (picked != null) onDateSelected(picked);
-            },
-            borderRadius: BorderRadius.circular(8),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.calendar_today_outlined,
-                    size: 15,
-                    color: _isToday ? AppColors.primary : AppColors.textSecondary(context),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    _formatDate(context),
-                    style: AppTypography.display(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textPrimary(context),
+          Flexible(
+            child: InkWell(
+              onTap: () async {
+                final picked = await showDatePicker(
+                  context: context,
+                  initialDate: selectedDate,
+                  firstDate: DateTime(2020),
+                  lastDate: DateTime(2035),
+                  builder: (context, child) => Theme(
+                    data: Theme.of(context).copyWith(
+                      colorScheme: Theme.of(context).colorScheme.copyWith(
+                            primary: AppColors.primaryFill,
+                          ),
                     ),
+                    child: child!,
                   ),
-                ],
+                );
+                if (picked != null) onDateSelected(picked);
+              },
+              borderRadius: BorderRadius.circular(8),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.calendar_today_outlined,
+                        size: 15,
+                        color: _isToday
+                            ? AppColors.textForAccent(context, AppColors.primary)
+                            : AppColors.textSecondary(context),
+                      ),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          _formatDate(context),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.display(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textPrimary(context),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
@@ -125,10 +138,10 @@ class DateSelectorBar extends StatelessWidget {
                 IconButton(
                   icon: const Icon(Icons.today, size: 20),
                   onPressed: onToday,
-                  color: AppColors.primary,
+                  color: AppColors.textForAccent(context, AppColors.primary),
                   tooltip: l10n.goToTodayTooltip,
                   padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                  constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                 ),
               IconButton(
                 icon: const Icon(Icons.chevron_right, size: 22),
@@ -136,7 +149,7 @@ class DateSelectorBar extends StatelessWidget {
                 color: AppColors.textPrimary(context),
                 tooltip: l10n.nextDayTooltip,
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
               ),
             ],
           ),

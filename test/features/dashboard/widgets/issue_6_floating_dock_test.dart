@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:food_tracker/core/models/models.dart';
 import 'package:food_tracker/core/services/theme/theme_manager.dart';
+import 'package:food_tracker/core/ui/components/ve_bottom_sheet_scaffold.dart';
 import 'package:food_tracker/core/ui/components/ve_floating_bottom_dock.dart';
 import 'package:food_tracker/features/dashboard/widgets/dashboard_fab_menu.dart';
 import 'package:food_tracker/features/dashboard/widgets/recommendations/recommendation_diagnostic_card.dart';
@@ -190,21 +191,13 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull);
-        final clipFinder = find.ancestor(
-          of: find.byType(BackdropFilter),
-          matching: find.byType(ClipRRect),
-        );
-        expect(clipFinder, findsWidgets);
-        expect(
-          tester.widget<ClipRRect>(clipFinder.first).borderRadius,
-          equals(BorderRadius.circular(24)),
-        );
+        expect(find.byType(VeBottomSheetScaffold), findsOneWidget);
+        expect(find.byType(BackdropFilter), findsNothing);
+        expect(find.byKey(const Key('what_to_eat_fab_button')), findsOneWidget);
         if (locale.languageCode == 'en') {
           expect(find.text('Multi-Angle'), findsOneWidget);
-          expect(find.text('2-3 photos 3D'), findsOneWidget);
         } else {
           expect(find.text('Multi-Ángulo'), findsOneWidget);
-          expect(find.text('2-3 fotos 3D'), findsOneWidget);
         }
 
         await tester.tap(find.byIcon(Icons.close));
