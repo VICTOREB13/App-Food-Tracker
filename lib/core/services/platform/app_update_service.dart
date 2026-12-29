@@ -1,11 +1,13 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:food_tracker/core/interfaces/app_update_service_interface.dart';
 import 'package:food_tracker/core/models/github_release_model.dart';
+import 'app_installer_service.dart';
 import 'app_update_security_helper.dart';
 import 'releases_cache_store.dart';
 
@@ -23,6 +25,7 @@ class AppUpdateService implements IAppUpdateService {
   final Future<SharedPreferences> Function() _prefsProvider;
   final Duration _latestReleaseTimeout;
   final Duration _downloadChunkTimeout;
+  final MethodChannel _installerChannel;
 
   static const String defaultRepository = 'VICTOREB13/App-Food-Tracker';
   static const String defaultUserAgent = 'VictorEngineer-FoodTracker';
@@ -31,7 +34,6 @@ class AppUpdateService implements IAppUpdateService {
   static const String _latestReleaseCacheKey = 'latest_release_cache_json';
   static const String _latestReleaseCacheTsKey = 'latest_release_cache_ts';
   static const String _latestReleaseEtagKey = 'latest_release_cache_etag';
-  static final RegExp _leadingV = RegExp(r'^[vV]');
   static final RegExp _leadingDigits = RegExp(r'^\d+');
 
   AppUpdateService({
@@ -41,6 +43,7 @@ class AppUpdateService implements IAppUpdateService {
     Future<SharedPreferences> Function()? prefsProvider,
     Duration latestReleaseTimeout = const Duration(seconds: 10),
     Duration downloadChunkTimeout = const Duration(seconds: 30),
+    MethodChannel? installerChannel,
   })  : _client = client ?? http.Client(),
         _ownsClient = client == null,
         _repository = repository,
@@ -51,7 +54,8 @@ class AppUpdateService implements IAppUpdateService {
         ),
         _prefsProvider = prefsProvider ?? SharedPreferences.getInstance,
         _latestReleaseTimeout = latestReleaseTimeout,
-        _downloadChunkTimeout = downloadChunkTimeout;
+        _downloadChunkTimeout = downloadChunkTimeout,
+        _installerChannel = installerChannel ?? const MethodChannel(AppInstallerService.channelName);
 
   /// Closes the underlying HTTP client if owned by this service instance.
   void dispose() {
@@ -121,24 +125,17 @@ class AppUpdateService implements IAppUpdateService {
     }
   }
 
-  Future<void> _writeCachedLatestRelease(GitHubReleaseModel release, {String? etag}) async {
-    try {
-      final prefs = await _prefsProvider();
-      await prefs.setString(_latestReleaseCacheKey, json.encode(release.toJson()));
-      await prefs.setInt(_latestReleaseCacheTsKey, DateTime.now().millisecondsSinceEpoch);
-      if (etag != null && etag.trim().isNotEmpty) {
-        await prefs.setString(_latestReleaseEtagKey, etag.trim());
-      }
-    } catch (_) {}
-  }
+  Future<void> _writeCachedLatestRelease(GitHubReleaseModel release, {String? etag}) =>
+      _persistLatestCache(releaseJson: json.encode(release.toJson()), etag: etag);
 
-  Future<void> _touchLatestReleaseTimestamp({String? etag}) async {
+  Future<void> _touchLatestReleaseTimestamp({String? etag}) => _persistLatestCache(etag: etag);
+
+  Future<void> _persistLatestCache({String? releaseJson, String? etag}) async {
     try {
       final prefs = await _prefsProvider();
+      if (releaseJson != null) await prefs.setString(_latestReleaseCacheKey, releaseJson);
       await prefs.setInt(_latestReleaseCacheTsKey, DateTime.now().millisecondsSinceEpoch);
-      if (etag != null && etag.trim().isNotEmpty) {
-        await prefs.setString(_latestReleaseEtagKey, etag.trim());
-      }
+      if (etag != null && etag.trim().isNotEmpty) await prefs.setString(_latestReleaseEtagKey, etag.trim());
     } catch (_) {}
   }
 
@@ -190,6 +187,18 @@ class AppUpdateService implements IAppUpdateService {
   }
 
   @override
+  Future<List<String>> getSupportedAbis() async {
+    if (!Platform.isAndroid) return const <String>[];
+    try {
+      final raw = await _installerChannel.invokeListMethod<String>('getSupportedAbis');
+      if (raw == null || raw.isEmpty) return const <String>[];
+      return List.unmodifiable(raw.map((e) => e.trim()).where((e) => e.isNotEmpty));
+    } catch (_) {
+      return const <String>[];
+    }
+  }
+
+  @override
   Future<File> downloadApk({
     required String downloadUrl,
     required String versionTag,
@@ -197,11 +206,11 @@ class AppUpdateService implements IAppUpdateService {
     http.Client? client,
     Directory? destinationDirectory,
     String? expectedSha256,
+    String? assetKey,
   }) async {
     final activeClient = client ?? _client;
     final cacheDir = destinationDirectory ?? await _getUpdatesDirectory();
-    final sanitizedTag = versionTag.trim().replaceFirst(_leadingV, '');
-    final fileName = 'update_v$sanitizedTag.apk';
+    final fileName = AppUpdateSecurityHelper.buildApkFileName(versionTag, assetKey: assetKey);
     final targetFile = File(path.join(cacheDir.path, fileName));
     final partFile = File(path.join(cacheDir.path, '$fileName.part'));
 
@@ -223,18 +232,16 @@ class AppUpdateService implements IAppUpdateService {
 
     final isPartial = streamedResponse.statusCode == 206;
     int receivedBytes = isPartial ? existingBytes : 0;
-    int totalBytes = 0;
+    int totalBytes = streamedResponse.contentLength ?? 0;
     if (isPartial) {
       final contentRange = streamedResponse.headers['content-range'];
       final slashIndex = contentRange?.lastIndexOf('/') ?? -1;
-      if (slashIndex != -1 && contentRange != null) {
-        totalBytes = int.tryParse(contentRange.substring(slashIndex + 1).trim()) ?? 0;
-      }
+      totalBytes = (slashIndex != -1 && contentRange != null)
+          ? (int.tryParse(contentRange.substring(slashIndex + 1).trim()) ?? 0)
+          : 0;
       if (totalBytes == 0 && streamedResponse.contentLength != null) {
         totalBytes = existingBytes + streamedResponse.contentLength!;
       }
-    } else {
-      totalBytes = streamedResponse.contentLength ?? 0;
     }
 
     final sink = partFile.openWrite(mode: isPartial ? FileMode.append : FileMode.write);
@@ -273,12 +280,7 @@ class AppUpdateService implements IAppUpdateService {
     final dashIndex = text.indexOf('-');
     if (dashIndex != -1) text = text.substring(0, dashIndex).trim();
     if (text.isEmpty) return [0, 0, 0];
-    final numbers = text.split('.').map((part) {
-      final parsed = int.tryParse(part);
-      if (parsed != null) return parsed;
-      final numericMatch = _leadingDigits.firstMatch(part);
-      return numericMatch != null ? int.parse(numericMatch.group(0)!) : 0;
-    }).toList();
+    final numbers = text.split('.').map((part) => int.tryParse(part) ?? int.parse(_leadingDigits.firstMatch(part)?.group(0) ?? '0')).toList();
     while (numbers.length < 3) {
       numbers.add(0);
     }

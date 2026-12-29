@@ -26,8 +26,13 @@ abstract interface class IAppUpdateService {
   /// Cleans leading 'v'/'V' and metadata suffixes like '+1'.
   bool isUpdateAvailable(String currentVersion, String latestTag);
 
-  /// Downloads the standalone APK from [downloadUrl] by streaming into the application's
-  /// cache updates directory (`cache/updates/update_vX.Y.Z.apk`).
+  /// Returns the device's ordered list of supported Android ABIs (e.g. `['arm64-v8a', 'armeabi-v7a']`).
+  /// Returns an empty list on non-Android platforms or if the platform channel fails.
+  Future<List<String>> getSupportedAbis();
+
+  /// Downloads the APK from [downloadUrl] by streaming into the application's
+  /// cache updates directory (`cache/updates/update_vX.Y.Z_<abi>.apk` when [assetKey] is set).
+  /// When [expectedSha256] is non-empty, deletes the file and throws on checksum mismatch.
   /// Reports real-time download progression via [onProgress].
   Future<File> downloadApk({
     required String downloadUrl,
@@ -35,5 +40,7 @@ abstract interface class IAppUpdateService {
     UpdateDownloadProgressCallback? onProgress,
     http.Client? client,
     Directory? destinationDirectory,
+    String? expectedSha256,
+    String? assetKey,
   });
 }

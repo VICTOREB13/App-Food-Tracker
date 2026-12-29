@@ -8,6 +8,26 @@ class AppUpdateSecurityHelper {
   const AppUpdateSecurityHelper._();
 
   static final RegExp _sha256HexPattern = RegExp(r'^[a-fA-F0-9]{64}$');
+  static final RegExp _leadingV = RegExp(r'^[vV]');
+  static final RegExp _unsafeSlugChars = RegExp(r'[^a-zA-Z0-9._-]+');
+  static final RegExp _edgeUnderscores = RegExp(r'^_+|_+$');
+
+  /// Builds a deterministic per-ABI APK filename inside the updates cache directory.
+  /// Uses `update_v<sanitizedTag>_<sanitizedAbi>.apk` when [assetKey] is non-empty.
+  static String buildApkFileName(String versionTag, {String? assetKey}) {
+    final sanitizedTag = versionTag
+        .trim()
+        .replaceFirst(_leadingV, '')
+        .replaceAll(_unsafeSlugChars, '_')
+        .replaceAll(_edgeUnderscores, '');
+    final sanitizedAbi = (assetKey ?? '')
+        .trim()
+        .toLowerCase()
+        .replaceAll(_unsafeSlugChars, '_')
+        .replaceAll(_edgeUnderscores, '');
+    final tagSlug = sanitizedTag.isEmpty ? 'unknown' : sanitizedTag;
+    return sanitizedAbi.isEmpty ? 'update_v$tagSlug.apk' : 'update_v${tagSlug}_$sanitizedAbi.apk';
+  }
 
   /// Normalizes a GitHub asset digest (e.g. `sha256:abc...`) into lowercase 64-char hex.
   static String? normalizeSha256(String? raw) {
@@ -23,11 +43,15 @@ class AppUpdateSecurityHelper {
     return Isolate.run(() => sha256FileSync(filePath));
   }
 
-  /// Verifies [apkFile] against [expectedSha256] if provided.
-  /// Deletes the file and throws [FileSystemException] on checksum mismatch.
+  /// Strictly verifies [apkFile] against [expectedSha256] when non-empty.
+  /// Deletes the file and throws [FileSystemException] on invalid digest or mismatch.
   static Future<void> verifyApkIntegrity(File apkFile, String? expectedSha256) async {
+    if (expectedSha256 == null || expectedSha256.trim().isEmpty) return;
     final normalized = normalizeSha256(expectedSha256);
-    if (normalized == null) return;
+    if (normalized == null) {
+      if (await apkFile.exists()) await apkFile.delete();
+      throw FileSystemException('Invalid expected APK SHA-256 digest format', apkFile.path);
+    }
     final actual = await computeFileSha256(apkFile);
     if (actual != normalized) {
       if (await apkFile.exists()) {
