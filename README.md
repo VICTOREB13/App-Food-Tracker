@@ -34,6 +34,17 @@ A diferencia de las aplicaciones comerciales tradicionales que cobran suscripcio
 
 ---
 
+## 🎬 Video Promocional (v2.0.0)
+
+<div align="center">
+  <a href="docs/media/food_tracker_v2_promo.mp4" title="Abrir video promocional Full HD 1080p con audio">
+    <img src="docs/media/food_tracker_v2_promo.webp" alt="Food Tracker v2.0.0 — Video Promocional" width="840" />
+  </a>
+  <p><sub>🎬 <b>Vista previa animada</b> · Haz clic en el video para abrir la versión <b>Full HD 1080p con audio</b> (<a href="docs/media/food_tracker_v2_promo.mp4">MP4 en el repo</a> · <a href="https://github.com/VICTOREB13/App-Food-Tracker/releases/download/v2.0.0/Food-Tracker-v2.0.0-Promo.mp4">Descarga directa</a>)</sub></p>
+</div>
+
+---
+
 ## 📱 Capturas de Pantalla (v2.0.0)
 
 <div align="center">
