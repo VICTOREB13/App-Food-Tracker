@@ -108,10 +108,10 @@ class _LanguageOptionChip extends StatelessWidget {
         duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
-          color: isSelected ? AppColors.primary : AppColors.surface(context),
+          color: isSelected ? AppColors.primaryFill : AppColors.surface(context),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: isSelected ? AppColors.primary : AppColors.border(context),
+            color: isSelected ? AppColors.primaryFill : AppColors.border(context),
             width: isSelected ? 1.5 : 1.0,
           ),
         ),

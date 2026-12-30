@@ -77,7 +77,7 @@ abstract class AppLocalizationsEsMeal extends AppLocalizationsEsDashboard {
   @override String get pantryCategoriesProteins => 'Proteínas';
   @override String get pantryCategoriesSnacks => 'Snacks';
   @override String scanError(String error) => 'Error al escanear: $error';
-  @override String get pantryDescription => 'Tus productos se inyectan en Gemini Vision para reconocer automáticamente tus marcas habituales.';
+  @override String get pantryDescription => 'Marcas locales para Gemini Vision.';
   @override String servingPortion(String serving) => 'Porción: ${serving}g';
   @override String get logToMealTooltip => 'Registrar a Comida';
   @override String pantryItemLoggedSuccess(String name, String meal, String calories) => '🍽️ $name registrado en $meal ($calories kcal).';

@@ -213,7 +213,7 @@ class _UserProfileViewState extends State<UserProfileView> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return PopScope(
-      canPop: !_isDirty || _isSaving,
+      canPop: !_isDirty && !_isSaving,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && _isDirty && !_isSaving) _confirmDiscardAndPop();
       },
@@ -237,7 +237,10 @@ class _UserProfileViewState extends State<UserProfileView> {
                 children: [
                   MetabolicSummaryBentoCard(
                     profile: _calculatedProfile,
-                    onProfileUpdated: (updated) => setState(() => _calculatedProfile = updated),
+                    onProfileUpdated: (updated) => setState(() {
+                      _calculatedProfile = updated;
+                      _isDirty = true;
+                    }),
                   ),
                   const SizedBox(height: 16),
                   BiometricInputsCard(

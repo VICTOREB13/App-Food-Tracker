@@ -77,7 +77,7 @@ abstract class AppLocalizationsEnMeal extends AppLocalizationsEnDashboard {
   @override String get pantryCategoriesProteins => 'Proteins';
   @override String get pantryCategoriesSnacks => 'Snacks';
   @override String scanError(String error) => 'Scan error: $error';
-  @override String get pantryDescription => 'Your products are injected into Gemini Vision to recognize your habitual brands.';
+  @override String get pantryDescription => 'Local brands for Gemini Vision.';
   @override String servingPortion(String serving) => 'Serving: ${serving}g';
   @override String get logToMealTooltip => 'Log to Meal';
   @override String pantryItemLoggedSuccess(String name, String meal, String calories) => '🍽️ $name logged in $meal ($calories kcal).';

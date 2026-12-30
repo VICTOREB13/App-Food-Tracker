@@ -133,7 +133,7 @@ class _MetricsScreenState extends State<MetricsScreen> {
     final primaryFg = AppColors.textForAccent(context, AppColors.primary);
     return Scaffold(
       appBar: VeAppBar(
-        title: l10n.metricsAndProgress,
+        title: l10n.metrics,
         subtitle: l10n.localFirstAnalytics,
         showVeBadge: false,
         actions: [

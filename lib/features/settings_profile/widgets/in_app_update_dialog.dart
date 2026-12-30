@@ -145,7 +145,7 @@ class _InAppUpdateDialogState extends State<InAppUpdateDialog> {
     }
     _isCancelled = false;
     _downloadClient = http.Client();
-    setState(() { _isDownloading = true; _errorMessage = null; _progressRatio = 0.0; });
+    setState(() { _isDownloading = true; _errorMessage = null; _progressRatio = 0.0; _receivedBytes = 0; _totalBytes = 0; });
 
     try {
       final apkFile = await _updateService.downloadApk(

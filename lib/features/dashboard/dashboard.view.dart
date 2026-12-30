@@ -75,7 +75,7 @@ class _DashboardViewState extends State<DashboardView> {
   @override
   Widget build(BuildContext context) {
     final fabBottomOffset = widget.embeddedInShell
-        ? VeFloatingBottomDock.dockHeight + VeFloatingBottomDock.bottomMargin
+        ? VeFloatingBottomDock.dockHeight + VeFloatingBottomDock.bottomMargin + 4.0
         : 0.0;
     final listBottomPadding = widget.embeddedInShell
         ? VeFloatingBottomDock.reservedBottomSpace(context) + 96.0

@@ -131,19 +131,21 @@ class _ApiKeyInputCardState extends State<ApiKeyInputCard> {
                       widget.onSaveApiKey('');
                     },
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.primaryLight,
-                      side: const BorderSide(color: AppColors.primaryLight),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      foregroundColor: AppColors.textForAccent(context, AppColors.primary),
+                      side: BorderSide(color: AppColors.textForAccent(context, AppColors.primary)),
+                      minimumSize: const Size(48, 48),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     ),
                     child: Text(l10n.delete, style: AppTypography.body(fontWeight: FontWeight.w600)),
                   ),
                 ElevatedButton.icon(
                   onPressed: () => widget.onSaveApiKey(_controller.text),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
+                    backgroundColor: AppColors.primaryFill,
                     foregroundColor: Colors.white,
                     elevation: 0,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    minimumSize: const Size(48, 48),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
                   icon: const Icon(Icons.check, size: 16),
                   label: Text(l10n.saveKeyAction, style: AppTypography.body(fontWeight: FontWeight.w700)),

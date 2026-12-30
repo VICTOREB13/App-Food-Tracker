@@ -113,7 +113,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Check App Bar
-      expect(find.text('Métricas y Progreso'), findsOneWidget);
+      expect(find.text('Métricas'), findsOneWidget);
       expect(find.text('Analítica Local-First'), findsOneWidget);
 
       // Check Range Chips

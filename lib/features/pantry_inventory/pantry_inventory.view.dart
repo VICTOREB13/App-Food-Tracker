@@ -128,7 +128,9 @@ class _PantryInventoryViewState extends State<PantryInventoryView> {
             title: l10n.myPantry,
             subtitle: l10n.pantryDescription,
             showVeBadge: false,
-            actions: [
+            actions: filtered.isEmpty
+                ? null
+                : [
               IconButton(
                 key: const ValueKey('pantry_scan_appbar_button'),
                 tooltip: l10n.widgetScanCameraSubtitle,

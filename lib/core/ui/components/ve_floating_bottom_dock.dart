@@ -50,7 +50,7 @@ class VeFloatingBottomDock extends StatelessWidget {
               child: Container(
                 constraints: const BoxConstraints(minHeight: dockHeight),
                 decoration: BoxDecoration(
-                  color: AppColors.surface(context).withValues(alpha: isDark ? 0.96 : 0.97),
+                  color: AppColors.surface(context),
                   borderRadius: radius,
                   border: Border.all(color: AppColors.border(context), width: 1),
                 ),

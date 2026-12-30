@@ -76,6 +76,12 @@ class PantryFts5Helper {
         return false;
       }
 
+      final hasFts5Option = await _hasFts5CompileOption(db);
+      if (!hasFts5Option) {
+        _setAvailability(db, false);
+        return false;
+      }
+
       final existing = await db.rawQuery(
         "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ? LIMIT 1;",
         [ftsTableName],
@@ -181,5 +187,19 @@ class PantryFts5Helper {
     final info = await db.rawQuery('PRAGMA table_info(pantry_items);');
     final cols = info.map((r) => r['name']?.toString() ?? '').toSet();
     return _requiredColumns.every(cols.contains);
+  }
+
+  static Future<bool> _hasFts5CompileOption(DatabaseExecutor db) async {
+    try {
+      final rows = await db.rawQuery('PRAGMA compile_options;');
+      if (rows.isEmpty) return true;
+      return rows.any(
+        (row) => row.values.any(
+          (val) => (val?.toString().toUpperCase() ?? '').contains('FTS5'),
+        ),
+      );
+    } catch (_) {
+      return true;
+    }
   }
 }

@@ -244,7 +244,7 @@ class _MealDetailViewState extends State<MealDetailView> {
 
     return PopScope(
       canPop: _allowPop,
-      onPopInvokedWithResult: (didPop, _) { if (!didPop) _confirmAndPop(); },
+      onPopInvokedWithResult: (didPop, _) { if (!didPop && !_isSaving) _confirmAndPop(); },
       child: Scaffold(
       appBar: VeAppBar(title: isEditing ? l10n.mealDetails : l10n.newMeal),
       body: ListView(
