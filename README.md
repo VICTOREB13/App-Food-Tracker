@@ -34,6 +34,27 @@ A diferencia de las aplicaciones comerciales tradicionales que cobran suscripcio
 
 ---
 
+## 📱 Capturas de Pantalla (v2.0.0)
+
+<div align="center">
+  <table>
+    <tr>
+      <td align="center"><img src="docs/screenshots/promo_01_dashboard_dark.png" alt="Dashboard Oscuro" width="210" /><br /><sub><b>Dashboard Oscuro</b></sub></td>
+      <td align="center"><img src="docs/screenshots/promo_02_fab_menu_dark.png" alt="Registro Multimodal" width="210" /><br /><sub><b>Registro Multimodal</b></sub></td>
+      <td align="center"><img src="docs/screenshots/promo_03_meal_detail_dark.png" alt="Detalle y Volumetría IA" width="210" /><br /><sub><b>Detalle y Volumetría IA</b></sub></td>
+      <td align="center"><img src="docs/screenshots/promo_04_metrics_dark.png" alt="Métricas y Tendencia" width="210" /><br /><sub><b>Métricas y Tendencia</b></sub></td>
+    </tr>
+    <tr>
+      <td align="center"><img src="docs/screenshots/promo_05_metrics_breakdown_dark.png" alt="Macros y Cumplimiento" width="210" /><br /><sub><b>Macros y Cumplimiento</b></sub></td>
+      <td align="center"><img src="docs/screenshots/promo_06_pantry_dark.png" alt="Despensa Local" width="210" /><br /><sub><b>Despensa Local</b></sub></td>
+      <td align="center"><img src="docs/screenshots/promo_07_dashboard_light.png" alt="Dashboard Claro" width="210" /><br /><sub><b>Dashboard Claro</b></sub></td>
+      <td align="center"><img src="docs/screenshots/promo_08_metrics_light.png" alt="Métricas Claro" width="210" /><br /><sub><b>Métricas Claro</b></sub></td>
+    </tr>
+  </table>
+</div>
+
+---
+
 ## ✨ Características Principales
 
 ### 📸 1. Inferencia Nutricional con Visión Multimodal (Gemini AI)
