@@ -131,25 +131,25 @@ class _MealReasoningCardState extends State<MealReasoningCard> {
                   Icon(Icons.psychology_outlined, size: 18, color: aiText),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: Text(
-                      title,
-                      style: AppTypography.body(fontSize: 13, fontWeight: FontWeight.w700, color: aiText, letterSpacing: 0.2),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        title,
+                        style: AppTypography.body(fontSize: 13, fontWeight: FontWeight.w700, color: aiText, letterSpacing: 0.2),
+                        maxLines: 1,
+                      ),
                     ),
                   ),
                   if (hasAtwater) ...[
                     const SizedBox(width: 6),
                     Icon(Icons.warning_amber_rounded, size: 16, color: warnColor),
                   ] else if (hasMargin && !_isExpanded) ...[
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text(
-                        '±${widget.calorieErrorMargin} kcal',
-                        style: AppTypography.numeric(fontSize: 11, fontWeight: FontWeight.w600, color: aiText),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                    const SizedBox(width: 8),
+                    Text(
+                      '±${widget.calorieErrorMargin} kcal',
+                      style: AppTypography.numeric(fontSize: 11, fontWeight: FontWeight.w600, color: aiText),
+                      maxLines: 1,
                     ),
                   ],
                   const SizedBox(width: 4),

@@ -191,11 +191,13 @@ class _MealImageCardState extends State<MealImageCard> {
                             onPressed: () => _openViewer(paths, _currentIndex),
                             style: buttonStyle,
                             icon: const Icon(Icons.fullscreen_rounded, size: 18),
-                            label: Text(
-                              l10n.inspectMeal,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w600),
+                            label: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                l10n.inspectMeal,
+                                maxLines: 1,
+                                style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w600),
+                              ),
                             ),
                           ),
                         ),
@@ -206,11 +208,13 @@ class _MealImageCardState extends State<MealImageCard> {
                           onPressed: widget.onPickImage,
                           style: buttonStyle,
                           icon: const Icon(Icons.camera_alt_outlined, size: 16),
-                          label: Text(
-                            hasImage ? l10n.changePhoto : l10n.takePhotoAction,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w600),
+                          label: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              hasImage ? l10n.changePhoto : l10n.takePhotoAction,
+                              maxLines: 1,
+                              style: AppTypography.body(fontSize: 12, fontWeight: FontWeight.w600),
+                            ),
                           ),
                         ),
                       ),

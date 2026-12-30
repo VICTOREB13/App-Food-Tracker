@@ -191,6 +191,13 @@ class PantryFts5Helper {
 
   static Future<bool> _hasFts5CompileOption(DatabaseExecutor db) async {
     try {
+      final rows = await db.rawQuery("SELECT sqlite_compileoption_used('ENABLE_FTS5');");
+      if (rows.isNotEmpty && rows.first.values.isNotEmpty) {
+        final val = rows.first.values.first;
+        return val == 1 || val?.toString().trim() == '1';
+      }
+    } catch (_) {}
+    try {
       final rows = await db.rawQuery('PRAGMA compile_options;');
       if (rows.isEmpty) return true;
       return rows.any(

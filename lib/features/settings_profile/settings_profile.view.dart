@@ -146,7 +146,7 @@ class _SettingsProfileViewState extends State<SettingsProfileView> {
           16,
           16,
           16,
-          (widget.embeddedInShell ? VeFloatingBottomDock.reservedBottomSpace(context) : 0.0) + 16,
+          (widget.embeddedInShell ? VeFloatingBottomDock.reservedBottomSpace(context) : 0.0) + 44,
         ),
         children: [
           SettingsGroupCard(
@@ -267,7 +267,7 @@ class _SettingsProfileViewState extends State<SettingsProfileView> {
               ],
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 24),
         ],
       ),
     );

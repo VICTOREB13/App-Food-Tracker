@@ -48,20 +48,23 @@ class MasterPromptBentoTrigger extends StatelessWidget {
               final textColumn = Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    l10n.multimodalMasterPrompt,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTypography.body(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: accentFg,
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      l10n.multimodalMasterPrompt,
+                      maxLines: 1,
+                      style: AppTypography.body(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: accentFg,
+                      ),
                     ),
                   ),
                   Text(
                     l10n.viewEditPromptSubtitle,
                     style: AppTypography.body(
-                      fontSize: 10,
+                      fontSize: 11,
                       color: AppColors.textSecondary(context),
                     ),
                     maxLines: 1,
